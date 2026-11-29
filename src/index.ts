@@ -4,14 +4,14 @@ import { env } from "./shared/env";
 import { sql } from "./db";
 
 const main = async () => {
+  const app = createApp();
+
+  await app.modules;
+
   const scheduler = await Scheduler.getInstance();
 
   const port = env.KITE_PORT;
   let stopServer: (() => void) | undefined;
-
-  const app = createApp();
-
-  await app.modules;
 
   app.listen(port, (server) => {
     stopServer = () => server.stop();
@@ -38,6 +38,12 @@ const main = async () => {
 
     await scheduler.stop();
     await sql.end({ timeout: 5 });
+
+    if (env.OTEL_EXPORTER_OTLP_ENDPOINT) {
+      await (
+        require("./telemetry") as typeof import("./telemetry")
+      ).sdk.shutdown();
+    }
 
     process.exit(0);
   };

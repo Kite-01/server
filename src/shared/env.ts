@@ -33,6 +33,8 @@ const EnvSchema = z.object({
     .enum(["scalar", "swagger"])
     .default("scalar"),
   KITE_IS_TESTNET: z.stringbool().default(false),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
+  OTEL_SERVICE_NAME: z.string().optional(),
 });
 
 export const env = EnvSchema.parse(process.env);
