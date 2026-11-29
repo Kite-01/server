@@ -40,9 +40,7 @@ const main = async () => {
     await sql.end({ timeout: 5 });
 
     if (env.OTEL_EXPORTER_OTLP_ENDPOINT) {
-      await (
-        require("./telemetry") as typeof import("./telemetry")
-      ).sdk.shutdown();
+      await require("./telemetry").sdk.shutdown();
     }
 
     process.exit(0);
