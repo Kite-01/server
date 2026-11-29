@@ -267,6 +267,10 @@ On Gno.land the operator is the `m/44'/118'/0'/0/0` key of `KITE_OPERATOR_MNEMON
 
 Provider keys (QuickNode, Alchemy, thirdweb, NEAR Intents, etc) aren't environment variables: set them from the dashboard's **Providers** page, where they're stored encrypted.
 
+### Tracing
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces over OTLP/HTTP to a collector, such as `http://localhost:4318`; unset, tracing stays off. Each API request gets a span named by its route, like `GET /api/transfers/:id`, and each background job a `process <queue>` span carrying `kite.transfer.id` when it has one, in the same trace as the request that enqueued it. Request headers and bodies are left out of the spans. The other standard `OTEL_*` variables apply, such as `OTEL_SERVICE_NAME` (default `kite`), `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_TRACES_SAMPLER`. Outbound HTTP calls aren't traced: no instrumentation sees Bun's `fetch`. The job queue's metrics go to the same endpoint: queue depth by state, and how long jobs take. Set `OTEL_METRICS_EXPORTER=none` to send traces only. Spans and metrics still buffered are sent before the server stops.
+
 ### Testnets
 
 Run a separate server with `KITE_IS_TESTNET=true` and its own database. A server without the flag only offers mainnets, so test tokens can never pay a real payment link. Switching the flag on an existing database hides the other kind of chains rather than deleting them. NEAR Intents has no testnet, so a testnet server settles every payment on the chain it was paid on.

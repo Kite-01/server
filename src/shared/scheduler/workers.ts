@@ -7,10 +7,16 @@ import { ApiKeyService } from "../../services/ApiKey.service";
 import { PayoutService } from "../../services/Payout.service";
 import { EventService } from "../../services/Event.service";
 import { type PgBoss } from "pg-boss";
+import { trace } from "@opentelemetry/api";
 import { createHmac } from "node:crypto";
 import { version } from "../../../package.json";
 import { common } from "../common";
 import { crypt } from "../crypt";
+
+const forTransfer = (transferId: string) => {
+  trace.getActiveSpan()?.setAttribute("kite.transfer.id", transferId);
+  return transferId;
+};
 
 export const startWorkers = async (boss: PgBoss) => {
   const httpClient = new SafeHttpClient();
@@ -170,13 +176,15 @@ export const startWorkers = async (boss: PgBoss) => {
   await boss.work<{ transferId: string }>(
     Queue.SettleTransfer,
     { localConcurrency: 5 },
-    async ([job]) => transferService.settleTransfer(job.data.transferId),
+    async ([job]) =>
+      transferService.settleTransfer(forTransfer(job.data.transferId)),
   );
 
   await boss.work<{ transferId: string }>(
     Queue.RefundTransfer,
     { localConcurrency: 5 },
-    async ([job]) => transferService.refundTransfer(job.data.transferId),
+    async ([job]) =>
+      transferService.refundTransfer(forTransfer(job.data.transferId)),
   );
 
   await boss.work<{ transferId: string; tokenAddress: string }>(
@@ -184,7 +192,7 @@ export const startWorkers = async (boss: PgBoss) => {
     { localConcurrency: 5 },
     async ([job]) =>
       transferService.recoverTransferToken(
-        job.data.transferId,
+        forTransfer(job.data.transferId),
         job.data.tokenAddress,
       ),
   );
@@ -198,13 +206,15 @@ export const startWorkers = async (boss: PgBoss) => {
   await boss.work<{ transferId: string }>(
     Queue.UntrackTransfer,
     { localConcurrency: 5 },
-    async ([job]) => transferService.untrackTransfer(job.data.transferId),
+    async ([job]) =>
+      transferService.untrackTransfer(forTransfer(job.data.transferId)),
   );
 
   await boss.work<{ transferId: string }>(
     Queue.CheckPayout,
     { localConcurrency: 5 },
-    async ([job]) => payoutService.checkPayout(job.data.transferId),
+    async ([job]) =>
+      payoutService.checkPayout(forTransfer(job.data.transferId)),
   );
 
   await boss.work(Queue.TransferSweep, async () => transferService.sweep());

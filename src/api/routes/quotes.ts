@@ -16,10 +16,36 @@ export const quoteRoutes = new Elysia({ name: "QuotesRoute" })
   .post(
     "/quotes",
     async ({ actor, body, set }) => {
-      const created = await quoteService.createQuote(Auth.requireAppId(actor), {
-        ...body,
-        amount: BigInt(body.amount),
-      });
+      const appId = Auth.requireAppId(actor);
+      const { amount, currency, price, ...input } = body;
+
+      if ((amount === undefined) === (price === undefined)) {
+        throw new HttpError(
+          422,
+          "ValidationError",
+          "Send either amount, or currency and price",
+        );
+      }
+
+      if ((price === undefined) !== (currency === undefined)) {
+        throw new HttpError(
+          422,
+          "ValidationError",
+          "currency and price go together",
+        );
+      }
+
+      const created =
+        amount !== undefined
+          ? await quoteService.createQuote(appId, {
+              ...input,
+              amount: BigInt(amount),
+            })
+          : await quoteService.createQuoteForPrice(appId, {
+              ...input,
+              currency: currency!,
+              price: price!,
+            });
 
       set.status = 201;
       return created;
@@ -29,7 +55,11 @@ export const quoteRoutes = new Elysia({ name: "QuotesRoute" })
       body: t.Object({
         chainId: Uuid,
         sourceTokenAddress: ChainAddress,
-        amount: Digits,
+        amount: t.Optional(Digits),
+        currency: t.Optional(t.String({ minLength: 2, maxLength: 10 })),
+        price: t.Optional(
+          t.String({ pattern: "^(?:0|[1-9][0-9]{0,19})(?:\\.[0-9]{1,18})?$" }),
+        ),
         customerId: t.Optional(Uuid),
         reference: t.Optional(
           t.String({
@@ -46,7 +76,8 @@ export const quoteRoutes = new Elysia({ name: "QuotesRoute" })
       detail: {
         operationId: "quotes.create",
         tags: ["Quotes"],
-        summary: "Quote a payment of an exact amount in a token",
+        summary:
+          "Quote a payment of an exact amount in a token, or of a price in a currency",
       },
     },
   )

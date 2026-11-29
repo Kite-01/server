@@ -92,6 +92,9 @@ export class Scheduler {
       ...pgSSLOptions,
       useListenNotify: true,
       max: env.KITE_PG_BOSS_POOL_MAX,
+      openTelemetry: {
+        propagateContext: true,
+      },
     });
 
     boss.on("error", console.error);

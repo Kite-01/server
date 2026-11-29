@@ -5,7 +5,7 @@ import {
 } from "../shared/pagination";
 import { and, eq, desc, isNull, count, ilike, or, sql } from "drizzle-orm";
 import { ChainType, KiteMaxFees, QuoteTTLSeconds } from "../shared/constants";
-import { AppError, NotFoundError } from "../shared/errors";
+import { AppError, HttpError, NotFoundError } from "../shared/errors";
 import { formatUnits, parseUnits } from "viem";
 import { quote, quoteFee, fee } from "../db/schema";
 import { PaymentLinkService } from "./PaymentLink.service";
@@ -267,6 +267,37 @@ export class QuoteService {
 
     await new PaymentLinkService().assertPayable(paymentLink);
 
+    return this.createPricedQuote(appId, {
+      ...input,
+      currency: paymentLink.currency,
+      price: paymentLink.amount,
+      paymentLinkId,
+    });
+  };
+
+  createQuoteForPrice = async (
+    appId: string,
+    input: QuoteBase & { currency: string; price: string },
+  ) => {
+    if (!(await new PriceFeedService().isSupportedCurrency(input.currency))) {
+      throw new HttpError(
+        422,
+        "ValidationError",
+        `${input.currency.toUpperCase()} is not a supported currency`,
+      );
+    }
+
+    return this.createPricedQuote(appId, input);
+  };
+
+  private createPricedQuote = async (
+    appId: string,
+    input: QuoteBase & {
+      currency: string;
+      price: string;
+      paymentLinkId?: string;
+    },
+  ) => {
     const chain = await new ChainService().getChainById(input.chainId);
     if (!chain) throw new NotFoundError("chain", input.chainId);
     if (!chain.config)
@@ -286,7 +317,7 @@ export class QuoteService {
       input.sourceTokenAddress,
     );
 
-    const currency = paymentLink.currency.toUpperCase();
+    const currency = input.currency.toUpperCase();
     const fxPrice =
       currency === "USD"
         ? { answer: 1n, decimals: 0 }
@@ -294,7 +325,7 @@ export class QuoteService {
 
     const AmountDecimals = 8;
 
-    const amountScaled = parseUnits(paymentLink.amount, AmountDecimals);
+    const amountScaled = parseUnits(input.price, AmountDecimals);
     const usdTokenAmount = common.ceilDiv(
       amountScaled * fxPrice.answer * common.pow10(chainUsdToken.decimals),
       common.pow10(AmountDecimals + fxPrice.decimals),
@@ -383,7 +414,7 @@ export class QuoteService {
       ),
       quote: {
         appId,
-        paymentLinkId,
+        paymentLinkId: input.paymentLinkId,
         customerId: customer?.id,
         chainId: chain.id,
         sourceTokenId: sourceToken.id,

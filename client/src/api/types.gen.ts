@@ -2373,7 +2373,9 @@ export type QuotesCreateData = {
   body: {
     chainId: string;
     sourceTokenAddress: string;
-    amount: string;
+    amount?: string;
+    currency?: string;
+    price?: string;
     customerId?: string;
     reference?: string;
     meta?: {
@@ -2451,6 +2453,24 @@ export type TransfersCreateResponses = {
 };
 
 export type TransfersCreateResponse = TransfersCreateResponses[keyof TransfersCreateResponses];
+
+export type TransfersGetByPayinAddressData = {
+  body?: never;
+  path: {
+    address: string;
+  };
+  query?: never;
+  url: '/api/transfers/payin/{address}';
+};
+
+export type TransfersGetByPayinAddressResponses = {
+  /**
+   * Response for status 200
+   */
+  200: TransferDetails;
+};
+
+export type TransfersGetByPayinAddressResponse = TransfersGetByPayinAddressResponses[keyof TransfersGetByPayinAddressResponses];
 
 export type TransfersGetData = {
   body?: never;
