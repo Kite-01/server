@@ -13,7 +13,6 @@ import { version } from "../../../package.json";
 import { common } from "../common";
 import { crypt } from "../crypt";
 
-// pg-boss traces each job itself; this tags its span
 const forTransfer = (transferId: string) => {
   trace.getActiveSpan()?.setAttribute("kite.transfer.id", transferId);
   return transferId;

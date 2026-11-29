@@ -1,5 +1,3 @@
-// Prints the OpenAPI spec without a database or real secrets: building the
-// app only reads the environment, it never connects.
 const placeholders = {
   KITE_PUBLIC_BASE_URL: "http://localhost:3000",
   KITE_PG_DB_URL: "postgres://kite:kite@localhost:5432/kite",
