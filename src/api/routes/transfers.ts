@@ -68,6 +68,30 @@ export const transferRoutes = new Elysia({ name: "TransfersRoute" })
     },
   )
   .get(
+    "/transfers/payin/:address",
+    async ({ actor, params }) => {
+      const transfer = await transferService.getTransferByPayinAddress(
+        Auth.requireAppId(actor),
+        params.address,
+      );
+
+      if (!transfer) throw new HttpError(404, "NotFound", "Transfer not found");
+      return transfer;
+    },
+    {
+      params: t.Object({ address: ChainAddress }),
+      response: {
+        200: "TransferDetails",
+      },
+      beforeHandle: Auth.access({ scope: ApiKeyScope.TransferRead }),
+      detail: {
+        operationId: "transfers.getByPayinAddress",
+        tags: ["Transfers"],
+        summary: "Get a transfer by its pay-in address",
+      },
+    },
+  )
+  .get(
     "/transfers/:id",
     async ({ actor, params }) => {
       const appId = await Scope.appFor(actor, "transfer", params.id);
