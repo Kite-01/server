@@ -23,6 +23,8 @@ const scrub: SpanProcessor = {
 
 const serviceName = env.OTEL_SERVICE_NAME ?? "kite";
 
+process.env.OTEL_METRICS_EXPORTER ??= "otlp";
+
 export const sdk = new NodeSDK({
   serviceName,
   spanProcessors: [scrub, new BatchSpanProcessor(new OTLPTraceExporter())],
