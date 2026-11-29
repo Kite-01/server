@@ -4,6 +4,7 @@ import {
 } from "@opentelemetry/sdk-trace-base";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { opentelemetry } from "@elysiajs/opentelemetry";
+import { NodeSDK } from "@opentelemetry/sdk-node";
 import { env } from "./shared/env";
 
 const Private = /^http\.(request|response)\.(header\.|body$|cookie$)/;
@@ -20,7 +21,13 @@ const scrub: SpanProcessor = {
   shutdown: async () => {},
 };
 
-export const telemetry = opentelemetry({
-  serviceName: env.OTEL_SERVICE_NAME ?? "kite",
+const serviceName = env.OTEL_SERVICE_NAME ?? "kite";
+
+export const sdk = new NodeSDK({
+  serviceName,
   spanProcessors: [scrub, new BatchSpanProcessor(new OTLPTraceExporter())],
 });
+
+sdk.start();
+
+export const telemetry = opentelemetry({ serviceName });

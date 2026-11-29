@@ -269,7 +269,7 @@ Provider keys (QuickNode, Alchemy, thirdweb, NEAR Intents, etc) aren't environme
 
 ### Tracing
 
-Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces over OTLP/HTTP to a collector, such as `http://localhost:4318`; unset, tracing stays off. Each API request gets a span named by its route, like `GET /api/transfers/:id`, and each background job a `process <queue>` span carrying `kite.transfer.id` when it has one. Request headers and bodies are left out of the spans. The other standard `OTEL_*` variables apply, such as `OTEL_SERVICE_NAME` (default `kite`), `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_TRACES_SAMPLER`. Outbound HTTP calls aren't traced: no instrumentation sees Bun's `fetch`.
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces over OTLP/HTTP to a collector, such as `http://localhost:4318`; unset, tracing stays off. Each API request gets a span named by its route, like `GET /api/transfers/:id`, and each background job a `process <queue>` span carrying `kite.transfer.id` when it has one, in the same trace as the request that enqueued it. Request headers and bodies are left out of the spans. The other standard `OTEL_*` variables apply, such as `OTEL_SERVICE_NAME` (default `kite`), `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_TRACES_SAMPLER`. Outbound HTTP calls aren't traced: no instrumentation sees Bun's `fetch`. Set `OTEL_METRICS_EXPORTER=otlp` to also send the job queue's metrics: queue depth by state, and how long jobs take. Spans and metrics still buffered are sent before the server stops.
 
 ### Testnets
 
