@@ -5,6 +5,7 @@ import {
   createConfiguredChain,
   address,
   USDC,
+  IMPLEMENTATION,
 } from "../../../test/factories";
 import {
   fakeActor,
@@ -15,8 +16,17 @@ import {
 } from "../../../test/mocks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { client, rootCredentials } from "../../../test/api";
-import { createQuoteRow, createTransferRow } from "../../../test/transfers";
+import {
+  createQuoteRow,
+  createTransferRow,
+  payinFor,
+} from "../../../test/transfers";
 import { ApiKeyScope } from "../../../shared/constants";
+import { transfer as transferTable } from "../../../db/schema";
+import { kite } from "../../../shared/kiteContract";
+import { common } from "../../../shared/common";
+import { eq } from "drizzle-orm";
+import { db } from "../../../db";
 
 const facilitator = vi.hoisted(() => ({
   verify: vi.fn(),
@@ -235,6 +245,46 @@ describe("x402 API", () => {
 
     expect(res.status).toBe(409);
     expect(res.json.error.code).toBe("PreconditionFailed");
+  });
+
+  it("opens transfers as offers, hidden from the transfer list until paid", async () => {
+    vi.spyOn(kite, "predictAddress").mockImplementation(
+      async (_client, _factory, struct) =>
+        payinFor(common.bytes32ToUuid(struct.id)!),
+    );
+    vi.spyOn(kite, "simulateFactoryCall").mockResolvedValue({ ok: true });
+    vi.spyOn(kite, "getImplementation").mockResolvedValue(IMPLEMENTATION);
+
+    const other = await createConfiguredChain("eip155:10");
+    await acceptChain(appId, other.chain.id);
+    const quote = await createQuoteRow({
+      appId,
+      chainId: other.chain.id,
+      sourceTokenId: other.usdc.id,
+      targetTokenId: other.usdc.id,
+    });
+
+    const res = await client(key.credentials).post("/api/x402/pay", {
+      quoteId: quote.id,
+    });
+
+    expect(res.status).toBe(201);
+    const row = await db.query.transfer.findFirst({
+      where: eq(transferTable.id, res.json.id),
+    });
+    expect(row).toMatchObject({ x402Offer: true, trackedBy: [] });
+
+    const listed = async () => {
+      const list = await client(rootCredentials(appId)).get("/api/transfers");
+      return list.json.data.map((t: { id: string }) => t.id);
+    };
+    expect(await listed()).not.toContain(res.json.id);
+
+    await db
+      .update(transferTable)
+      .set({ x402AuthorizationNonce: "0x01" })
+      .where(eq(transferTable.id, res.json.id));
+    expect(await listed()).toContain(res.json.id);
   });
 
   it("lets the root key act for an app", async () => {

@@ -34,6 +34,7 @@ export const x402Routes = new Elysia({ name: "x402Route", prefix: "/x402" })
       const created = await x402.createTransfer(
         Auth.requireAppId(actor),
         body.quoteId,
+        { track: false, x402Offer: true },
       );
 
       set.status = 201;
