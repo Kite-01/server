@@ -4,14 +4,14 @@ import { env } from "./shared/env";
 import { sql } from "./db";
 
 const main = async () => {
+  const app = createApp();
+
+  await app.modules;
+
   const scheduler = await Scheduler.getInstance();
 
   const port = env.KITE_PORT;
   let stopServer: (() => void) | undefined;
-
-  const app = createApp();
-
-  await app.modules;
 
   app.listen(port, (server) => {
     stopServer = () => server.stop();
