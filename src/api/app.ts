@@ -50,9 +50,7 @@ export const createApp = (options = { client: true }) => {
   const app = new Elysia({ adapter: node(), normalize: false });
 
   if (env.OTEL_EXPORTER_OTLP_ENDPOINT) {
-    app.use(
-      (require("../telemetry") as typeof import("../telemetry")).telemetry,
-    );
+    app.use(require("../telemetry").telemetry);
   }
 
   app
