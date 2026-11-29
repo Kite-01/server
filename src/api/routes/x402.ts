@@ -31,9 +31,11 @@ export const x402Routes = new Elysia({ name: "x402Route", prefix: "/x402" })
   .post(
     "/pay",
     async ({ actor, body, set }) => {
+      // An offer, like a payment link's: hidden from the transfer list until it's paid.
       const created = await x402.createTransfer(
         Auth.requireAppId(actor),
         body.quoteId,
+        { track: false, x402Offer: true },
       );
 
       set.status = 201;
