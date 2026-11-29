@@ -95,8 +95,6 @@ What Kite can do on a chain depends on the providers that support it. [`src/shar
   - on Stellar it signs a Soroban authorization for one token `transfer`, which Kite's facilitator account submits and the operator fee-bumps.
   - on Gno.land it signs a bank send of GNOT with [`@gnolang/x402`](https://github.com/gnolang/x402), which Kite verifies and broadcasts. This is the one chain where the agent pays its own gas: Gno.land has no fee sponsorship.
   - Your backend can use it too, with an API key scoped to `x402`: `/api/x402/supported`, `/api/x402/pay`, `/api/x402/transfer/<id>/requirements`, `/api/x402/verify` and `/api/x402/settle`.
-    - Price the offer with `POST /api/quotes`, either in an exact token amount or as `currency` and `price`, which converts the way payment links do, so a chain that settles in GNOT or any other token can be offered.
-    - Find the transfer behind a payment's `payTo` with `GET /api/transfers/payin/<address>`, which needs `Transfer:Read`.
 - **Any token in, your token out**: payments in another token are swapped through Uniswap V3, or V2 where a chain has no V3. They're priced from time-weighted averages, so a pool someone just moved can't skew a quote.
 - **Settlement on-chain**: each payment runs through its own [Kite contract](https://github.com/Kite-01/contracts), which settles, pays fees or refunds.
 - **Stellar as a chain**: each payment gets its own Soroban contract, at a `C…` address derived from the transfer before anything is deployed, as on the other chains.
