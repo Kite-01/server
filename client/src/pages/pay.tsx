@@ -1725,7 +1725,7 @@ const PayFlow = () => {
 
       // loaded only to pay, as it brings each chain's x402 client
       const x402 = token?.x402 ? await import("@/lib/x402") : null;
-      const payer = x402?.payerFor(wallet, account);
+      const payer = x402?.payerFor(wallet, account, chain);
       if (x402 && payer) {
         const paid = await x402.payWithX402({
           linkId: id,

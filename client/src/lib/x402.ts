@@ -11,7 +11,7 @@ import type { Address } from "viem";
 import type { GnoWallet } from "./gno-wallet";
 import type { NearWallet } from "./near-wallet";
 import { signStellarAuthEntry, type StellarWallet } from "./stellar-wallet";
-import type { Wallet } from "./wallet";
+import { toViemChain, type CheckoutChain, type Wallet } from "./wallet";
 
 type AnyWallet = Wallet | NearWallet | StellarWallet | GnoWallet;
 
@@ -19,13 +19,18 @@ type AnyWallet = Wallet | NearWallet | StellarWallet | GnoWallet;
  * The connected wallet as an x402 payer, or null where a browser wallet
  * can't sign one: NEAR's wallets don't sign delegate actions.
  */
-export const payerFor = (wallet: AnyWallet, account: string): Payer | null => {
+export const payerFor = (
+  wallet: AnyWallet,
+  account: string,
+  chain: CheckoutChain,
+): Payer | null => {
   if (!("kind" in wallet)) {
     return evmWallet({
       name: wallet.name,
       icon: wallet.icon,
       address: account as Address,
       provider: wallet.provider,
+      chains: chain.chainId ? [toViemChain(chain)] : [],
     });
   }
 
