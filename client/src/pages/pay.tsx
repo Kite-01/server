@@ -2000,10 +2000,13 @@ const PayFlow = () => {
 
           <Rows className="mt-6">
             <Row label="Wallet">
-              {"icon" in wallet && wallet.icon ? (
-                <img src={wallet.icon} alt="" className="size-5 rounded-md" />
-              ) : (
-                <IconWallet className="size-4 text-muted" />
+              {"icon" in wallet && wallet.icon && (
+                <img
+                  src={wallet.icon}
+                  alt=""
+                  className="size-5 rounded-md"
+                  onError={(event) => (event.currentTarget.hidden = true)}
+                />
               )}
 
               <span className="text-[13px]">{shortAddress(account)}</span>
