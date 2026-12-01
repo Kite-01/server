@@ -1716,11 +1716,27 @@ const PayFlow = () => {
       restart();
     });
 
-  // The wallet sends the chosen token straight to the transfer's pay-in
-  // address; refunds go back to it.
+  // With the settlement token on a chain that takes x402, the wallet only
+  // signs and Kite settles at once. Otherwise it sends the chosen token
+  // straight to the transfer's pay-in address; refunds go back to it.
   const payWithWallet = (q: Quote) =>
     run("pay", async (progress) => {
       if (!wallet || !account || !chain) return;
+
+      // loaded only to pay, as it brings each chain's x402 client
+      const x402 = token?.x402 ? await import("@/lib/x402") : null;
+      const payer = x402?.payerFor(wallet, account);
+      if (x402 && payer) {
+        const paid = await x402.payWithX402({
+          linkId: id,
+          network: chain.caip2Id,
+          payer,
+          progress,
+        });
+
+        setStep({ kind: "status", ...paid });
+        return;
+      }
 
       if (isNearWallet(wallet)) {
         progress("Preparing payment…");

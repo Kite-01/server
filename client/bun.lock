@@ -6,6 +6,7 @@
       "name": "ui",
       "dependencies": {
         "@creit.tech/stellar-wallets-kit": "2.8.0",
+        "@kite-01/paywall": "0.2.0",
         "@near-js/transactions": "2.5.1",
         "@near-wallet-selector/core": "10.1.4",
         "@near-wallet-selector/here-wallet": "10.1.4",
@@ -17,6 +18,9 @@
         "@stellar/stellar-sdk": "17.4.0",
         "@tabler/icons-react": "3.49.0",
         "@tanstack/react-query": "5.104.1",
+        "@x402/core": "2.32.0",
+        "@x402/evm": "2.32.0",
+        "@x402/stellar": "2.32.0",
         "buffer": "6.0.3",
         "class-variance-authority": "0.7.1",
         "clsx": "2.1.1",
@@ -119,6 +123,8 @@
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
     "@jsdevtools/ono": ["@jsdevtools/ono@7.1.3", "", {}, "sha512-4JQNk+3mVzK3xh2rqd6RB4J46qUR19azEHBneZyTZM+c456qOrbbM/5xcR8huNCCcbVt7+UmizG6GuUvPvKUYg=="],
+
+    "@kite-01/paywall": ["@kite-01/paywall@0.2.0", "", { "dependencies": { "@x402/core": "2.32.0" }, "peerDependencies": { "@stellar/stellar-sdk": "^17.4.0", "@x402/evm": "^2.32.0", "@x402/stellar": "^2.32.0", "viem": "^2.30.0" }, "optionalPeers": ["@stellar/stellar-sdk", "@x402/evm", "@x402/stellar", "viem"] }, "sha512-S+EkxRYIeQCcWIo/1fphTgjgmQBdjrfiqcQ6H/BA0cAdHZY5xAiS2AYQL0gGfYiURKJN0tC78k4qvARFVHnKaQ=="],
 
     "@ledgerhq/devices": ["@ledgerhq/devices@8.6.1", "", { "dependencies": { "@ledgerhq/errors": "^6.26.0", "@ledgerhq/logs": "^6.13.0", "rxjs": "^7.8.1", "semver": "^7.3.5" } }, "sha512-PQR2fyWz7P/wMFHY9ZLz17WgFdxC/Im0RVDcWXpp24+iRQRyxhQeX2iG4mBKUzfaAW6pOIEiWt+vmJh88QP9rQ=="],
 
@@ -735,6 +741,12 @@
     "@walletconnect/window-getters": ["@walletconnect/window-getters@1.0.1", "", { "dependencies": { "tslib": "1.14.1" } }, "sha512-vHp+HqzGxORPAN8gY03qnbTMnhqIwjeRJNOMOAzePRg4xVEEE2WvYsI9G2NMjOknA8hnuYbU3/hwLcKbjhc8+Q=="],
 
     "@walletconnect/window-metadata": ["@walletconnect/window-metadata@1.0.1", "", { "dependencies": { "@walletconnect/window-getters": "^1.0.1", "tslib": "1.14.1" } }, "sha512-9koTqyGrM2cqFRW517BPY/iEtUDx2r1+Pwwu5m7sJ7ka79wi3EyqhqcICk/yDmv6jAS1rjKgTKXlEhanYjijcA=="],
+
+    "@x402/core": ["@x402/core@2.32.0", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-HyS8vbaR3XP79EIATKGMt8eL0Ql46yrfVDrtv1Inmlx4qJl4NU61cJmTh/pSGOCJIeb7ETNhWR/GQ4XsWZcQIA=="],
+
+    "@x402/evm": ["@x402/evm@2.32.0", "", { "dependencies": { "@x402/core": "~2.32.0", "viem": "^2.48.11", "zod": "^4.6.6" } }, "sha512-dgsBYsUGs2Qem2NVV5QkhpyWJ4dssigE4LJ662LKcN1+9PKxBbX2Q5l2dpzkmHmXXzUoyapG5yBkYhMkckRZ7Q=="],
+
+    "@x402/stellar": ["@x402/stellar@2.32.0", "", { "dependencies": { "@stellar/stellar-sdk": "^17.4.0", "@x402/core": "~2.32.0" } }, "sha512-ArexKFv6/Os4toaFP4u5RMN+A6v3WtNjCG5/CenuDQRf8+0Ts99GcNz97lKUgo9CXzJfSqE/QhwUlaZ0oiZc7g=="],
 
     "abitype": ["abitype@1.2.3", "", { "peerDependencies": { "typescript": ">=5.0.4", "zod": "^3.22.0 || ^4.0.0" }, "optionalPeers": ["typescript", "zod"] }, "sha512-Ofer5QUnuUdTFsBRwARMoWKOH1ND5ehwYhJ3OJ/BQO+StkwQjHw0XyVh4vDttzHB7QOFhPHa/o413PJ82gU/Tg=="],
 

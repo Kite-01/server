@@ -50,6 +50,15 @@ export default defineConfig(({ mode }) => {
             "/api": api,
             "/callback": api,
             "/openapi": api,
+            // the checkout's own x402 requests; opening the page stays here
+            "/pay": {
+              target: api,
+              bypass: (req) =>
+                req.headers.accept?.includes("text/html") &&
+                !req.headers["payment-signature"]
+                  ? "/index.html"
+                  : undefined,
+            },
           },
     },
   };

@@ -65,6 +65,20 @@ export const connectStellarWallet = async (
   };
 };
 
+// signs one Soroban auth entry, as an x402 payment needs
+export const signStellarAuthEntry = async (
+  wallet: StellarWallet,
+  entry: string,
+  options?: { networkPassphrase?: string; address?: string },
+) => {
+  const wallets = await loadKit(wallet.networkPassphrase);
+  return wallets.signAuthEntry(entry, {
+    networkPassphrase: wallet.networkPassphrase,
+    address: wallet.address,
+    ...options,
+  });
+};
+
 export const sendStellarPayment = async (
   wallet: StellarWallet,
   rpcUrl: string,

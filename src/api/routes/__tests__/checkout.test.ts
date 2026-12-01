@@ -470,6 +470,23 @@ describe("checkout", () => {
       expect(response.json).toEqual(required);
     });
 
+    it("settles the checkout page's own signed request", async () => {
+      const required = await challengeFor(link.id);
+
+      // what the checkout sends once a wallet signs: a browser's Accept, and the payment
+      const paid = await call("GET", `/pay/${link.id}`, {
+        accept:
+          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "PAYMENT-SIGNATURE": sign(required),
+      });
+
+      expect(paid.status).toBe(200);
+      expect(paid.headers.get("X-Kite-Transfer-Id")).toBe(paid.json.transferId);
+      expect(
+        decodePaymentResponseHeader(paid.headers.get("PAYMENT-RESPONSE")!),
+      ).toMatchObject({ success: true });
+    });
+
     it("leaves browsers to the checkout page", async () => {
       const response = await call("GET", `/pay/${link.id}`, {
         accept: "text/html,application/xhtml+xml,*/*;q=0.8",
