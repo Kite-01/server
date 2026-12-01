@@ -3,11 +3,7 @@ import {
   encodePaymentRequiredHeader,
   encodePaymentResponseHeader,
 } from "@x402/core/http";
-import {
-  type PaymentPayload,
-  type PaymentRequired,
-  type SettleResponse,
-} from "@x402/core/types";
+import { type PaymentPayload, type PaymentRequired } from "@x402/core/types";
 import {
   NotFoundError,
   PreconditionError,
@@ -97,25 +93,7 @@ const challenge = async (id: string, error?: string) => {
 };
 
 const settle = async (id: string, payment: PaymentPayload) => {
-  const transferId = await checkoutService.getX402TransferId(
-    id,
-    payment.accepted.payTo,
-  );
-
-  let result: SettleResponse = await checkoutService.settleX402Payment(
-    id,
-    payment,
-    payment.accepted,
-  );
-
-  // Once more, as x402 servers do: it reconciles with what was broadcast.
-  if (!result.success && result.errorReason === "settlement_pending") {
-    result = await checkoutService.settleX402Payment(
-      id,
-      payment,
-      payment.accepted,
-    );
-  }
+  const { transferId, result } = await checkoutService.payX402(id, payment);
 
   const headers = {
     "PAYMENT-RESPONSE": encodePaymentResponseHeader(result),

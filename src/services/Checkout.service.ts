@@ -344,6 +344,87 @@ export class CheckoutService {
     });
   };
 
+  private x402OfferOn = async (
+    link: { id: string; appId: string; updatedAt: Date },
+    chainId: string,
+    settlementTokenId: string,
+  ) => {
+    const open = await this.findX402Offer(link, chainId, settlementTokenId);
+    return open ?? (await this.openX402Offer(link, chainId)).id;
+  };
+
+  /** The checkout's x402 offer on one chain: its quote, and what the payer signs. */
+  offerX402On = async (paymentLinkId: string, chainId: string) => {
+    const link = await this.requireLink(paymentLinkId);
+    await new PaymentLinkService().assertPayable(link);
+
+    const [chain, accepted] = await Promise.all([
+      new ChainService().getChainById(chainId),
+      new AppService().getChainIds(link.appId),
+    ]);
+
+    if (!chain) throw new NotFoundError("chain", chainId);
+    if (
+      !chain.isActive ||
+      !chain.config ||
+      !accepted.has(chain.id) ||
+      !this.takesX402(chain.caip2Id, chain.config)
+    ) {
+      throw new PreconditionError(
+        "This link doesn't take x402 payments on this chain",
+      );
+    }
+
+    const transferId = await this.x402OfferOn(
+      link,
+      chain.id,
+      chain.config.settlementToken.id,
+    );
+
+    const x402 = new x402Service();
+    const [requirements, offer] = await Promise.all([
+      x402.getPaymentRequirements(link.appId, transferId),
+      new TransferService().getTransfer(link.appId, transferId),
+    ]);
+
+    if (!offer) throw new NotFoundError("transfer", transferId);
+    const quote_ = await db.query.quote.findFirst({
+      where: eq(quote.id, offer.quoteId),
+    });
+    if (!quote_) throw new NotFoundError("quote", offer.quoteId);
+
+    return { quote: quote_, requirements };
+  };
+
+  /**
+   * Settles a payment signed for one of the link's x402 offers, from the
+   * checkout or from an agent at /pay/<id>.
+   */
+  payX402 = async (paymentLinkId: string, payment: PaymentPayload) => {
+    const accepted = x402_RequirementSchema.parse(payment.accepted);
+    const transferId = await this.getX402TransferId(
+      paymentLinkId,
+      accepted.payTo,
+    );
+
+    let result = await this.settleX402Payment(
+      paymentLinkId,
+      payment,
+      payment.accepted,
+    );
+
+    // Once more, as x402 servers do: it reconciles with what was broadcast.
+    if (!result.success && result.errorReason === "settlement_pending") {
+      result = await this.settleX402Payment(
+        paymentLinkId,
+        payment,
+        payment.accepted,
+      );
+    }
+
+    return { transferId, result };
+  };
+
   offerX402 = async (paymentLinkId: string) => {
     const link = await this.requireLink(paymentLinkId);
     await new PaymentLinkService().assertPayable(link);
@@ -364,16 +445,11 @@ export class CheckoutService {
           return null;
         }
 
-        let transferId = await this.findX402Offer(
+        const transferId = await this.x402OfferOn(
           link,
           chain.id,
           chain.config.settlementToken.id,
         );
-
-        if (!transferId) {
-          const offer = await this.openX402Offer(link, chain.id);
-          transferId = offer.id;
-        }
 
         return x402.getPaymentRequirements(link.appId, transferId);
       }),

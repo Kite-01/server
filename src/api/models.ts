@@ -841,6 +841,24 @@ const CheckoutTransfer = t.Object(
   named("CheckoutTransfer"),
 );
 
+const CheckoutX402Offer = t.Object(
+  {
+    quote: t.Object(Quote.properties),
+    requirements: t.Object(x402PaymentRequirements.properties),
+  },
+  named("CheckoutX402Offer"),
+);
+
+const CheckoutX402Payment = t.Object(
+  {
+    transferId: Uuid,
+    // empty until the settlement is broadcast
+    transaction: t.String(),
+    settled: t.Boolean(),
+  },
+  named("CheckoutX402Payment"),
+);
+
 export const models = new Elysia({ name: "Models" }).model({
   App,
   AppPage: Page("AppPage", App),
@@ -910,4 +928,6 @@ export const models = new Elysia({ name: "Models" }).model({
   x402SettleResult,
   Checkout,
   CheckoutTransfer,
+  CheckoutX402Offer,
+  CheckoutX402Payment,
 });

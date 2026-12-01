@@ -1,6 +1,7 @@
 import type {
   Checkout,
   CheckoutTransfer,
+  CheckoutX402Offer,
   CreatedTransfer,
   Quote,
   TokenWithChain,
@@ -14,6 +15,7 @@ import {
   checkoutGetTransfer,
   checkoutReportPaid,
   checkoutOpenTransfer,
+  checkoutOfferX402,
   checkoutQuote,
 } from "@/api/sdk.gen";
 import { CopyButton } from "@/components/copy-button";
@@ -1463,9 +1465,27 @@ const PayFlow = () => {
   const payToken =
     step.kind === "wallet" || step.kind === "review" ? token : null;
 
+  // Paying from a wallet in a token that takes x402, the price is the
+  // chain's x402 offer, and the wallet signs it instead of sending a transfer.
+  const x402Offer =
+    step.kind === "wallet" &&
+    !!payToken?.x402 &&
+    !!wallet &&
+    !isNearWallet(wallet);
+
   const quote = useQuery({
-    queryKey: ["checkout-quote", id, chain?.id, payToken?.address],
-    queryFn: async () => {
+    queryKey: ["checkout-quote", id, chain?.id, payToken?.address, x402Offer],
+    queryFn: async (): Promise<
+      Quote & { x402?: CheckoutX402Offer["requirements"] }
+    > => {
+      if (x402Offer) {
+        const { data } = await checkoutOfferX402({
+          path: { id },
+          body: { chainId: chain!.id },
+        });
+        return { ...data.quote, x402: data.requirements };
+      }
+
       const { data } = await checkoutQuote({
         path: { id },
         body: { chainId: chain!.id, sourceTokenAddress: payToken!.address },
@@ -1719,17 +1739,19 @@ const PayFlow = () => {
   // With the settlement token on a chain that takes x402, the wallet only
   // signs and Kite settles at once. Otherwise it sends the chosen token
   // straight to the transfer's pay-in address; refunds go back to it.
-  const payWithWallet = (q: Quote) =>
+  const payWithWallet = (
+    q: Quote & { x402?: CheckoutX402Offer["requirements"] },
+  ) =>
     run("pay", async (progress) => {
       if (!wallet || !account || !chain) return;
 
       // loaded only to pay, as it brings each chain's x402 client
-      const x402 = token?.x402 ? await import("@/lib/x402") : null;
+      const x402 = q.x402 ? await import("@/lib/x402") : null;
       const payer = x402?.payerFor(wallet, account, chain);
-      if (x402 && payer) {
+      if (x402 && payer && q.x402) {
         const paid = await x402.payWithX402({
           linkId: id,
-          network: chain.caip2Id,
+          requirements: q.x402,
           payer,
           progress,
         });

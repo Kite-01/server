@@ -1,5 +1,7 @@
 import { ChainAddress, Uuid, UuidIdParams } from "../schema";
 import { CheckoutService } from "../../services/Checkout.service";
+import type { PaymentPayload } from "@x402/core/types";
+import { AppError } from "../../shared/errors";
 import { models } from "../models";
 import { Elysia } from "elysia";
 import { Auth } from "../middlewares/auth";
@@ -48,6 +50,72 @@ export const checkoutRoutes = new Elysia({
         security: [],
         tags: ["Checkout"],
         summary: "Quote a payment link in a token",
+      },
+    },
+  )
+  .post(
+    "/:id/x402",
+    async ({ params, body, set }) => {
+      const offer = await checkoutService.offerX402On(params.id, body.chainId);
+
+      set.status = 201;
+      return offer;
+    },
+    {
+      params: UuidIdParams,
+      parse: "json",
+      body: t.Object({
+        chainId: Uuid,
+      }),
+      response: {
+        201: "CheckoutX402Offer",
+      },
+      detail: {
+        operationId: "checkout.offerX402",
+        security: [],
+        tags: ["Checkout"],
+        summary: "The link's x402 offer on one chain, for a wallet to sign",
+      },
+    },
+  )
+  .post(
+    "/:id/x402/settle",
+    async ({ params, body }) => {
+      const { transferId, result } = await checkoutService.payX402(
+        params.id,
+        body.payment as PaymentPayload,
+      );
+
+      const pending =
+        !result.success && result.errorReason === "settlement_pending";
+      if (!result.success && !pending) {
+        throw new AppError(
+          result.errorMessage ??
+            result.errorReason ??
+            "The payment was refused",
+        );
+      }
+
+      return {
+        transferId,
+        transaction: result.transaction,
+        settled: result.success,
+      };
+    },
+    {
+      params: UuidIdParams,
+      parse: "json",
+      body: t.Object({
+        payment: t.Any(),
+      }),
+      response: {
+        200: "CheckoutX402Payment",
+      },
+      detail: {
+        operationId: "checkout.settleX402",
+        security: [],
+        tags: ["Checkout"],
+        summary: "Settle a payment signed for the link's x402 offer",
       },
     },
   )

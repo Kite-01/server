@@ -396,14 +396,8 @@ describe("checkout", () => {
       chainId: chain.chain.id,
       sourceTokenAddress: USDC,
     });
-    const create = await post(`/api/checkout/${link.id}/x402`, {
-      quoteId: crypto.randomUUID(),
-    });
-    const settle = await post(`/api/checkout/${link.id}/x402/settle`, {});
 
     expect(pay.status).toBe(404);
-    expect(create.status).toBe(404);
-    expect(settle.status).toBe(404);
   });
 
   describe("GET and POST /pay/:id for x402 clients", () => {
@@ -418,13 +412,16 @@ describe("checkout", () => {
       );
     };
 
-    const sign = (
-      required: Awaited<ReturnType<typeof challengeFor>>,
+    const paymentFor = (
+      required: Pick<
+        Awaited<ReturnType<typeof challengeFor>>,
+        "resource" | "accepts"
+      >,
       nonce = "11",
     ) => {
       const accepted = required.accepts[0];
 
-      return encodePaymentSignatureHeader({
+      return {
         x402Version: 2,
         resource: required.resource,
         accepted,
@@ -441,8 +438,13 @@ describe("checkout", () => {
             nonce: `0x${nonce.repeat(32)}`,
           },
         },
-      });
+      };
     };
+
+    const sign = (
+      required: Awaited<ReturnType<typeof challengeFor>>,
+      nonce = "11",
+    ) => encodePaymentSignatureHeader(paymentFor(required, nonce));
 
     it("answers the link itself with a challenge", async () => {
       const response = await agent(link.id);
@@ -470,21 +472,60 @@ describe("checkout", () => {
       expect(response.json).toEqual(required);
     });
 
-    it("settles the checkout page's own signed request", async () => {
-      const required = await challengeFor(link.id);
+    it("offers the checkout one chain, with the quote behind it", async () => {
+      const offered = await post(`/api/checkout/${link.id}/x402`, {
+        chainId: chain.chain.id,
+      });
 
-      // what the checkout sends once a wallet signs: a browser's Accept, and the payment
-      const paid = await call("GET", `/pay/${link.id}`, {
-        accept:
-          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "PAYMENT-SIGNATURE": sign(required),
+      expect(offered.status).toBe(201);
+      expect(offered.json.requirements).toMatchObject({
+        network: chain.chain.caip2Id,
+        amount: offered.json.quote.sourceAmount,
+      });
+      expect(offered.json.quote.paymentLinkId).toBe(link.id);
+
+      // the same open offer an agent gets
+      const required = await challengeFor(link.id);
+      expect(required.accepts[0].payTo).toBe(offered.json.requirements.payTo);
+    });
+
+    it("settles the checkout's signed payment", async () => {
+      const offered = await post(`/api/checkout/${link.id}/x402`, {
+        chainId: chain.chain.id,
+      });
+      const payment = paymentFor({
+        resource: {
+          url: `http://localhost/pay/${link.id}`,
+          description: link.title,
+          mimeType: "application/json",
+        },
+        accepts: [offered.json.requirements],
+      });
+
+      const paid = await post(`/api/checkout/${link.id}/x402/settle`, {
+        payment,
       });
 
       expect(paid.status).toBe(200);
-      expect(paid.headers.get("X-Kite-Transfer-Id")).toBe(paid.json.transferId);
-      expect(
-        decodePaymentResponseHeader(paid.headers.get("PAYMENT-RESPONSE")!),
-      ).toMatchObject({ success: true });
+      expect(paid.json).toMatchObject({ settled: true });
+      expect(paid.json.transaction).not.toBe("");
+
+      const tracked = await call(
+        "GET",
+        `/api/checkout/${link.id}/transfer/${paid.json.transferId}`,
+        {},
+      );
+      expect(tracked.status).toBe(200);
+    });
+
+    it("doesn't offer the checkout a chain the app doesn't take", async () => {
+      const optimism = await createConfiguredChain("eip155:10");
+
+      const offered = await post(`/api/checkout/${link.id}/x402`, {
+        chainId: optimism.chain.id,
+      });
+
+      expect(offered.status).toBe(409);
     });
 
     it("leaves browsers to the checkout page", async () => {

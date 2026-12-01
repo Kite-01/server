@@ -1118,6 +1118,51 @@ export type CheckoutTransfer = {
   updatedAt: string;
 };
 
+export type CheckoutX402Offer = {
+  quote: {
+    id: string;
+    appId: string;
+    chainId: string;
+    paymentLinkId: string | null;
+    customerId: string | null;
+    sourceTokenId: string;
+    targetTokenId: string;
+    sourceUsdAmount: string;
+    sourceAmount: string;
+    targetAmount: string;
+    targetUsdAmount: string;
+    rate: string;
+    uniswapPoolFeeTier: number | null;
+    swapPool: string | null;
+    reference: string | null;
+    meta: {
+      [key: string]: unknown;
+    } | null;
+    expiresAt: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+  requirements: {
+    scheme: 'exact';
+    network: string;
+    asset: string;
+    amount: string;
+    payTo: string;
+    maxTimeoutSeconds: number;
+    extra: {
+      name?: string;
+      version?: string;
+      areFeesSponsored?: boolean;
+    };
+  };
+};
+
+export type CheckoutX402Payment = {
+  transferId: string;
+  transaction: string;
+  settled: boolean;
+};
+
 export type AppsListData = {
   body?: never;
   path?: never;
@@ -1650,6 +1695,46 @@ export type CheckoutQuoteResponses = {
 };
 
 export type CheckoutQuoteResponse = CheckoutQuoteResponses[keyof CheckoutQuoteResponses];
+
+export type CheckoutOfferX402Data = {
+  body: {
+    chainId: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/checkout/{id}/x402';
+};
+
+export type CheckoutOfferX402Responses = {
+  /**
+   * Response for status 201
+   */
+  201: CheckoutX402Offer;
+};
+
+export type CheckoutOfferX402Response = CheckoutOfferX402Responses[keyof CheckoutOfferX402Responses];
+
+export type CheckoutSettleX402Data = {
+  body: {
+    payment: unknown;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/checkout/{id}/x402/settle';
+};
+
+export type CheckoutSettleX402Responses = {
+  /**
+   * Response for status 200
+   */
+  200: CheckoutX402Payment;
+};
+
+export type CheckoutSettleX402Response = CheckoutSettleX402Responses[keyof CheckoutSettleX402Responses];
 
 export type CheckoutOpenTransferData = {
   body: {

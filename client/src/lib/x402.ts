@@ -2,11 +2,12 @@ import {
   evmWallet,
   gnoWallet,
   stellarWallet,
-  submit,
   type Adena,
   type Wallet as Payer,
 } from "@kite-01/paywall/wallets";
-import { decodePaymentRequiredHeader } from "@x402/core/http";
+import type { PaymentRequirements } from "@x402/core/types";
+import type { CheckoutX402Offer } from "@/api";
+import { checkoutSettleX402 } from "@/api/sdk.gen";
 import type { Address } from "viem";
 import type { GnoWallet } from "./gno-wallet";
 import type { NearWallet } from "./near-wallet";
@@ -52,60 +53,34 @@ export const payerFor = (
 };
 
 /**
- * Pays the link's x402 offer on this chain, as an agent would: the payer
- * signs, and Kite settles it at once, paying the gas.
+ * Pays the link's x402 offer on the chosen chain: the payer signs, and Kite
+ * settles it at once, paying the gas.
  */
 export const payWithX402 = async (options: {
   linkId: string;
-  network: string;
+  requirements: CheckoutX402Offer["requirements"];
   payer: Payer;
   progress: (label: string) => void;
 }) => {
-  const url = `/pay/${options.linkId}`;
-
-  options.progress("Preparing payment…");
-  const offered = await fetch(url, { headers: { accept: "application/json" } });
-  const header = offered.headers.get("PAYMENT-REQUIRED");
-  if (offered.status !== 402 || !header) {
-    throw new Error("This link isn't taking x402 payments right now");
-  }
-
-  const required = decodePaymentRequiredHeader(header);
-  const accepted = required.accepts.find(
-    (offer) => offer.network === options.network,
-  );
-  if (!accepted) {
-    throw new Error("This link doesn't take x402 payments on this chain");
-  }
-
   options.progress("Confirm in your wallet…");
-  const payload = await options.payer.pay(accepted);
+  const payload = await options.payer.pay(
+    options.requirements as PaymentRequirements,
+  );
 
-  // every answer names the transfer, settled or still settling
-  let transferId: string | null = null;
-  const result = await submit({
-    url,
-    required,
-    accepted,
-    payload,
-    fetch: async (input, init) => {
-      options.progress("Settling…");
-      const response = await fetch(input, init);
-      transferId = response.headers.get("X-Kite-Transfer-Id") ?? transferId;
-      return response;
+  options.progress("Settling…");
+  const { data } = await checkoutSettleX402({
+    path: { id: options.linkId },
+    body: {
+      payment: {
+        x402Version: 2,
+        accepted: options.requirements,
+        payload,
+      },
     },
   });
 
-  if (result.kind === "refused") {
-    throw new Error(result.required.error ?? "The payment was refused");
-  }
-
-  if (result.kind === "failed" || !transferId) {
-    throw new Error("The payment couldn't be settled. Try again.");
-  }
-
   return {
-    transferId: transferId as string,
-    txHash: result.settlement?.transaction || undefined,
+    transferId: data.transferId,
+    txHash: data.transaction || undefined,
   };
 };
