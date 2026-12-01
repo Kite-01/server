@@ -1,6 +1,10 @@
 import { Scheduler } from "./shared/scheduler";
 import { createApp } from "./api/app";
 import { env } from "./shared/env";
+import {
+  x402_MaxTimeoutSeconds,
+  x402_SettlementReserveSeconds,
+} from "./shared/constants";
 import { sql } from "./db";
 
 const main = async () => {
@@ -13,7 +17,14 @@ const main = async () => {
   const port = env.KITE_PORT;
   let stopServer: (() => void) | undefined;
 
-  app.listen(port, (server) => {
+  // x402 settles while the request waits, and Bun closes it after 10 idle
+  // seconds. The node adapter hands `bun` to Bun.serve.
+  const idleTimeout = x402_MaxTimeoutSeconds + x402_SettlementReserveSeconds;
+  const options = { port, bun: { idleTimeout } } as Parameters<
+    typeof app.listen
+  >[0];
+
+  app.listen(options, (server) => {
     stopServer = () => server.stop();
   });
 
