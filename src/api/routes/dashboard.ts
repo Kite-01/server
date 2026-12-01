@@ -3,6 +3,7 @@ import { dirname, extname, resolve, sep } from "node:path";
 import { Elysia, type AnyElysia } from "elysia";
 import { HttpError } from "../../shared/errors";
 import { env } from "../../shared/env";
+import { checkoutPage } from "./pay";
 
 const readAsset = async (relative: string) => {
   const root = resolve(process.cwd(), "client/dist");
@@ -69,6 +70,19 @@ const markNetwork = (html: string) => {
 
 const notFound = () => new Response("Not found", { status: 404 });
 
+const checkout = async (pathname: string, html: string) => {
+  const page = await checkoutPage(pathname, html);
+
+  return new Response(page.html, {
+    status: page.status,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      ...page.headers,
+    },
+  });
+};
+
 // The checkout is a page of the same app, so it stays up with the dashboard off.
 const isCheckout = (pathname: string) => pathname.startsWith("/pay/");
 
@@ -97,6 +111,8 @@ const serve = async (request: Request, dashboard: boolean) => {
   if (!index) return notFound();
 
   const html = markNetwork(index.body.toString());
+  if (isCheckout(pathname)) return checkout(pathname, html);
+
   return respond({ ...index, body: Buffer.from(html) }, false);
 };
 
@@ -154,6 +170,10 @@ export const dashboardDevRoutes = async (
 
       const html = await readFile(resolve(root, "index.html"), "utf8");
       const transformed = await server.transformIndexHtml(request.url, html);
+      if (isCheckout(url.pathname)) {
+        return checkout(url.pathname, markNetwork(transformed));
+      }
+
       return new Response(markNetwork(transformed), {
         headers: {
           "content-type": "text/html; charset=utf-8",

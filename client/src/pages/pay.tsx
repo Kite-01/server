@@ -17,6 +17,7 @@ import {
   checkoutQuote,
 } from "@/api/sdk.gen";
 import { CopyButton } from "@/components/copy-button";
+import { embeddedOffers } from "@/lib/offers";
 import { Field } from "@/components/field";
 import { Logo } from "@/components/logo";
 import { isTestnet } from "@/components/testnet-banner";
@@ -79,6 +80,7 @@ import {
   IconInfoCircle,
   IconLayersLinked,
   IconLoader2,
+  IconBolt,
   IconPaywall,
   IconSearch,
   IconWallet,
@@ -95,8 +97,6 @@ import { Badge } from "@/components/ui/badge";
 const isNear = (chain: CheckoutChain) => chain.chainType === "Near";
 const isStellar = (chain: CheckoutChain) => chain.chainType === "Stellar";
 const isGno = (chain: CheckoutChain) => chain.chainType === "Gno";
-const EthereumLogo =
-  "https://cdn.jsdelivr.net/gh/trustwallet/assets@master/blockchains/ethereum/info/logo.png";
 type AnyWallet = Wallet | NearWallet | StellarWallet | GnoWallet;
 const isNearWallet = (wallet: AnyWallet): wallet is NearWallet =>
   "kind" in wallet && wallet.kind === "near";
@@ -117,7 +117,8 @@ type Token = CheckoutChain["tokens"][number];
 
 type Step =
   | { kind: "method" }
-  | { kind: "families" }
+  | { kind: "gasless" }
+  | { kind: "gasless-review" }
   | { kind: "wallet" }
   | { kind: "token" }
   | { kind: "review" }
@@ -1430,6 +1431,7 @@ const PayFlow = () => {
   }, [missing]);
 
   const [step, setStep] = useState<Step>({ kind: "method" });
+  const [offers] = useState(embeddedOffers);
   const [chainId, setChainId] = useState("");
   const [token, setToken] = useState<Token | null>(null);
   const [imported, setImported] = useState(storedImports);
@@ -1455,10 +1457,18 @@ const PayFlow = () => {
         : allChains,
     [allChains, wallet],
   );
-  const nearChain = allChains.find(isNear);
-  const stellarChain = allChains.find(isStellar);
-  const gnoChain = allChains.find(isGno);
   const chain = chains.find((item) => item.id === chainId) ?? chains[0];
+
+  // the chains a browser wallet can sign the page's x402 offers on
+  const gaslessChains = useMemo(
+    () =>
+      allChains.filter(
+        (item) =>
+          !isNear(item) &&
+          !!offers?.accepts.some((offer) => offer.network === item.caip2Id),
+      ),
+    [allChains, offers],
+  );
 
   const payToken =
     step.kind === "wallet" || step.kind === "review" ? token : null;
@@ -1548,140 +1558,48 @@ const PayFlow = () => {
     queryClient.removeQueries({ queryKey: ["checkout-quote"] });
   };
 
-  const connectTo = async (
-    choice: Wallet,
-    progress: (label: string) => void,
-  ) => {
-    progress(`Waiting for ${choice.name}…`);
-    const address = await connectWallet(choice);
-    const current = await choice.provider
-      .request({ method: "eth_chainId" })
-      .then(Number)
-      .catch(() => 0);
-    const evmChains = allChains.filter((item) => item.chainType === "Evm");
-    const start =
-      evmChains.find((item) => item.chainId === current) ?? evmChains[0];
-    if (!start) throw new Error("This link can't be paid on an EVM chain");
-
-    setWallet(choice);
-    setAccount(address);
-    setChainId(start.id);
-    setToken(null);
-    setStep({ kind: "token" });
-  };
-
-  const chooseNearWallet = () =>
-    run("near-wallet", async (progress) => {
-      if (!nearChain) return;
-      progress("Waiting for your NEAR wallet…");
-      const near = await connectNearWallet(nearNetworkOf(nearChain.caip2Id));
-      if (!near) return;
-
-      setWallet(near);
-      setAccount(near.accountId);
-      setChainId(nearChain.id);
-      setToken(null);
-      setStep({ kind: "token" });
-    });
-
-  const chooseStellarWallet = () =>
-    run("stellar-wallet", async (progress) => {
-      if (!stellarChain) return;
-      progress("Waiting for your Stellar wallet…");
-      const stellar = await connectStellarWallet(stellarChain.caip2Id);
-      if (!stellar) return;
-
-      setWallet(stellar);
-      setAccount(stellar.address);
-      setChainId(stellarChain.id);
-      setToken(null);
-      setStep({ kind: "token" });
-    });
-
-  const chooseGnoWallet = () =>
-    run("gno-wallet", async (progress) => {
-      if (!gnoChain) return;
-      progress("Waiting for Adena…");
-      const gno = await connectGnoWallet(gnoChain);
-      if (!gno) return;
-
-      setWallet(gno);
-      setAccount(gno.address);
-      setChainId(gnoChain.id);
-      setToken(null);
-      setStep({ kind: "token" });
-    });
-
-  const families = [
-    {
-      type: "Evm",
-      name: "EVM",
-      icon: (
-        <img
-          src={EthereumLogo}
-          alt=""
-          className="size-10 shrink-0 rounded-full"
-        />
-      ),
-      connect: () => chooseWallet(),
-    },
-    {
-      type: "Near",
-      name: "NEAR",
-      badge: "Beta",
-      icon: (
-        <IconTile className="bg-ink">
-          {nearChain && (
-            <img src={nearChain.icon} alt="" className="size-10 rounded-full" />
-          )}
-        </IconTile>
-      ),
-      connect: () => chooseNearWallet(),
-    },
-    {
-      type: "Stellar",
-      name: "Stellar",
-      badge: "Beta",
-      icon: (
-        <IconTile className="bg-white">
-          {stellarChain && (
-            <img
-              src={stellarChain.icon}
-              alt=""
-              className="size-10 rounded-full"
-            />
-          )}
-        </IconTile>
-      ),
-      connect: () => chooseStellarWallet(),
-    },
-    {
-      type: "Gno",
-      name: "Gno.land",
-      badge: "Beta",
-      icon: (
-        <IconTile className="bg-white">
-          {gnoChain && (
-            <img src={gnoChain.icon} alt="" className="size-10 rounded-full" />
-          )}
-        </IconTile>
-      ),
-      connect: () => chooseGnoWallet(),
-    },
-  ].filter((family) =>
-    allChains.some((item) => item.chainType === family.type),
-  );
-
-  const connect = () =>
-    families.length === 1 ? families[0].connect() : go({ kind: "families" });
-
   const connectEvmWallet = useConnectEvmWallet();
 
-  const chooseWallet = () =>
-    run("wallet", async (progress) => {
-      progress("Waiting for your wallet…");
-      const found = await connectEvmWallet();
-      if (found) await connectTo(found, progress);
+  const connectWalletFor = async (
+    target: CheckoutChain,
+    progress: (label: string) => void,
+  ): Promise<{ wallet: AnyWallet; account: string } | null> => {
+    if (isNear(target)) {
+      progress("Waiting for your NEAR wallet…");
+      const near = await connectNearWallet(nearNetworkOf(target.caip2Id));
+      return near && { wallet: near, account: near.accountId };
+    }
+
+    if (isStellar(target)) {
+      progress("Waiting for your Stellar wallet…");
+      const stellar = await connectStellarWallet(target.caip2Id);
+      return stellar && { wallet: stellar, account: stellar.address };
+    }
+
+    if (isGno(target)) {
+      progress("Waiting for Adena…");
+      const gno = await connectGnoWallet(target);
+      return gno && { wallet: gno, account: gno.address };
+    }
+
+    progress("Waiting for your wallet…");
+    const found = await connectEvmWallet();
+    if (!found) return null;
+
+    progress(`Waiting for ${found.name}…`);
+    return { wallet: found, account: await connectWallet(found) };
+  };
+
+  // Connects a wallet for the chain, then moves on with it chosen.
+  const connectFor = (target: CheckoutChain, next: Step) =>
+    run(`connect-${target.id}`, async (progress) => {
+      const connected = await connectWalletFor(target, progress);
+      if (!connected) return;
+
+      setWallet(connected.wallet);
+      setAccount(connected.account);
+      setChainId(target.id);
+      go(next);
     });
 
   const openTransfer = async (q: Quote, refund: string) => {
@@ -1794,6 +1712,26 @@ const PayFlow = () => {
       setStep({ kind: "status", transferId: transfer.id, txHash });
     });
 
+  // Signs the page's own x402 offer and requests the link again with it, as
+  // an agent would; Kite settles it at once and pays the gas.
+  const payGasless = () =>
+    run("pay", async (progress) => {
+      if (!wallet || !account || !chain || !offers) return;
+
+      // loaded only to pay, as it brings each chain's x402 client
+      const x402 = await import("@/lib/x402");
+      const payer = x402.payerFor(wallet, account, chain);
+      if (!payer) throw new Error("This wallet can't make a gasless payment");
+
+      const paid = await x402.payGasless({
+        required: offers,
+        network: chain.caip2Id,
+        payer,
+        progress,
+      });
+      setStep({ kind: "status", ...paid });
+    });
+
   const showInstructions = (q: Quote) =>
     run("pay", async (progress) => {
       if (!chain || !token) return;
@@ -1877,25 +1815,19 @@ const PayFlow = () => {
         {chains.length ? (
           <div className="mt-7">
             <Group>
-              <Option
-                icon={
-                  <IconTile className="bg-ink">
-                    <IconWallet />
-                  </IconTile>
-                }
-                title="Connect wallet"
-                onClick={connect}
-                disabled={!!busy || !families.length}
-                busy={
-                  families.length === 1 &&
-                  [
-                    "wallet",
-                    "near-wallet",
-                    "stellar-wallet",
-                    "gno-wallet",
-                  ].includes(busy?.on ?? "")
-                }
-              />
+              {gaslessChains.length > 0 && (
+                <Option
+                  icon={
+                    <IconTile className="bg-ink">
+                      <IconBolt />
+                    </IconTile>
+                  }
+                  title="Gasless payment"
+                  description="Sign with your wallet. No gas needed."
+                  onClick={() => go({ kind: "gasless" })}
+                  disabled={!!busy}
+                />
+              )}
               <Option
                 icon={
                   <IconTile className="bg-pending">
@@ -1929,32 +1861,24 @@ const PayFlow = () => {
         )}
       </div>
     );
-  } else if (step.kind === "families") {
+  } else if (step.kind === "gasless") {
     body = (
       <div>
         <SheetHeader
-          title="Connect wallet"
+          title="Gasless payment"
           onBack={() => go({ kind: "method" })}
         />
 
         <div className="mt-6">
           <Group>
-            {families.map((family) => (
+            {gaslessChains.map((item) => (
               <Option
-                key={family.type}
-                icon={family.icon}
-                title={family.name}
-                badge={"badge" in family ? family.badge : undefined}
-                onClick={family.connect}
+                key={item.id}
+                icon={<ChainLogo chain={item} className="size-10" />}
+                title={item.name}
+                onClick={() => connectFor(item, { kind: "gasless-review" })}
                 disabled={!!busy}
-                busy={
-                  busy?.on ===
-                  ({
-                    Near: "near-wallet",
-                    Stellar: "stellar-wallet",
-                    Gno: "gno-wallet",
-                  }[family.type] ?? "wallet")
-                }
+                busy={busy?.on === `connect-${item.id}`}
               />
             ))}
           </Group>
@@ -1962,13 +1886,79 @@ const PayFlow = () => {
         </div>
       </div>
     );
+  } else if (step.kind === "gasless-review" && chain && wallet && account) {
+    const offer = offers?.accepts.find(
+      (item) => item.network === chain.caip2Id,
+    );
+    const settlement = chain.settlementToken;
+
+    body = (
+      <>
+        <div>
+          <SheetHeader
+            title="Gasless payment"
+            onBack={() => {
+              setWallet(null);
+              setAccount(null);
+              go({ kind: "gasless" });
+            }}
+          />
+
+          <Rows className="mt-6">
+            <Row label="Wallet">
+              {"icon" in wallet && wallet.icon && (
+                <img src={wallet.icon} alt="" className="size-5 rounded-md" />
+              )}
+              <span className="text-[13px]">{shortAddress(account)}</span>
+            </Row>
+            <Row label="Network">
+              <ChainLabel chain={chain} />
+            </Row>
+          </Rows>
+
+          <div className="flex items-start justify-between gap-4 py-5">
+            <span className="pt-1.5 text-sm font-medium">Pay {app.name}</span>
+            {offer && (
+              <div className="min-w-0 text-right">
+                <p className="font-display text-[28px] leading-tight font-semibold tracking-tight break-all tabular-nums">
+                  {formatUnits(BigInt(offer.amount), settlement.decimals)}{" "}
+                  <span className="text-muted break-normal whitespace-nowrap">
+                    {settlement.symbol}
+                  </span>
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  {formatMoney(
+                    checkout.data.paymentLink.amount,
+                    checkout.data.paymentLink.currency,
+                  )}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {error && <ErrorNote className="mb-4">{error}</ErrorNote>}
+        </div>
+
+        <Primary
+          busy={busy?.on === "pay"}
+          disabled={!offer || !!busy}
+          onClick={payGasless}
+        >
+          Pay with {"name" in wallet ? wallet.name : "wallet"}
+        </Primary>
+      </>
+    );
   } else if (step.kind === "wallet" && chain && token && wallet && account) {
     body = (
       <>
         <div>
           <SheetHeader
             title="Pay with wallet"
-            onBack={() => go({ kind: "token" })}
+            onBack={() => {
+              setWallet(null);
+              setAccount(null);
+              go({ kind: "review" });
+            }}
           />
 
           <div className="mt-8 flex flex-col items-center justify-center border border-line p-4 text-center space-y-px rounded-2xl">
@@ -1984,10 +1974,8 @@ const PayFlow = () => {
 
           <Rows className="mt-6">
             <Row label="Wallet">
-              {"icon" in wallet && wallet.icon ? (
+              {"icon" in wallet && wallet.icon && (
                 <img src={wallet.icon} alt="" className="size-5 rounded-md" />
-              ) : (
-                <IconWallet className="size-4 text-muted" />
               )}
 
               <span className="text-[13px]">{shortAddress(account)}</span>
@@ -2100,12 +2088,21 @@ const PayFlow = () => {
           {error && <ErrorNote className="mt-5">{error}</ErrorNote>}
         </div>
 
-        <div className="mt-6">
+        <div className="mt-6 space-y-3">
           {refundValid || quote.error || quoteExpired || quote.isFetching ? (
             quoteButton("Show payment details", showInstructions)
           ) : (
             <Primary disabled>Show payment details</Primary>
           )}
+          <Primary
+            variant="secondary"
+            busy={busy?.on === `connect-${chain.id}`}
+            disabled={!!busy}
+            onClick={() => connectFor(chain, { kind: "wallet" })}
+          >
+            <IconWallet className="size-4" />
+            Pay from your wallet
+          </Primary>
         </div>
       </>
     );

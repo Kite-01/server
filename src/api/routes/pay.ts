@@ -78,9 +78,12 @@ const completedUrl = (returnUrl: string, transferId: string) => {
   return url.toString();
 };
 
-const challenge = async (id: string, error?: string) => {
+const paymentRequired = async (
+  id: string,
+  error?: string,
+): Promise<PaymentRequired> => {
   const offer = await checkoutService.offerX402(id);
-  const required: PaymentRequired = {
+  return {
     x402Version: 2,
     resource: {
       url: resourceUrl(id),
@@ -90,6 +93,10 @@ const challenge = async (id: string, error?: string) => {
     accepts: offer.accepts,
     ...(error ? { error } : {}),
   };
+};
+
+const challenge = async (id: string, error?: string) => {
+  const required = await paymentRequired(id, error);
 
   return json(402, required, {
     "PAYMENT-REQUIRED": encodePaymentRequiredHeader(required),
@@ -195,6 +202,49 @@ const pay = async (request: Request, id: string) => {
 
     throw error;
   }
+};
+
+// keeps the JSON inert inside the page's <script>
+const scriptJson = (value: unknown) =>
+  JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+
+/**
+ * The checkout page as a browser gets it: the same 402 agents get, with the
+ * offers in the page for its gasless payment. A link that can't take x402
+ * right now gets the page alone.
+ */
+export const checkoutPage = async (pathname: string, html: string) => {
+  const id = PayPath.exec(pathname)?.[1]?.toLowerCase();
+  let required: PaymentRequired | null = null;
+
+  if (id) {
+    try {
+      required = await paymentRequired(id);
+    } catch (error) {
+      if (
+        !(error instanceof PreconditionError) &&
+        !(error instanceof NotFoundError)
+      ) {
+        console.error("Couldn't offer x402 on the checkout page", error);
+      }
+    }
+  }
+
+  if (!required) {
+    return { status: 200, headers: {} as Record<string, string>, html };
+  }
+
+  return {
+    status: 402,
+    headers: { "PAYMENT-REQUIRED": encodePaymentRequiredHeader(required) },
+    html: html.replace(
+      "</head>",
+      `<script type="application/json" id="kite-x402">${scriptJson(required)}</script></head>`,
+    ),
+  };
 };
 
 export const payLinkRoutes = new Elysia({ name: "PayLinkRoute" }).onRequest(

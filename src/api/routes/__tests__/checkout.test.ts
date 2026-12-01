@@ -40,6 +40,7 @@ import {
   stubPools,
 } from "../../../test/mocks";
 import { rootCredentials, call, client } from "../../../test/api";
+import { checkoutPage } from "../pay";
 import { payinFor } from "../../../test/transfers";
 import { common } from "../../../shared/common";
 import { kite } from "../../../shared/kiteContract";
@@ -470,13 +471,33 @@ describe("checkout", () => {
       expect(response.json).toEqual(required);
     });
 
-    it("leaves browsers to the checkout page", async () => {
-      const response = await call("GET", `/pay/${link.id}`, {
-        accept: "text/html,application/xhtml+xml,*/*;q=0.8",
-      });
+    it("gives browsers the checkout page as the same 402, with the offers in it", async () => {
+      const html = "<html><head></head><body></body></html>";
+      const page = await checkoutPage(`/pay/${link.id}`, html);
+      const required = await challengeFor(link.id);
 
-      expect(response.status).not.toBe(402);
-      expect(response.headers.get("PAYMENT-REQUIRED")).toBeNull();
+      expect(page.status).toBe(402);
+      expect(
+        decodePaymentRequiredHeader(page.headers["PAYMENT-REQUIRED"]),
+      ).toEqual(required);
+
+      const embedded =
+        /<script type="application\/json" id="kite-x402">(.*)<\/script><\/head>/.exec(
+          page.html,
+        );
+      expect(JSON.parse(embedded![1])).toEqual(required);
+    });
+
+    it("gives browsers the page alone when the link can't take x402", async () => {
+      await db
+        .update(tokenTable)
+        .set({ supportsEIP3009: false, version: null })
+        .where(eq(tokenTable.id, chain.usdc.id));
+
+      const html = "<html><head></head><body></body></html>";
+      const page = await checkoutPage(`/pay/${link.id}`, html);
+
+      expect(page).toEqual({ status: 200, headers: {}, html });
     });
 
     it("offers every network that takes x402", async () => {

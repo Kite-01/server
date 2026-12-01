@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "2.8.0",
+    "@kite-01/paywall": "0.3.0",
     "@near-js/transactions": "2.5.1",
     "@near-wallet-selector/core": "10.1.4",
     "@near-wallet-selector/here-wallet": "10.1.4",
@@ -21,6 +22,9 @@
     "@stellar/stellar-sdk": "17.4.0",
     "@tabler/icons-react": "3.49.0",
     "@tanstack/react-query": "5.104.1",
+    "@x402/core": "2.32.0",
+    "@x402/evm": "2.32.0",
+    "@x402/stellar": "2.32.0",
     "buffer": "6.0.3",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",

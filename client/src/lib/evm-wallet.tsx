@@ -7,8 +7,7 @@ import {
 } from "@rainbow-me/rainbowkit";
 import { coinbaseWallet, injectedWallet } from "@rainbow-me/rainbowkit/wallets";
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
-import type { Chain, EIP1193Provider } from "viem";
-import { mainnet } from "viem/chains";
+import { defineChain, type Chain, type EIP1193Provider } from "viem";
 import {
   WagmiProvider,
   createConfig,
@@ -30,6 +29,14 @@ const theme = (() => {
   return { ...base, fonts: { body: "var(--font-sans)" } };
 })();
 
+// viem's chain list is large, so the one wagmi needs when nothing else will do is defined here
+const placeholder = defineChain({
+  id: 1,
+  name: "Ethereum",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: { default: { http: ["https://eth.merkle.io"] } },
+});
+
 export const EvmWalletProvider = ({
   chains,
   children,
@@ -42,7 +49,7 @@ export const EvmWalletProvider = ({
     // wagmi needs a chain; without EVM chains nothing connects, so any will do
     const evm = (chains.length
       ? chains.map(toViemChain)
-      : [mainnet]) as unknown as [Chain, ...Chain[]];
+      : [placeholder]) as unknown as [Chain, ...Chain[]];
     return createConfig({
       chains: evm,
       connectors,
