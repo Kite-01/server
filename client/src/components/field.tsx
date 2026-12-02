@@ -36,6 +36,8 @@ export type CheckboxOption<T extends string> = {
   label: string;
   /** Why the option can't be picked; the option is disabled when set. */
   unavailable?: ReactNode;
+  /** Can't be picked, with nothing said about why. */
+  disabled?: boolean;
 };
 
 export const CheckboxGroup = <T extends string>({
@@ -50,7 +52,7 @@ export const CheckboxGroup = <T extends string>({
   <div className="flex flex-wrap gap-2">
     {options.map((option) => {
       const checked = value.includes(option.value);
-      const disabled = !!option.unavailable && !checked;
+      const disabled = (!!option.unavailable || !!option.disabled) && !checked;
 
       return (
         <div key={option.value} className="space-y-1">

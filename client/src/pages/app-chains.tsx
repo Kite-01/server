@@ -19,6 +19,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { shortAddress } from "@/lib/format";
 import { useAppHeaders, useMutate } from "@/lib/queries";
 import None from "@/components/none";
@@ -163,30 +168,37 @@ export const AppChains = () => {
             ),
           },
           {
-            header: "x402",
+            header: "Accept x402",
             exportValue: (row) =>
-              appChainOf(row.id)?.x402Enabled ? "On" : "Off",
+              appChainOf(row.id)?.x402Enabled ? "Yes" : "No",
             cell: (row) => {
               const blocked = x402Blocked(row);
               const on = !!appChainOf(row.id)?.x402Enabled;
+              const toggle = (
+                <Switch
+                  checked={on}
+                  disabled={setX402.isPending || (!!blocked && !on)}
+                  onCheckedChange={(x402Enabled) =>
+                    setX402.mutate({
+                      path: { chainId: row.id },
+                      body: { x402Enabled },
+                    })
+                  }
+                  aria-label="Accept x402"
+                />
+              );
 
-              return (
-                <div className="flex items-center gap-2">
-                  <Switch
-                    checked={on}
-                    disabled={setX402.isPending || (!!blocked && !on)}
-                    onCheckedChange={(x402Enabled) =>
-                      setX402.mutate({
-                        path: { chainId: row.id },
-                        body: { x402Enabled },
-                      })
-                    }
-                    aria-label="Accept x402"
-                  />
-                  {blocked && appChainOf(row.id) && (
-                    <span className="text-xs text-muted">{blocked}</span>
-                  )}
-                </div>
+              return blocked ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex">{toggle}</span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>{blocked}</p>
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                toggle
               );
             },
           },

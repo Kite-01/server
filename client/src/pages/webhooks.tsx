@@ -31,6 +31,7 @@ import {
   IconWebhook,
 } from "@tabler/icons-react";
 import None from "@/components/none";
+import { cn } from "@/lib/utils";
 
 type Category = Webhook["categories"][number];
 
@@ -413,20 +414,37 @@ const WebhookList = ({ system = false }: { system?: boolean }) => {
   );
 };
 
-export const Webhooks = () => (
-  <>
-    <PageHeader title="Webhooks" />
-    <WebhookList />
+export const Webhooks = () => {
+  const [tab, setTab] = useState<"app" | "system">("app");
 
-    <div className="mt-10 space-y-1">
-      <h2 className="font-display text-lg font-medium">System webhooks</h2>
-      <p className="text-sm text-muted">
-        Root key only. They belong to no app and hear about the whole server: a
-        chain going Live, being deactivated or deleted.
-      </p>
-    </div>
-    <div className="mt-4">
-      <WebhookList system />
-    </div>
-  </>
-);
+  return (
+    <>
+      <PageHeader title="Webhooks" />
+
+      <div className="mb-6 flex w-fit gap-0.5 rounded-full bg-white p-1">
+        {(
+          [
+            ["app", "App webhooks"],
+            ["system", "System webhooks"],
+          ] as const
+        ).map(([item, label]) => (
+          <button
+            key={item}
+            type="button"
+            onClick={() => setTab(item)}
+            className={cn(
+              "rounded-full px-3.5 py-1.5 font-medium transition-colors text-sm",
+              tab === item
+                ? "bg-soft text-ink shadow-sm"
+                : "text-muted hover:text-ink",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <WebhookList key={tab} system={tab === "system"} />
+    </>
+  );
+};

@@ -231,21 +231,16 @@ const ConfigurationForm = ({
         </div>
 
         <Field
-          label="x402"
-          hint="Kite pays gas to settle x402 payments, so allow it only on chains cheap enough to carry it. Each app also needs x402 on and this chain allowed, then turns it on itself."
+          label="Supports x402"
+          hint="Kite pays the gas of every x402 payment, so turn it on only on chains cheap enough to carry it."
         >
-          <label className="flex items-center gap-3 text-sm">
-            <Switch
-              checked={values.x402Enabled}
-              onCheckedChange={(x402Enabled) =>
-                setValues({ ...values, x402Enabled })
-              }
-              aria-label="Allow x402 on this chain"
-            />
-            {values.x402Enabled
-              ? "x402 is allowed on this chain"
-              : "x402 is off on this chain"}
-          </label>
+          <Switch
+            checked={values.x402Enabled}
+            onCheckedChange={(x402Enabled) =>
+              setValues({ ...values, x402Enabled })
+            }
+            aria-label="Supports x402"
+          />
         </Field>
 
         <Field

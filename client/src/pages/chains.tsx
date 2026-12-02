@@ -147,14 +147,9 @@ export const Chains = () => {
               ),
           },
           {
-            header: "x402",
-            exportValue: (row) => (row.config?.x402Enabled ? "On" : "Off"),
-            cell: (row) =>
-              row.config?.x402Enabled ? (
-                <Badge variant="pending">x402</Badge>
-              ) : (
-                <None />
-              ),
+            header: "Supports x402",
+            exportValue: (row) => (row.config?.x402Enabled ? "Yes" : "No"),
+            cell: (row) => (row.config?.x402Enabled ? "Yes" : "No"),
           },
           {
             header: "Settlement token",

@@ -27,11 +27,11 @@ import {
 import type { App, ChainWithConfig } from "@/api/types.gen";
 import { useQueryClient } from "@tanstack/react-query";
 import { Switch } from "@/components/ui/switch";
-import { ChainName, useSupportedChains } from "./chains";
+import { useSupportedChains } from "./chains";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table";
-import { Field } from "@/components/field";
+import { CheckboxGroup, Field } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
 import { RowActions } from "@/components/row-actions";
 import { Button } from "@/components/ui/button";
@@ -43,13 +43,9 @@ import SmartImage from "@/components/smart-image";
 import None from "@/components/none";
 import { Badge } from "@/components/ui/badge";
 
-// Why x402 can't run on a chain whatever the app's settings, or null
-const chainX402Note = (chain: ChainWithConfig) => {
-  if (!chain.config) return "Not configured yet";
-  if (chain.status !== "Live") return chain.status;
-  if (!chain.config.x402Enabled) return "x402 is off on this chain";
-  return null;
-};
+// x402 can't run on a chain that isn't Live with x402 on, whatever the app's settings
+const takesX402 = (chain: ChainWithConfig) =>
+  chain.status === "Live" && !!chain.config?.x402Enabled;
 
 const X402Access = ({
   enabled,
@@ -62,57 +58,32 @@ const X402Access = ({
 }) => {
   const chains = useQuery(chainsListFullOptions());
   const supported = useSupportedChains();
+  const name = (caip2Id: string) =>
+    supported.data?.find((chain) => chain.caip2Id === caip2Id)?.name ?? caip2Id;
 
   return (
-    <div className="space-y-3">
-      <label className="flex items-center gap-3 text-sm">
+    <div className="space-y-4">
+      <Field label="Enabled">
         <Switch
           checked={enabled}
           onCheckedChange={(value) => onChange({ enabled: value, allowed })}
-          aria-label="Let this app use x402"
+          aria-label="x402 enabled"
         />
-        {enabled ? "This app may use x402" : "x402 is off for this app"}
-      </label>
-      <div className="space-y-1.5">
-        <p className="text-xs text-muted">
-          Chains the app may accept x402 on. The app turns x402 on for each one
-          itself.
-        </p>
-        <div className="divide-y divide-line rounded-lg border border-line">
-          {(chains.data ?? []).map((chain) => {
-            const note = chainX402Note(chain);
-            const checked = allowed.includes(chain.id);
-
-            return (
-              <label
-                key={chain.id}
-                className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-sm"
-              >
-                <span className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="accent-ink"
-                    checked={checked}
-                    onChange={() =>
-                      onChange({
-                        enabled,
-                        allowed: checked
-                          ? allowed.filter((id) => id !== chain.id)
-                          : [...allowed, chain.id],
-                      })
-                    }
-                  />
-                  <ChainName
-                    caip2Id={chain.caip2Id}
-                    supported={supported.data}
-                  />
-                </span>
-                {note && <span className="text-xs text-muted">{note}</span>}
-              </label>
-            );
-          })}
-        </div>
-      </div>
+      </Field>
+      <Field
+        label="Allowed chains"
+        hint="The chains this app may accept x402 on. The app turns it on for each one itself."
+      >
+        <CheckboxGroup
+          options={(chains.data ?? []).map((chain) => ({
+            value: chain.id,
+            label: name(chain.caip2Id),
+            disabled: !takesX402(chain),
+          }))}
+          value={allowed}
+          onChange={(value) => onChange({ enabled, allowed: value })}
+        />
+      </Field>
     </div>
   );
 };
@@ -389,17 +360,17 @@ export const Apps = () => {
               ),
           },
           {
-            header: "x402",
-            exportValue: (row) =>
-              row.x402Enabled ? `${row.x402Chains.length} chains` : "Off",
+            header: "Uses x402?",
+            exportValue: (row) => (row.x402Enabled ? "Yes" : "No"),
             cell: (row) =>
               row.x402Enabled ? (
-                <Badge variant="pending" className="text-[11px] py-0.75">
-                  {row.x402Chains.length}{" "}
-                  {row.x402Chains.length === 1 ? "chain" : "chains"}
+                <Badge variant={"success"} className="text-[11px] py-0.75">
+                  Yes
                 </Badge>
               ) : (
-                <None />
+                <Badge className="text-[11px] py-0.75" variant={"pending"}>
+                  No
+                </Badge>
               ),
           },
           { header: "Created", cell: (row) => formatDate(row.createdAt) },
