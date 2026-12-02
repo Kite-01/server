@@ -15,9 +15,20 @@ import {
   appsListOptions,
   appsUpdateMutation,
   appsCreateMutation,
+  chainsListFullOptions,
+  overviewInfoOptions,
   tokensListPayoutsOptions,
 } from "@/api/@tanstack/react-query.gen";
-import type { App } from "@/api/types.gen";
+import {
+  appsAllowX402Chain,
+  appsDisallowX402Chain,
+  appsSetX402,
+} from "@/api/sdk.gen";
+import type { App, ChainWithConfig } from "@/api/types.gen";
+import { useQueryClient } from "@tanstack/react-query";
+import { Switch } from "@/components/ui/switch";
+import { ChainName, useSupportedChains } from "./chains";
+import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table";
 import { Field } from "@/components/field";
@@ -32,7 +43,87 @@ import SmartImage from "@/components/smart-image";
 import None from "@/components/none";
 import { Badge } from "@/components/ui/badge";
 
+// Why x402 can't run on a chain whatever the app's settings, or null
+const chainX402Note = (chain: ChainWithConfig) => {
+  if (!chain.config) return "Not configured yet";
+  if (chain.status !== "Live") return chain.status;
+  if (!chain.config.x402Enabled) return "x402 is off on this chain";
+  return null;
+};
+
+const X402Access = ({
+  enabled,
+  allowed,
+  onChange,
+}: {
+  enabled: boolean;
+  allowed: string[];
+  onChange: (value: { enabled: boolean; allowed: string[] }) => void;
+}) => {
+  const chains = useQuery(chainsListFullOptions());
+  const supported = useSupportedChains();
+
+  return (
+    <div className="space-y-3">
+      <label className="flex items-center gap-3 text-sm">
+        <Switch
+          checked={enabled}
+          onCheckedChange={(value) => onChange({ enabled: value, allowed })}
+          aria-label="Let this app use x402"
+        />
+        {enabled ? "This app may use x402" : "x402 is off for this app"}
+      </label>
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted">
+          Chains the app may accept x402 on. The app turns x402 on for each one
+          itself.
+        </p>
+        <div className="divide-y divide-line rounded-lg border border-line">
+          {(chains.data ?? []).map((chain) => {
+            const note = chainX402Note(chain);
+            const checked = allowed.includes(chain.id);
+
+            return (
+              <label
+                key={chain.id}
+                className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-sm"
+              >
+                <span className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="accent-ink"
+                    checked={checked}
+                    onChange={() =>
+                      onChange({
+                        enabled,
+                        allowed: checked
+                          ? allowed.filter((id) => id !== chain.id)
+                          : [...allowed, chain.id],
+                      })
+                    }
+                  />
+                  <ChainName
+                    caip2Id={chain.caip2Id}
+                    supported={supported.data}
+                  />
+                </span>
+                {note && <span className="text-xs text-muted">{note}</span>}
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
+  const queryClient = useQueryClient();
+  const info = useQuery(overviewInfoOptions());
+  const [x402, setX402] = useState({
+    enabled: app?.x402Enabled ?? false,
+    allowed: app?.x402Chains ?? [],
+  });
   const [values, setValues] = useState({
     name: app?.name ?? "",
     icon: app?.icon ?? "",
@@ -41,6 +132,9 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
     privacyPolicyUrl: app?.privacyPolicyUrl ?? "",
     payoutAsset: app?.payoutAsset ?? "",
     payoutAddress: app?.payoutAddress ?? "",
+    payoutMinAmount: app?.payoutMinAmount
+      ? String(Number(app.payoutMinAmount))
+      : "",
   });
   const payoutTokens = useQuery(tokensListPayoutsOptions());
   const tokens = [...(payoutTokens.data?.data ?? [])].sort(
@@ -55,14 +149,43 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
     }, {}),
   );
 
+  // the root-only x402 switches go through their own endpoints
+  const saveX402 = async (saved: App) => {
+    try {
+      if (saved.x402Enabled !== x402.enabled) {
+        await appsSetX402({
+          path: { appId: saved.id },
+          body: { enabled: x402.enabled },
+        });
+      }
+      for (const chainId of x402.allowed) {
+        if (!saved.x402Chains.includes(chainId)) {
+          await appsAllowX402Chain({ path: { appId: saved.id, chainId } });
+        }
+      }
+      for (const chainId of saved.x402Chains) {
+        if (!x402.allowed.includes(chainId)) {
+          await appsDisallowX402Chain({ path: { appId: saved.id, chainId } });
+        }
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not save x402 access",
+      );
+    }
+
+    void queryClient.invalidateQueries();
+    onClose();
+  };
+
   const create = useMutate(appsCreateMutation(), {
     success: "App created",
-    onSuccess: onClose,
+    onSuccess: saveX402,
   });
 
   const update = useMutate(appsUpdateMutation(), {
     success: "App updated",
-    onSuccess: onClose,
+    onSuccess: saveX402,
   });
 
   const submit = (event: FormEvent) => {
@@ -77,6 +200,7 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
       privacyPolicyUrl: nullable(values.privacyPolicyUrl),
       payoutAsset: nullable(values.payoutAsset),
       payoutAddress: nullable(values.payoutAddress),
+      payoutMinAmount: nullable(values.payoutMinAmount),
     };
 
     if (app) update.mutate({ body, headers: { "x-kite-app-id": app.id } });
@@ -117,7 +241,9 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
         />
       </Field>
       <Collapsible.Root
-        defaultOpen={!!(app?.payoutAsset || app?.payoutAddress)}
+        defaultOpen={
+          !!(app?.payoutAsset || app?.payoutAddress || app?.payoutMinAmount)
+        }
         className="rounded-lg border border-line"
       >
         <Collapsible.Trigger className="group flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium text-ink">
@@ -159,6 +285,36 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
               onChange={set("payoutAddress")}
             />
           </Field>
+          <Field
+            label="Minimum to pay out (USD)"
+            hint="Smaller payments settle to the app's address on the chain they were paid on."
+          >
+            <Input
+              inputMode="decimal"
+              pattern="[0-9]+(\.[0-9]{1,6})?"
+              placeholder={
+                info.data ? `${info.data.payoutMinUsd} (Kite's floor)` : ""
+              }
+              value={values.payoutMinAmount}
+              onChange={set("payoutMinAmount")}
+            />
+          </Field>
+        </Collapsible.Content>
+      </Collapsible.Root>
+      <Collapsible.Root
+        defaultOpen={!!app?.x402Enabled}
+        className="rounded-lg border border-line"
+      >
+        <Collapsible.Trigger className="group flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium text-ink">
+          x402
+          <IconChevronDown className="size-4 text-muted transition-transform group-data-[state=open]:rotate-180" />
+        </Collapsible.Trigger>
+        <Collapsible.Content className="border-t border-line p-3">
+          <X402Access
+            enabled={x402.enabled}
+            allowed={x402.allowed}
+            onChange={setX402}
+          />
         </Collapsible.Content>
       </Collapsible.Root>
       <div className="flex justify-end gap-2 pt-2">
@@ -230,6 +386,20 @@ export const Apps = () => {
                 <Badge className="text-[11px] py-0.75" variant={"pending"}>
                   No
                 </Badge>
+              ),
+          },
+          {
+            header: "x402",
+            exportValue: (row) =>
+              row.x402Enabled ? `${row.x402Chains.length} chains` : "Off",
+            cell: (row) =>
+              row.x402Enabled ? (
+                <Badge variant="pending" className="text-[11px] py-0.75">
+                  {row.x402Chains.length}{" "}
+                  {row.x402Chains.length === 1 ? "chain" : "chains"}
+                </Badge>
+              ) : (
+                <None />
               ),
           },
           { header: "Created", cell: (row) => formatDate(row.createdAt) },

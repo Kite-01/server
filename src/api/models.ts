@@ -669,6 +669,10 @@ const SystemInfo = t.Object(
   {
     version: t.String(),
     demo: t.Boolean(),
+    payoutMinUsd: t.Number({
+      description:
+        "Kite's payout minimum in USD: smaller payments settle to the app's address instead of through NEAR Intents",
+    }),
     operators: t.Array(
       t.Object({
         chainType: t.Enum(ChainType),

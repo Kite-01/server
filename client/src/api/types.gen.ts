@@ -13,6 +13,18 @@ export type App = {
   privacyPolicyUrl: string | null;
   payoutAsset: string | null;
   payoutAddress: string | null;
+  /**
+   * Payments worth less than this many USD aren't paid out through NEAR Intents; they settle to the app's address on the chain they were paid on. Kite's own floor applies when it's higher.
+   */
+  payoutMinAmount: string | null;
+  /**
+   * Set with the root key: whether this app may take x402 payments at all
+   */
+  x402Enabled: boolean;
+  /**
+   * Set with the root key: the chains this app may accept x402 on. Turning the app off or removing a chain keeps each chain's own x402Enabled choice, which comes back if access returns.
+   */
+  x402Chains: Array<string>;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -28,6 +40,14 @@ export type AppPage = {
 export type AppChain = {
   chainId: string;
   address: string;
+  /**
+   * Whether the root key allows this app to accept x402 on this chain, and the app may use x402 at all
+   */
+  x402Allowed: boolean;
+  /**
+   * The app's own choice to accept x402 on this chain; x402 runs only when it's on, x402Allowed is true and Kite supports x402 on the chain
+   */
+  x402Enabled: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -75,6 +95,7 @@ export type ChainConfig = {
   onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
   gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
   maxGasPrice: string | null;
+  x402Enabled: boolean;
   createdAt: string;
   updatedAt: string;
   settlementToken: Token;
@@ -89,6 +110,7 @@ export type ChainWithConfig = {
   createdAt: string;
   updatedAt: string;
   config: ChainConfig | null;
+  status: 'Live' | 'Deactivated' | 'Deleted';
 };
 
 export type ChainWithConfigList = Array<ChainWithConfig>;
@@ -304,6 +326,7 @@ export type Quote = {
   meta: {
     [key: string]: unknown;
   } | null;
+  channel: 'checkout' | 'x402';
   expiresAt: string;
   createdAt: string;
   updatedAt: string;
@@ -339,6 +362,7 @@ export type QuoteDetails = {
   meta: {
     [key: string]: unknown;
   } | null;
+  channel: 'checkout' | 'x402';
   expiresAt: string;
   createdAt: string;
   updatedAt: string;
@@ -827,10 +851,10 @@ export type CreatedTransfer = {
 
 export type Webhook = {
   id: string;
-  appId: string;
+  appId: string | null;
   url: string;
   label: string;
-  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund'>;
+  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain'>;
   signingKeyHint: string;
   maxRetries: number;
   retryIntervalInSeconds: number;
@@ -849,10 +873,10 @@ export type WebhookPage = {
 
 export type CreatedWebhook = {
   id: string;
-  appId: string;
+  appId: string | null;
   url: string;
   label: string;
-  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund'>;
+  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain'>;
   signingKeyHint: string;
   maxRetries: number;
   retryIntervalInSeconds: number;
@@ -891,8 +915,8 @@ export type WebhookDeliveryPage = {
 export type Event = {
   id: string;
   sourceId: string | null;
-  appId: string;
-  category: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund';
+  appId: string | null;
+  category: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain';
   previousCategoryStatus: string | null;
   currentCategoryStatus: string;
   data: unknown;
@@ -933,6 +957,10 @@ export type ProviderStatusList = Array<ProviderStatus>;
 export type SystemInfo = {
   version: string;
   demo: boolean;
+  /**
+   * Kite's payout minimum in USD: smaller payments settle to the app's address instead of through NEAR Intents
+   */
+  payoutMinUsd: number;
   operators: Array<{
     chainType: 'Evm' | 'Near' | 'Stellar' | 'Gno';
     address: string;
@@ -1179,6 +1207,10 @@ export type AppsUpdateData = {
     privacyPolicyUrl?: string | null;
     payoutAsset?: string | null;
     payoutAddress?: string | null;
+    /**
+     * In USD. Payments worth less settle to the app's address on the chain they were paid on instead of being paid out through NEAR Intents. Can't be below Kite's floor; null leaves only Kite's floor.
+     */
+    payoutMinAmount?: string | null;
   };
   path?: never;
   query?: never;
@@ -1203,6 +1235,10 @@ export type AppsCreateData = {
     privacyPolicyUrl?: string | null;
     payoutAsset?: string | null;
     payoutAddress?: string | null;
+    /**
+     * In USD. Payments worth less settle to the app's address on the chain they were paid on instead of being paid out through NEAR Intents. Can't be below Kite's floor; null leaves only Kite's floor.
+     */
+    payoutMinAmount?: string | null;
   };
   path?: never;
   query?: never;
@@ -1252,6 +1288,26 @@ export type AppsRemoveChainResponses = {
 
 export type AppsRemoveChainResponse = AppsRemoveChainResponses[keyof AppsRemoveChainResponses];
 
+export type AppsUpdateChainData = {
+  body: {
+    x402Enabled: boolean;
+  };
+  path: {
+    chainId: string;
+  };
+  query?: never;
+  url: '/api/apps/chains/{chainId}';
+};
+
+export type AppsUpdateChainResponses = {
+  /**
+   * Response for status 200
+   */
+  200: AppChain;
+};
+
+export type AppsUpdateChainResponse = AppsUpdateChainResponses[keyof AppsUpdateChainResponses];
+
 export type AppsSetChainData = {
   body: {
     address: string;
@@ -1271,6 +1327,64 @@ export type AppsSetChainResponses = {
 };
 
 export type AppsSetChainResponse = AppsSetChainResponses[keyof AppsSetChainResponses];
+
+export type AppsSetX402Data = {
+  body: {
+    enabled: boolean;
+  };
+  path: {
+    appId: string;
+  };
+  query?: never;
+  url: '/api/apps/{appId}/x402';
+};
+
+export type AppsSetX402Responses = {
+  /**
+   * Response for status 200
+   */
+  200: App;
+};
+
+export type AppsSetX402Response = AppsSetX402Responses[keyof AppsSetX402Responses];
+
+export type AppsDisallowX402ChainData = {
+  body?: never;
+  path: {
+    appId: string;
+    chainId: string;
+  };
+  query?: never;
+  url: '/api/apps/{appId}/x402/chains/{chainId}';
+};
+
+export type AppsDisallowX402ChainResponses = {
+  /**
+   * Response for status 200
+   */
+  200: App;
+};
+
+export type AppsDisallowX402ChainResponse = AppsDisallowX402ChainResponses[keyof AppsDisallowX402ChainResponses];
+
+export type AppsAllowX402ChainData = {
+  body?: never;
+  path: {
+    appId: string;
+    chainId: string;
+  };
+  query?: never;
+  url: '/api/apps/{appId}/x402/chains/{chainId}';
+};
+
+export type AppsAllowX402ChainResponses = {
+  /**
+   * Response for status 200
+   */
+  200: App;
+};
+
+export type AppsAllowX402ChainResponse = AppsAllowX402ChainResponses[keyof AppsAllowX402ChainResponses];
 
 export type ApiKeysListData = {
   body?: never;
@@ -1501,6 +1615,10 @@ export type ChainsConfigureData = {
     onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
     gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
     maxGasPrice?: string | null;
+    /**
+     * Whether Kite allows x402 on this chain at all. Off for a new config; left as it is when omitted. Turn it on only on chains cheap enough to carry the gas.
+     */
+    x402Enabled?: boolean;
   };
   path: {
     id: string;
@@ -1856,6 +1974,10 @@ export type FeesCreateData = {
           _in?: Array<string>;
         };
       };
+      channel?: {
+        _eq?: 'checkout' | 'x402';
+        _in?: Array<'checkout' | 'x402'>;
+      };
       sourceAmount?: {
         _eq?: string;
         _gt?: string;
@@ -1941,6 +2063,10 @@ export type FeesUpdateData = {
           _eq?: string;
           _in?: Array<string>;
         };
+      };
+      channel?: {
+        _eq?: 'checkout' | 'x402';
+        _in?: Array<'checkout' | 'x402'>;
       };
       sourceAmount?: {
         _eq?: string;
@@ -2081,7 +2207,11 @@ export type OverviewEventsData = {
   body?: never;
   path?: never;
   query?: {
-    category?: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund';
+    category?: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain';
+    /**
+     * With the root key and no app: list system events (such as Chain) instead of apps' events
+     */
+    system?: boolean;
     page?: string | number;
     pageSize?: string | number;
   };
@@ -2353,6 +2483,7 @@ export type QuotesListData = {
   query?: {
     customerId?: string;
     paymentLinkId?: string;
+    channel?: 'checkout' | 'x402';
     q?: string;
     page?: string | number;
     pageSize?: string | number;
@@ -2381,6 +2512,7 @@ export type QuotesCreateData = {
     meta?: {
       [key: string]: unknown;
     };
+    channel?: 'checkout' | 'x402';
   };
   path?: never;
   query?: never;
@@ -2582,7 +2714,7 @@ export type WebhooksCreateData = {
   body: {
     url: string;
     label: string;
-    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund'>;
+    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain'>;
     maxRetries?: string | number;
     retryIntervalInSeconds?: string | number;
     timeoutInSeconds?: string | number;
@@ -2600,6 +2732,113 @@ export type WebhooksCreateResponses = {
 };
 
 export type WebhooksCreateResponse = WebhooksCreateResponses[keyof WebhooksCreateResponses];
+
+export type WebhooksListSystemData = {
+  body?: never;
+  path?: never;
+  query?: {
+    q?: string;
+    page?: string | number;
+    pageSize?: string | number;
+  };
+  url: '/api/webhooks/system';
+};
+
+export type WebhooksListSystemResponses = {
+  /**
+   * Response for status 200
+   */
+  200: WebhookPage;
+};
+
+export type WebhooksListSystemResponse = WebhooksListSystemResponses[keyof WebhooksListSystemResponses];
+
+export type WebhooksCreateSystemData = {
+  body: {
+    url: string;
+    label: string;
+    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain'>;
+    maxRetries?: string | number;
+    retryIntervalInSeconds?: string | number;
+    timeoutInSeconds?: string | number;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/webhooks/system';
+};
+
+export type WebhooksCreateSystemResponses = {
+  /**
+   * Response for status 201
+   */
+  201: CreatedWebhook;
+};
+
+export type WebhooksCreateSystemResponse = WebhooksCreateSystemResponses[keyof WebhooksCreateSystemResponses];
+
+export type WebhooksDeleteSystemData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/webhooks/system/{id}';
+};
+
+export type WebhooksDeleteSystemResponses = {
+  /**
+   * Response for status 200
+   */
+  200: Webhook;
+};
+
+export type WebhooksDeleteSystemResponse = WebhooksDeleteSystemResponses[keyof WebhooksDeleteSystemResponses];
+
+export type WebhooksUpdateSystemData = {
+  body: {
+    url?: string;
+    label?: string;
+    categories?: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain'>;
+    maxRetries?: string | number;
+    retryIntervalInSeconds?: string | number;
+    timeoutInSeconds?: string | number;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/webhooks/system/{id}';
+};
+
+export type WebhooksUpdateSystemResponses = {
+  /**
+   * Response for status 200
+   */
+  200: Webhook;
+};
+
+export type WebhooksUpdateSystemResponse = WebhooksUpdateSystemResponses[keyof WebhooksUpdateSystemResponses];
+
+export type WebhooksListSystemDeliveriesData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: {
+    page?: string | number;
+    pageSize?: string | number;
+  };
+  url: '/api/webhooks/system/{id}/deliveries';
+};
+
+export type WebhooksListSystemDeliveriesResponses = {
+  /**
+   * Response for status 200
+   */
+  200: WebhookDeliveryPage;
+};
+
+export type WebhooksListSystemDeliveriesResponse = WebhooksListSystemDeliveriesResponses[keyof WebhooksListSystemDeliveriesResponses];
 
 export type WebhooksListDeliveriesData = {
   body?: never;

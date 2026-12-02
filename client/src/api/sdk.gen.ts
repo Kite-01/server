@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApiKeysCreateData, ApiKeysCreateResponses, ApiKeysDeleteData, ApiKeysDeleteResponses, ApiKeysGetData, ApiKeysGetResponses, ApiKeysListData, ApiKeysListResponses, ApiKeysRevokeData, ApiKeysRevokeResponses, ApiKeysUpdateData, ApiKeysUpdateResponses, AppsCreateData, AppsCreateResponses, AppsDeleteData, AppsDeleteResponses, AppsGetData, AppsGetResponses, AppsListChainsData, AppsListChainsResponses, AppsListData, AppsListResponses, AppsRemoveChainData, AppsRemoveChainResponses, AppsSetChainData, AppsSetChainResponses, AppsUpdateData, AppsUpdateResponses, ChainsConfigureData, ChainsConfigureResponses, ChainsCreateData, ChainsCreateResponses, ChainsDeleteData, ChainsDeleteResponses, ChainsListData, ChainsListFullData, ChainsListFullResponses, ChainsListResponses, ChainsListSupportedData, ChainsListSupportedResponses, ChainsUpdateData, ChainsUpdateResponses, CheckoutCancelTransferData, CheckoutCancelTransferResponses, CheckoutGetData, CheckoutGetResponses, CheckoutGetTransferData, CheckoutGetTransferResponses, CheckoutOpenTransferData, CheckoutOpenTransferResponses, CheckoutQuoteData, CheckoutQuoteResponses, CheckoutReportPaidData, CheckoutReportPaidResponses, CustomersDeleteData, CustomersDeleteResponses, CustomersGetData, CustomersGetResponses, CustomersListData, CustomersListResponses, CustomersUpsertData, CustomersUpsertResponses, FeesCreateData, FeesCreateResponses, FeesDeleteData, FeesDeleteResponses, FeesGetData, FeesGetResponses, FeesListData, FeesListResponses, FeesUpdateData, FeesUpdateResponses, KvDeleteData, KvDeleteResponses, KvListData, KvListProvidersData, KvListProvidersResponses, KvListResponses, KvSetData, KvSetResponses, OverviewEventsData, OverviewEventsResponses, OverviewInfoData, OverviewInfoResponses, OverviewStatsData, OverviewStatsResponses, PaymentLinksCreateData, PaymentLinksCreateResponses, PaymentLinksDeleteData, PaymentLinksDeleteResponses, PaymentLinksGetData, PaymentLinksGetResponses, PaymentLinksListCurrenciesData, PaymentLinksListCurrenciesResponses, PaymentLinksListData, PaymentLinksListResponses, PaymentLinksQuoteData, PaymentLinksQuoteResponses, PaymentLinksUpdateData, PaymentLinksUpdateResponses, PriceFeedsCreateData, PriceFeedsCreateResponses, PriceFeedsDeleteData, PriceFeedsDeleteResponses, PriceFeedsListData, PriceFeedsListResponses, QuotesCreateData, QuotesCreateResponses, QuotesGetData, QuotesGetResponses, QuotesListData, QuotesListResponses, RatesGetData, RatesGetResponses, TokensDeleteData, TokensDeleteResponses, TokensGetByAddressData, TokensGetByAddressResponses, TokensListData, TokensListPayoutsData, TokensListPayoutsResponses, TokensListResponses, TokensUpdateData, TokensUpdateResponses, TransfersCreateData, TransfersCreateResponses, TransfersGetByPayinAddressData, TransfersGetByPayinAddressResponses, TransfersGetData, TransfersGetResponses, TransfersListData, TransfersListResponses, TransfersRecoverBalanceData, TransfersRecoverBalanceResponses, TransfersRecoverData, TransfersRecoverResponses, TransfersRefundData, TransfersRefundResponses, WebhooksCreateData, WebhooksCreateResponses, WebhooksDeleteData, WebhooksDeleteResponses, WebhooksListData, WebhooksListDeliveriesData, WebhooksListDeliveriesResponses, WebhooksListResponses, X402PayData, X402PayResponses, X402RequirementsData, X402RequirementsResponses, X402SettleData, X402SettleResponses, X402SupportedData, X402SupportedResponses, X402VerifyData, X402VerifyResponses } from './types.gen';
+import type { ApiKeysCreateData, ApiKeysCreateResponses, ApiKeysDeleteData, ApiKeysDeleteResponses, ApiKeysGetData, ApiKeysGetResponses, ApiKeysListData, ApiKeysListResponses, ApiKeysRevokeData, ApiKeysRevokeResponses, ApiKeysUpdateData, ApiKeysUpdateResponses, AppsAllowX402ChainData, AppsAllowX402ChainResponses, AppsCreateData, AppsCreateResponses, AppsDeleteData, AppsDeleteResponses, AppsDisallowX402ChainData, AppsDisallowX402ChainResponses, AppsGetData, AppsGetResponses, AppsListChainsData, AppsListChainsResponses, AppsListData, AppsListResponses, AppsRemoveChainData, AppsRemoveChainResponses, AppsSetChainData, AppsSetChainResponses, AppsSetX402Data, AppsSetX402Responses, AppsUpdateChainData, AppsUpdateChainResponses, AppsUpdateData, AppsUpdateResponses, ChainsConfigureData, ChainsConfigureResponses, ChainsCreateData, ChainsCreateResponses, ChainsDeleteData, ChainsDeleteResponses, ChainsListData, ChainsListFullData, ChainsListFullResponses, ChainsListResponses, ChainsListSupportedData, ChainsListSupportedResponses, ChainsUpdateData, ChainsUpdateResponses, CheckoutCancelTransferData, CheckoutCancelTransferResponses, CheckoutGetData, CheckoutGetResponses, CheckoutGetTransferData, CheckoutGetTransferResponses, CheckoutOpenTransferData, CheckoutOpenTransferResponses, CheckoutQuoteData, CheckoutQuoteResponses, CheckoutReportPaidData, CheckoutReportPaidResponses, CustomersDeleteData, CustomersDeleteResponses, CustomersGetData, CustomersGetResponses, CustomersListData, CustomersListResponses, CustomersUpsertData, CustomersUpsertResponses, FeesCreateData, FeesCreateResponses, FeesDeleteData, FeesDeleteResponses, FeesGetData, FeesGetResponses, FeesListData, FeesListResponses, FeesUpdateData, FeesUpdateResponses, KvDeleteData, KvDeleteResponses, KvListData, KvListProvidersData, KvListProvidersResponses, KvListResponses, KvSetData, KvSetResponses, OverviewEventsData, OverviewEventsResponses, OverviewInfoData, OverviewInfoResponses, OverviewStatsData, OverviewStatsResponses, PaymentLinksCreateData, PaymentLinksCreateResponses, PaymentLinksDeleteData, PaymentLinksDeleteResponses, PaymentLinksGetData, PaymentLinksGetResponses, PaymentLinksListCurrenciesData, PaymentLinksListCurrenciesResponses, PaymentLinksListData, PaymentLinksListResponses, PaymentLinksQuoteData, PaymentLinksQuoteResponses, PaymentLinksUpdateData, PaymentLinksUpdateResponses, PriceFeedsCreateData, PriceFeedsCreateResponses, PriceFeedsDeleteData, PriceFeedsDeleteResponses, PriceFeedsListData, PriceFeedsListResponses, QuotesCreateData, QuotesCreateResponses, QuotesGetData, QuotesGetResponses, QuotesListData, QuotesListResponses, RatesGetData, RatesGetResponses, TokensDeleteData, TokensDeleteResponses, TokensGetByAddressData, TokensGetByAddressResponses, TokensListData, TokensListPayoutsData, TokensListPayoutsResponses, TokensListResponses, TokensUpdateData, TokensUpdateResponses, TransfersCreateData, TransfersCreateResponses, TransfersGetByPayinAddressData, TransfersGetByPayinAddressResponses, TransfersGetData, TransfersGetResponses, TransfersListData, TransfersListResponses, TransfersRecoverBalanceData, TransfersRecoverBalanceResponses, TransfersRecoverData, TransfersRecoverResponses, TransfersRefundData, TransfersRefundResponses, WebhooksCreateData, WebhooksCreateResponses, WebhooksCreateSystemData, WebhooksCreateSystemResponses, WebhooksDeleteData, WebhooksDeleteResponses, WebhooksDeleteSystemData, WebhooksDeleteSystemResponses, WebhooksListData, WebhooksListDeliveriesData, WebhooksListDeliveriesResponses, WebhooksListResponses, WebhooksListSystemData, WebhooksListSystemDeliveriesData, WebhooksListSystemDeliveriesResponses, WebhooksListSystemResponses, WebhooksUpdateSystemData, WebhooksUpdateSystemResponses, X402PayData, X402PayResponses, X402RequirementsData, X402RequirementsResponses, X402SettleData, X402SettleResponses, X402SupportedData, X402SupportedResponses, X402VerifyData, X402VerifyResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -90,6 +90,21 @@ export const appsRemoveChain = <ThrowOnError extends boolean = true>(options: Op
 });
 
 /**
+ * Accept x402 on a chain, or stop
+ *
+ * Turning x402 on answers 403 when the app isn't enabled for x402 or the chain isn't in its allowed list. x402 runs for a payment only when all four levels are on: the chain (root), the app (root), the chain in the app's allowed list (root) and the app's own switch on that chain. Turning the app off or removing a chain leaves the app's own switch as it is, so its earlier choice comes back if access returns.
+ */
+export const appsUpdateChain = <ThrowOnError extends boolean = true>(options: Options<AppsUpdateChainData, ThrowOnError>): RequestResult<AppsUpdateChainResponses, unknown, ThrowOnError> => (options.client ?? client).patch<AppsUpdateChainResponses, unknown, ThrowOnError>({
+  security: [{ name: 'x-kite-signature', type: 'apiKey' }, { name: 'x-kite-root-key', type: 'apiKey' }],
+  url: '/api/apps/chains/{chainId}',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
  * Take payments on a chain, paid to an address there
  */
 export const appsSetChain = <ThrowOnError extends boolean = true>(options: Options<AppsSetChainData, ThrowOnError>): RequestResult<AppsSetChainResponses, unknown, ThrowOnError> => (options.client ?? client).put<AppsSetChainResponses, unknown, ThrowOnError>({
@@ -100,6 +115,43 @@ export const appsSetChain = <ThrowOnError extends boolean = true>(options: Optio
     'Content-Type': 'application/json',
     ...options.headers
   }
+});
+
+/**
+ * Let an app use x402, or stop
+ *
+ * x402 runs for a payment only when all four levels are on: the chain (root), the app (root), the chain in the app's allowed list (root) and the app's own switch on that chain. Turning the app off or removing a chain leaves the app's own switch as it is, so its earlier choice comes back if access returns.
+ */
+export const appsSetX402 = <ThrowOnError extends boolean = true>(options: Options<AppsSetX402Data, ThrowOnError>): RequestResult<AppsSetX402Responses, unknown, ThrowOnError> => (options.client ?? client).patch<AppsSetX402Responses, unknown, ThrowOnError>({
+  security: [{ name: 'x-kite-root-key', type: 'apiKey' }],
+  url: '/api/apps/{appId}/x402',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Stop allowing an app to accept x402 on a chain
+ *
+ * Idempotent. x402 runs for a payment only when all four levels are on: the chain (root), the app (root), the chain in the app's allowed list (root) and the app's own switch on that chain. Turning the app off or removing a chain leaves the app's own switch as it is, so its earlier choice comes back if access returns.
+ */
+export const appsDisallowX402Chain = <ThrowOnError extends boolean = true>(options: Options<AppsDisallowX402ChainData, ThrowOnError>): RequestResult<AppsDisallowX402ChainResponses, unknown, ThrowOnError> => (options.client ?? client).delete<AppsDisallowX402ChainResponses, unknown, ThrowOnError>({
+  security: [{ name: 'x-kite-root-key', type: 'apiKey' }],
+  url: '/api/apps/{appId}/x402/chains/{chainId}',
+  ...options
+});
+
+/**
+ * Allow an app to accept x402 on a chain
+ *
+ * Idempotent. The chain doesn't have to be one of the app's chains yet. x402 runs for a payment only when all four levels are on: the chain (root), the app (root), the chain in the app's allowed list (root) and the app's own switch on that chain. Turning the app off or removing a chain leaves the app's own switch as it is, so its earlier choice comes back if access returns.
+ */
+export const appsAllowX402Chain = <ThrowOnError extends boolean = true>(options: Options<AppsAllowX402ChainData, ThrowOnError>): RequestResult<AppsAllowX402ChainResponses, unknown, ThrowOnError> => (options.client ?? client).put<AppsAllowX402ChainResponses, unknown, ThrowOnError>({
+  security: [{ name: 'x-kite-root-key', type: 'apiKey' }],
+  url: '/api/apps/{appId}/x402/chains/{chainId}',
+  ...options
 });
 
 /**
@@ -737,6 +789,61 @@ export const webhooksCreate = <ThrowOnError extends boolean = true>(options: Opt
     'Content-Type': 'application/json',
     ...options.headers
   }
+});
+
+/**
+ * List system webhooks
+ *
+ * System webhooks belong to no app and hear about the whole server, such as Chain events. They only take system categories.
+ */
+export const webhooksListSystem = <ThrowOnError extends boolean = true>(options?: Options<WebhooksListSystemData, ThrowOnError>): RequestResult<WebhooksListSystemResponses, unknown, ThrowOnError> => (options?.client ?? client).get<WebhooksListSystemResponses, unknown, ThrowOnError>({
+  security: [{ name: 'x-kite-root-key', type: 'apiKey' }],
+  url: '/api/webhooks/system',
+  ...options
+});
+
+/**
+ * Create a system webhook
+ */
+export const webhooksCreateSystem = <ThrowOnError extends boolean = true>(options: Options<WebhooksCreateSystemData, ThrowOnError>): RequestResult<WebhooksCreateSystemResponses, unknown, ThrowOnError> => (options.client ?? client).post<WebhooksCreateSystemResponses, unknown, ThrowOnError>({
+  security: [{ name: 'x-kite-root-key', type: 'apiKey' }],
+  url: '/api/webhooks/system',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Delete a system webhook
+ */
+export const webhooksDeleteSystem = <ThrowOnError extends boolean = true>(options: Options<WebhooksDeleteSystemData, ThrowOnError>): RequestResult<WebhooksDeleteSystemResponses, unknown, ThrowOnError> => (options.client ?? client).delete<WebhooksDeleteSystemResponses, unknown, ThrowOnError>({
+  security: [{ name: 'x-kite-root-key', type: 'apiKey' }],
+  url: '/api/webhooks/system/{id}',
+  ...options
+});
+
+/**
+ * Update a system webhook
+ */
+export const webhooksUpdateSystem = <ThrowOnError extends boolean = true>(options: Options<WebhooksUpdateSystemData, ThrowOnError>): RequestResult<WebhooksUpdateSystemResponses, unknown, ThrowOnError> => (options.client ?? client).patch<WebhooksUpdateSystemResponses, unknown, ThrowOnError>({
+  security: [{ name: 'x-kite-root-key', type: 'apiKey' }],
+  url: '/api/webhooks/system/{id}',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * List a system webhook's delivery attempts
+ */
+export const webhooksListSystemDeliveries = <ThrowOnError extends boolean = true>(options: Options<WebhooksListSystemDeliveriesData, ThrowOnError>): RequestResult<WebhooksListSystemDeliveriesResponses, unknown, ThrowOnError> => (options.client ?? client).get<WebhooksListSystemDeliveriesResponses, unknown, ThrowOnError>({
+  security: [{ name: 'x-kite-root-key', type: 'apiKey' }],
+  url: '/api/webhooks/system/{id}/deliveries',
+  ...options
 });
 
 /**

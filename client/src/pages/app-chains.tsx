@@ -2,9 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { IconBlocks, IconPencil } from "@tabler/icons-react";
 import { useState, type FormEvent } from "react";
 import {
+  appsGetOptions,
   appsListChainsOptions,
   appsRemoveChainMutation,
   appsSetChainMutation,
+  appsUpdateChainMutation,
   chainsListOptions,
 } from "@/api/@tanstack/react-query.gen";
 import type { ConfiguredChain } from "@/api/types.gen";
@@ -75,13 +77,29 @@ export const AppChains = () => {
   const chains = useQuery(chainsListOptions({ headers }));
   const accepted = useQuery(appsListChainsOptions({ headers }));
   const [editing, setEditing] = useState<ConfiguredChain | null>(null);
+  const app = useQuery(appsGetOptions({ headers }));
   const remove = useMutate(appsRemoveChainMutation({ headers }), {
     success: "Payments turned off",
   });
+  const setX402 = useMutate(appsUpdateChainMutation({ headers }), {
+    success: "x402 updated",
+  });
 
   const supported = useSupportedChains();
-  const addressOf = (chainId: string) =>
-    accepted.data?.data.find((row) => row.chainId === chainId)?.address;
+  const appChainOf = (chainId: string) =>
+    accepted.data?.data.find((row) => row.chainId === chainId);
+  const addressOf = (chainId: string) => appChainOf(chainId)?.address;
+
+  // the same reasons the API gives when x402 can't be turned on
+  const x402Blocked = (chain: ConfiguredChain) => {
+    const row = appChainOf(chain.id);
+    if (!row) return "Accept payments on this chain first";
+    if (!app.data?.x402Enabled) return "x402 isn't enabled for this app";
+    if (!row.x402Allowed) {
+      return `This app isn't allowed to accept x402 on ${chain.name}`;
+    }
+    return null;
+  };
 
   return (
     <>
@@ -143,6 +161,34 @@ export const AppChains = () => {
                 aria-label="Accept payments"
               />
             ),
+          },
+          {
+            header: "x402",
+            exportValue: (row) =>
+              appChainOf(row.id)?.x402Enabled ? "On" : "Off",
+            cell: (row) => {
+              const blocked = x402Blocked(row);
+              const on = !!appChainOf(row.id)?.x402Enabled;
+
+              return (
+                <div className="flex items-center gap-2">
+                  <Switch
+                    checked={on}
+                    disabled={setX402.isPending || (!!blocked && !on)}
+                    onCheckedChange={(x402Enabled) =>
+                      setX402.mutate({
+                        path: { chainId: row.id },
+                        body: { x402Enabled },
+                      })
+                    }
+                    aria-label="Accept x402"
+                  />
+                  {blocked && appChainOf(row.id) && (
+                    <span className="text-xs text-muted">{blocked}</span>
+                  )}
+                </div>
+              );
+            },
           },
           {
             header: "",

@@ -35,6 +35,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { NearNativeToken, shortAddress } from "@/lib/format";
 import { useMutate } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -86,6 +87,7 @@ const ConfigurationForm = ({
     settlementTokenId: config?.settlementTokenId ?? "",
     usdPeggedTokenId: config?.usdPeggedTokenId ?? "",
     maxGasPrice: config?.maxGasPrice ?? "",
+    x402Enabled: config?.x402Enabled ?? false,
     // A new configuration starts with every provider that is ready.
     onchainNotifierProviders: !evm
       ? []
@@ -112,7 +114,8 @@ const ConfigurationForm = ({
   });
 
   const set =
-    (key: keyof typeof values) => (event: { target: { value: string } }) =>
+    (key: Exclude<keyof typeof values, "x402Enabled">) =>
+    (event: { target: { value: string } }) =>
       setValues({ ...values, [key]: event.target.value });
 
   const submit = (event: FormEvent) => {
@@ -133,6 +136,7 @@ const ConfigurationForm = ({
         maxGasPrice: values.maxGasPrice.trim() || null,
         onchainNotifierProviders: values.onchainNotifierProviders,
         gasSponsorProviders: values.gasSponsorProviders,
+        x402Enabled: values.x402Enabled,
       },
     });
   };
@@ -225,6 +229,24 @@ const ConfigurationForm = ({
             </Field>
           )}
         </div>
+
+        <Field
+          label="x402"
+          hint="Kite pays gas to settle x402 payments, so allow it only on chains cheap enough to carry it. Each app also needs x402 on and this chain allowed, then turns it on itself."
+        >
+          <label className="flex items-center gap-3 text-sm">
+            <Switch
+              checked={values.x402Enabled}
+              onCheckedChange={(x402Enabled) =>
+                setValues({ ...values, x402Enabled })
+              }
+              aria-label="Allow x402 on this chain"
+            />
+            {values.x402Enabled
+              ? "x402 is allowed on this chain"
+              : "x402 is off on this chain"}
+          </label>
+        </Field>
 
         <Field
           label="RPC URLs"

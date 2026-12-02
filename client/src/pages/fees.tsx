@@ -1,3 +1,4 @@
+import { FeeChannels, feeChannels } from "@/components/channel-badge";
 import { useQuery } from "@tanstack/react-query";
 import {
   IconDiscount2,
@@ -232,7 +233,7 @@ const FeeForm = ({
         hint={
           rules
             ? "The fee is charged on payments that match every condition, or on every payment when there are none."
-            : 'This condition uses options the builder can\'t show, so it is edited as JSON. Keys: customer, sourceCurrency, targetCurrency, sourceAmount. Example: { "sourceAmount": { "_gte": "1000000" } }'
+            : 'This condition uses options the builder can\'t show, so it is edited as JSON. Keys: customer, sourceCurrency, targetCurrency, sourceAmount, channel. Example: { "sourceAmount": { "_gte": "1000000" } }'
         }
       >
         {rules ? (
@@ -377,6 +378,12 @@ export const Fees = () => {
                 </p>
               );
             },
+          },
+          {
+            header: "Channel",
+            exportValue: (row) =>
+              feeChannels(row.condition)?.join(", ") ?? "All",
+            cell: (row) => <FeeChannels condition={row.condition} />,
           },
           {
             header: "Recipient",

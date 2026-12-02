@@ -136,11 +136,24 @@ export const Chains = () => {
           },
           {
             header: "Status",
+            exportValue: (row) => (row.config ? row.status : "Unconfigured"),
             cell: (row) =>
-              row.config ? (
-                <Badge variant="success">Configured</Badge>
-              ) : (
+              !row.config ? (
                 <Badge variant="warning">Needs configuration</Badge>
+              ) : row.status === "Live" ? (
+                <Badge variant="success">Live</Badge>
+              ) : (
+                <Badge variant="neutral">{row.status}</Badge>
+              ),
+          },
+          {
+            header: "x402",
+            exportValue: (row) => (row.config?.x402Enabled ? "On" : "Off"),
+            cell: (row) =>
+              row.config?.x402Enabled ? (
+                <Badge variant="pending">x402</Badge>
+              ) : (
+                <None />
               ),
           },
           {

@@ -12,6 +12,8 @@ import {
   quotesCreateMutation,
 } from "@/api/@tanstack/react-query.gen";
 import { tokensGetByAddress } from "@/api/sdk.gen";
+import { ChannelBadge } from "@/components/channel-badge";
+import { channels } from "@/components/condition-builder";
 import { CopyButton } from "@/components/copy-button";
 import { DataTable } from "@/components/data-table";
 import { Field } from "@/components/field";
@@ -41,6 +43,7 @@ const NewQuoteForm = ({ onClose }: { onClose: () => void }) => {
   const [address, setAddress] = useState("");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
+  const [channel, setChannel] = useState<"checkout" | "x402">("checkout");
   const [pending, setPending] = useState(false);
 
   const create = useMutate(quotesCreateMutation({ headers }), {
@@ -66,6 +69,7 @@ const NewQuoteForm = ({ onClose }: { onClose: () => void }) => {
           sourceTokenAddress: token.address,
           amount: parseUnits(amount, token.decimals),
           ...(reference.trim() ? { reference: reference.trim() } : {}),
+          channel,
         },
       });
     } catch (error) {
@@ -109,6 +113,23 @@ const NewQuoteForm = ({ onClose }: { onClose: () => void }) => {
           onChange={(event) => setAmount(event.target.value)}
         />
       </Field>
+      <Field
+        label="Channel"
+        hint="An x402 quote is paid only through x402, and needs x402 on for the app and chain."
+      >
+        <Select
+          value={channel}
+          onChange={(event) =>
+            setChannel(event.target.value as "checkout" | "x402")
+          }
+        >
+          {channels.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
       <Field label="Reference (optional)" hint="Unique per app.">
         <Input
           value={reference}
@@ -139,6 +160,7 @@ export const Quotes = () => {
   const chains = useQuery(chainsListOptions({ headers }));
   const [creating, setCreating] = useState(false);
   const [transferFor, setTransferFor] = useState<string | null>(null);
+  const [channel, setChannel] = useState<"" | "checkout" | "x402">("");
   const supportedChains = useSupportedChains();
 
   return (
@@ -147,7 +169,12 @@ export const Quotes = () => {
 
       <DataTable
         exportName="quotes"
-        options={(query) => quotesListOptions({ query, headers })}
+        options={(query) =>
+          quotesListOptions({
+            query: { ...query, channel: channel || undefined },
+            headers,
+          })
+        }
         rowKey={(row) => row.id}
         searchPlaceholder="Search by reference or ID"
         empty={{
@@ -156,13 +183,30 @@ export const Quotes = () => {
           description: "Quotes created under this app will appear here.",
         }}
         toolbar={
-          <Button
-            disabled={!chains.data?.data.length}
-            onClick={() => setCreating(true)}
-          >
-            <IconPlus className="size-4" />
-            New quote
-          </Button>
+          <>
+            <Select
+              wrapperClassName="w-40"
+              value={channel}
+              onChange={(event) =>
+                setChannel(event.target.value as "" | "checkout" | "x402")
+              }
+              aria-label="Channel"
+            >
+              <option value="">All channels</option>
+              {channels.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            <Button
+              disabled={!chains.data?.data.length}
+              onClick={() => setCreating(true)}
+            >
+              <IconPlus className="size-4" />
+              New quote
+            </Button>
+          </>
         }
         columns={[
           {
@@ -206,6 +250,11 @@ export const Quotes = () => {
             cell: (row) => formatToken(row.sourceAmount, row.sourceToken),
           },
           { header: "Value", cell: (row) => formatUsd(row.targetUsdAmount) },
+          {
+            header: "Channel",
+            exportValue: (row) => row.channel,
+            cell: (row) => <ChannelBadge channel={row.channel} />,
+          },
           {
             header: "Status",
             cell: (row) =>

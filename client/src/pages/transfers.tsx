@@ -22,6 +22,7 @@ import { DataTable } from "@/components/data-table";
 import { Field } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { ChannelBadge } from "@/components/channel-badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Select } from "@/components/ui/input";
@@ -194,6 +195,7 @@ const Detail = ({
       />,
     ],
     ["Status", <StatusBadge status={transfer.status} />],
+    ["Channel", <ChannelBadge channel={quote.channel} />],
     ["Customer pays", formatToken(quote.sourceAmount, quote.sourceToken)],
     ["Value", formatUsd(quote.targetUsdAmount)],
     [
@@ -423,6 +425,11 @@ export const Transfers = () => {
           {
             header: "Value",
             cell: (row) => formatUsd(row.quote.targetUsdAmount),
+          },
+          {
+            header: "Channel",
+            exportValue: (row) => row.quote.channel,
+            cell: (row) => <ChannelBadge channel={row.quote.channel} />,
           },
           { header: "Created", cell: (row) => formatDateTime(row.createdAt) },
         ]}
