@@ -12,7 +12,7 @@ import { createQuoteRow } from "../../../test/transfers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiKeyScope, FeeType, QuoteChannel } from "../../../shared/constants";
 import { client, rootCredentials } from "../../../test/api";
-import { app, appChain, appX402Chain } from "../../../db/schema";
+import { app, appChain, appX402Chain, chainConfig } from "../../../db/schema";
 import { FeeService } from "../../../services/Fee.service";
 import { TransferService } from "../../../services/Transfer.service";
 import { resetMocks } from "../../../test/mocks";
@@ -367,6 +367,28 @@ describe("x402 fees and toggles", () => {
       );
       expect(again.status).toBe(200);
       expect(again.json.x402Chains).toEqual([]);
+    });
+
+    it("lets the root key switch a chain's x402 alone, without reconfiguring it", async () => {
+      const root = client(rootCredentials());
+      const res = await root.patch(`/api/chains/${chain.chain.id}`, {
+        x402Enabled: true,
+      });
+      expect(res.status).toBe(200);
+      expect(res.json.isActive).toBe(true);
+      const [config] = await db
+        .select()
+        .from(chainConfig)
+        .where(eq(chainConfig.chainId, chain.chain.id));
+      expect(config.x402Enabled).toBe(true);
+
+      expect(
+        (
+          await client(key.credentials).patch(`/api/chains/${chain.chain.id}`, {
+            x402Enabled: false,
+          })
+        ).status,
+      ).toBe(403);
     });
 
     it("refuses to allow a chain that doesn't exist", async () => {

@@ -126,10 +126,21 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
   .patch(
     "/chains/:id",
     async ({ params, body }) => {
-      const chain = await chainService.updateChainActiveStatus(
-        params.id,
-        body.isActive,
-      );
+      const found = await chainService.getChainById(params.id);
+      if (!found) throw new HttpError(404, "NotFound", "Chain not found");
+      const { config: _config, ...current } = found;
+
+      if (body.x402Enabled !== undefined) {
+        await chainService.setChainX402(params.id, body.x402Enabled);
+      }
+
+      const chain =
+        body.isActive === undefined
+          ? current
+          : await chainService.updateChainActiveStatus(
+              params.id,
+              body.isActive,
+            );
 
       if (!chain) throw new HttpError(404, "NotFound", "Chain not found");
       return chain;
@@ -137,7 +148,15 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
     {
       params: UuidIdParams,
       parse: "json",
-      body: t.Object({ isActive: t.Boolean() }),
+      body: t.Object({
+        isActive: t.Optional(t.Boolean()),
+        x402Enabled: t.Optional(
+          t.Boolean({
+            description:
+              "Kite's chain-level x402 switch, without touching the rest of the config. The chain must be configured.",
+          }),
+        ),
+      }),
       response: {
         200: "Chain",
       },
@@ -146,7 +165,7 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
         operationId: "chains.update",
         security: [{ rootKey: [] }],
         tags: ["Chains"],
-        summary: "Update chain active status",
+        summary: "Turn a chain on or off, or its x402",
       },
     },
   )

@@ -55,6 +55,16 @@ export class ChainService {
     return row;
   };
 
+  setChainX402 = async (chainId: string, x402Enabled: boolean) => {
+    const [row] = await db
+      .update(chainConfig)
+      .set({ x402Enabled })
+      .where(eq(chainConfig.chainId, chainId))
+      .returning({ chainId: chainConfig.chainId });
+
+    if (!row) throw new AppError("This chain is not configured yet");
+  };
+
   getChains = async () => {
     return await db.query.chain.findMany({
       where: and(isNull(chain.deletedAt), supportedCaip2Ids()),

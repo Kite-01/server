@@ -1587,7 +1587,11 @@ export type ChainsDeleteResponse = ChainsDeleteResponses[keyof ChainsDeleteRespo
 
 export type ChainsUpdateData = {
   body: {
-    isActive: boolean;
+    isActive?: boolean;
+    /**
+     * Kite's chain-level x402 switch, without touching the rest of the config. The chain must be configured.
+     */
+    x402Enabled?: boolean;
   };
   path: {
     id: string;
