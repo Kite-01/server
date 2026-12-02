@@ -29,7 +29,7 @@ export const startWorkers = async (boss: PgBoss) => {
 
   await boss.work(Queue.EventFanout, { localConcurrency: 5 }, async ([job]) => {
     const { appId, eventId } = job.data as {
-      appId: string;
+      appId: string | null;
       eventId: string;
     };
 
@@ -77,7 +77,7 @@ export const startWorkers = async (boss: PgBoss) => {
       ) => [{ id: job.id, status, output }];
 
       const { appId, eventId, webhookId } = job.data as {
-        appId: string;
+        appId: string | null;
         eventId: string;
         webhookId: string;
       };

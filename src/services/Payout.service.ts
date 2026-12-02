@@ -23,6 +23,7 @@ import { Scheduler } from "../shared/scheduler";
 import { KvService } from "./Kv.service";
 import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
+import { env } from "../shared/env";
 import { db } from "../db";
 
 const FinalPayoutStatuses = [
@@ -50,6 +51,8 @@ export class PayoutService {
     };
     rpcUrls?: string[];
     amount: bigint;
+    // what `amount` is worth in USD, when known
+    usdValue?: number;
   }): Promise<{
     recipient: string;
     description: string | null;
@@ -60,6 +63,7 @@ export class PayoutService {
         address: appChain.address,
         payoutAsset: app.payoutAsset,
         payoutAddress: app.payoutAddress,
+        payoutMinAmount: app.payoutMinAmount,
       })
       .from(appChain)
       .innerJoin(app, eq(app.id, appChain.appId))
@@ -73,7 +77,7 @@ export class PayoutService {
     const { name: chainName, type: chainType } = getChain(input.caip2Id);
     if (!row) throw new AppError(`App doesn't accept payments on ${chainName}`);
 
-    const { address, payoutAsset, payoutAddress } = row;
+    const { address, payoutAsset, payoutAddress, payoutMinAmount } = row;
     if (!payoutAsset || !payoutAddress) {
       return {
         recipient: address,
@@ -110,6 +114,18 @@ export class PayoutService {
       return {
         recipient: payoutAddress,
         description: `Settles straight to ${payoutAddress}`,
+      };
+    }
+
+    const minimum = Math.max(
+      env.KITE_PAYOUT_MIN_USD,
+      Number(payoutMinAmount ?? 0),
+    );
+
+    if (input.usdValue !== undefined && input.usdValue < minimum) {
+      return {
+        recipient: address,
+        description: `Below the $${minimum} payout minimum, so it settles to ${address}`,
       };
     }
 

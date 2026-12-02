@@ -7,6 +7,7 @@ import {
   count,
   ilike,
   or,
+  isNotNull,
 } from "drizzle-orm";
 import {
   paginate,
@@ -15,18 +16,47 @@ import {
   type PageInput,
 } from "../shared/pagination";
 import { webhook, webhookDelivery } from "../db/schema";
-import { WebhookCategory } from "../shared/constants";
+import { SystemWebhookCategories, WebhookCategory } from "../shared/constants";
+import { AppError } from "../shared/errors";
 import { common } from "../shared/common";
 import { crypt } from "../shared/crypt";
 import { db } from "../db";
 
+const ownedBy = (appId: string | null) => {
+  return appId === null ? isNull(webhook.appId) : eq(webhook.appId, appId);
+};
+
 export class WebhookService {
+  // system webhooks (no app) take only system categories, and app webhooks never do
+  private assertCategories = (
+    appId: string | null,
+    categories: WebhookCategory[],
+  ) => {
+    const system = categories.filter((c) =>
+      SystemWebhookCategories.includes(c),
+    );
+
+    if (appId === null && system.length !== categories.length) {
+      throw new AppError(
+        `A system webhook only takes ${SystemWebhookCategories.join(", ")}`,
+      );
+    }
+
+    if (appId !== null && system.length) {
+      throw new AppError(
+        `${system.join(", ")} is only for system webhooks, set up with the root key`,
+      );
+    }
+  };
+
   createWebhook = async (
     input: Omit<
       typeof webhook.$inferInsert,
       "signingKey" | "signingKeyHint" | "deletedAt"
     >,
   ) => {
+    this.assertCategories(input.appId ?? null, input.categories);
+
     const { secret, secretHint } = common.generateSecret("whsec_");
     const [row] = await db
       .insert(webhook)
@@ -40,10 +70,42 @@ export class WebhookService {
     return { ...row, signingKey: secret };
   };
 
-  getWebhook = async (appId: string, webhookId: string) => {
+  updateWebhook = async (
+    appId: string | null,
+    webhookId: string,
+    input: Partial<
+      Pick<
+        typeof webhook.$inferInsert,
+        | "url"
+        | "label"
+        | "categories"
+        | "maxRetries"
+        | "retryIntervalInSeconds"
+        | "timeoutInSeconds"
+      >
+    >,
+  ) => {
+    if (input.categories) this.assertCategories(appId, input.categories);
+
+    const [row] = await db
+      .update(webhook)
+      .set(input)
+      .where(
+        and(
+          ownedBy(appId),
+          eq(webhook.id, webhookId),
+          isNull(webhook.deletedAt),
+        ),
+      )
+      .returning();
+
+    return row;
+  };
+
+  getWebhook = async (appId: string | null, webhookId: string) => {
     return db.query.webhook.findFirst({
       where: and(
-        eq(webhook.appId, appId),
+        ownedBy(appId),
         eq(webhook.id, webhookId),
         isNull(webhook.deletedAt),
       ),
@@ -53,6 +115,7 @@ export class WebhookService {
   getWebhooks = async (
     input: WithPageInput<{
       appId?: string;
+      system?: boolean;
       q?: string;
     }>,
   ) => {
@@ -61,7 +124,11 @@ export class WebhookService {
       pattern
         ? or(ilike(webhook.label, pattern), ilike(webhook.url, pattern))
         : undefined,
-      input.appId ? eq(webhook.appId, input.appId) : undefined,
+      input.system
+        ? isNull(webhook.appId)
+        : input.appId
+          ? eq(webhook.appId, input.appId)
+          : isNotNull(webhook.appId),
       isNull(webhook.deletedAt),
     );
 
@@ -86,10 +153,13 @@ export class WebhookService {
     );
   };
 
-  getWebhooksByCategory = async (appId: string, category: WebhookCategory) => {
+  getWebhooksByCategory = async (
+    appId: string | null,
+    category: WebhookCategory,
+  ) => {
     return db.query.webhook.findMany({
       where: and(
-        eq(webhook.appId, appId),
+        ownedBy(appId),
         isNull(webhook.deletedAt),
         arrayContains(webhook.categories, [category]),
       ),
@@ -98,7 +168,7 @@ export class WebhookService {
   };
 
   getWebhookDeliveries = async (
-    appId: string,
+    appId: string | null,
     webhookId: string,
     input: PageInput = {},
   ) => {
@@ -131,13 +201,13 @@ export class WebhookService {
     );
   };
 
-  deleteWebhook = async (appId: string, webhookId: string) => {
+  deleteWebhook = async (appId: string | null, webhookId: string) => {
     const [row] = await db
       .update(webhook)
       .set({ deletedAt: new Date() })
       .where(
         and(
-          eq(webhook.appId, appId),
+          ownedBy(appId),
           eq(webhook.id, webhookId),
           isNull(webhook.deletedAt),
         ),

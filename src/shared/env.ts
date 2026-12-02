@@ -33,6 +33,8 @@ const EnvSchema = z.object({
     .enum(["scalar", "swagger"])
     .default("scalar"),
   KITE_IS_TESTNET: z.stringbool().default(false),
+  // payments worth less (in USD) settle to the app's own address instead of through NEAR Intents
+  KITE_PAYOUT_MIN_USD: z.coerce.number().nonnegative().default(1),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
   OTEL_SERVICE_NAME: z.string().optional(),
 });

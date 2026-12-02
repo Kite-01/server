@@ -26,7 +26,11 @@ export class Scheduler {
     return scheduler.boss.send(name, data, options);
   };
 
-  static enqueueEvent = (appId: string, eventId: string, db?: PgBossDb) => {
+  static enqueueEvent = (
+    appId: string | null,
+    eventId: string,
+    db?: PgBossDb,
+  ) => {
     return Scheduler.send(Queue.EventFanout, { appId, eventId }, { db });
   };
 

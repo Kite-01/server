@@ -4,7 +4,13 @@ import {
   type WithPageInput,
 } from "../shared/pagination";
 import { and, eq, desc, isNull, count, ilike, or, sql } from "drizzle-orm";
-import { ChainType, KiteMaxFees, QuoteTTLSeconds } from "../shared/constants";
+import {
+  ChainType,
+  KiteMaxFees,
+  QuoteChannel,
+  QuoteTTLSeconds,
+} from "../shared/constants";
+import { x402AccessService } from "./x402Access.service";
 import { AppError, HttpError, NotFoundError } from "../shared/errors";
 import { formatUnits, parseUnits } from "viem";
 import { quote, quoteFee, fee } from "../db/schema";
@@ -30,6 +36,7 @@ type QuoteBase = {
   customerId?: string;
   reference?: string;
   meta?: Record<string, unknown>;
+  channel?: QuoteChannel;
 };
 
 export class QuoteService {
@@ -152,6 +159,11 @@ export class QuoteService {
       );
     }
 
+    const channel = input.channel ?? QuoteChannel.Checkout;
+    if (channel === QuoteChannel.x402) {
+      await new x402AccessService().assert(appId, chain.id);
+    }
+
     const settlementToken = chain.config.settlementToken;
     const chainUsdToken = chain.config.usdPeggedToken;
     const sourceToken = await new TokenService().getTokenByAddress(
@@ -216,7 +228,13 @@ export class QuoteService {
     const matchingFees = await new FeeService().getMatchingFees(
       appId,
       chain.id,
-      { customer, sourceAmount, sourceToken, targetToken: settlementToken },
+      {
+        customer,
+        sourceAmount,
+        sourceToken,
+        targetToken: settlementToken,
+        channel,
+      },
     );
 
     return this.insertQuote({
@@ -246,6 +264,7 @@ export class QuoteService {
         swapPool,
         reference: input.reference,
         meta: input.meta,
+        channel,
         expiresAt: new Date(Date.now() + common.toMs(QuoteTTLSeconds)),
       },
     });
@@ -308,6 +327,11 @@ export class QuoteService {
       throw new AppError(
         `App doesn't accept payments on ${getChain(chain.caip2Id).name}`,
       );
+    }
+
+    const channel = input.channel ?? QuoteChannel.Checkout;
+    if (channel === QuoteChannel.x402) {
+      await new x402AccessService().assert(appId, chain.id);
     }
 
     const settlementToken = chain.config.settlementToken;
@@ -400,6 +424,7 @@ export class QuoteService {
         sourceAmount,
         sourceToken,
         targetToken: settlementToken,
+        channel,
       },
     );
 
@@ -431,6 +456,7 @@ export class QuoteService {
         swapPool,
         reference: input.reference,
         meta: input.meta,
+        channel,
         expiresAt: new Date(Date.now() + common.toMs(QuoteTTLSeconds)),
       },
     });
@@ -448,6 +474,7 @@ export class QuoteService {
       paymentLinkId?: string;
       customerId?: string;
       appId?: string;
+      channel?: QuoteChannel;
       q?: string;
     }>,
   ) => {
@@ -460,6 +487,7 @@ export class QuoteService {
           )
         : undefined,
       input.appId ? eq(quote.appId, input.appId) : undefined,
+      input.channel ? eq(quote.channel, input.channel) : undefined,
       input.customerId ? eq(quote.customerId, input.customerId) : undefined,
       input.paymentLinkId
         ? eq(quote.paymentLinkId, input.paymentLinkId)

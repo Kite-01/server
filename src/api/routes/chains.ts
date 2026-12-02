@@ -49,18 +49,22 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
       },
     },
   )
-  .get("/chains/full", () => chainService.getChains(), {
-    response: {
-      200: "ChainWithConfigList",
+  .get(
+    "/chains/full",
+    async () => (await chainService.getChains()).map(chainService.withStatus),
+    {
+      response: {
+        200: "ChainWithConfigList",
+      },
+      beforeHandle: Auth.access({ root: true }),
+      detail: {
+        operationId: "chains.listFull",
+        security: [{ rootKey: [] }],
+        tags: ["Chains"],
+        summary: "List chains (with full metadata)",
+      },
     },
-    beforeHandle: Auth.access({ root: true }),
-    detail: {
-      operationId: "chains.listFull",
-      security: [{ rootKey: [] }],
-      tags: ["Chains"],
-      summary: "List chains (with full metadata)",
-    },
-  })
+  )
   .get(
     "/chains/supported",
     () => {
@@ -160,7 +164,7 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
 
       const chain = await chainService.getChainById(params.id);
       if (!chain) throw new HttpError(404, "NotFound", "Chain not found");
-      return chain;
+      return chainService.withStatus(chain);
     },
     {
       params: UuidIdParams,
@@ -188,6 +192,12 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
         onchainNotifierProviders: Providers,
         gasSponsorProviders: Providers,
         maxGasPrice: t.Optional(t.Union([Digits, t.Null()])),
+        x402Enabled: t.Optional(
+          t.Boolean({
+            description:
+              "Whether Kite allows x402 on this chain at all. Off for a new config; left as it is when omitted. Turn it on only on chains cheap enough to carry the gas.",
+          }),
+        ),
       }),
       response: {
         200: "ChainWithConfig",

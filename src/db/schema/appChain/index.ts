@@ -3,6 +3,7 @@ import {
   uuid,
   text,
   timestamp,
+  boolean,
   primaryKey,
   index,
 } from "drizzle-orm/pg-core";
@@ -20,6 +21,7 @@ export const appChain = pgTable(
       .notNull()
       .references(() => chain.id, { onDelete: "cascade" }),
     address: text("address").notNull(),
+    x402Enabled: boolean("x402_enabled").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

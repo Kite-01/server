@@ -80,11 +80,18 @@ export const overviewRoutes = new Elysia({
       return eventService.getEvents({
         ...query,
         appId: actor.appId,
+        system: query.system && actor.kind === "root" && !actor.appId,
       });
     },
     {
       query: t.Object({
         category: t.Optional(t.Enum(WebhookCategory)),
+        system: t.Optional(
+          t.Boolean({
+            description:
+              "With the root key and no app: list system events (such as Chain) instead of apps' events",
+          }),
+        ),
         ...PageQuery,
       }),
       response: {

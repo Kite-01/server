@@ -21,7 +21,8 @@ import {
   createTransferRow,
   payinFor,
 } from "../../../test/transfers";
-import { ApiKeyScope } from "../../../shared/constants";
+import { ApiKeyScope, QuoteChannel } from "../../../shared/constants";
+import { enableChainX402, enableX402 } from "../../../test/factories";
 import { transfer as transferTable } from "../../../db/schema";
 import { kite } from "../../../shared/kiteContract";
 import { common } from "../../../shared/common";
@@ -81,7 +82,10 @@ describe("x402 API", () => {
 
     const { chain, usdc } = await createConfiguredChain();
     chainId = chain.id;
+    await acceptChain(appId, chainId);
+    await enableX402(appId, chainId);
     const quote = await createQuoteRow({
+      channel: QuoteChannel.x402,
       appId,
       chainId: chain.id,
       sourceTokenId: usdc.id,
@@ -135,8 +139,9 @@ describe("x402 API", () => {
   };
 
   it("advertises payment kinds on the chains the app takes payments on", async () => {
-    await createConfiguredChain("eip155:10");
-    await acceptChain(appId, chainId);
+    const other = await createConfiguredChain("eip155:10");
+    await acceptChain(appId, other.chain.id);
+    await enableChainX402(other.chain.id);
 
     const res = await client(key.credentials).get("/api/x402/supported");
 
@@ -155,8 +160,10 @@ describe("x402 API", () => {
     });
   });
 
-  it("advertises every chain to the root key", async () => {
-    await createConfiguredChain("eip155:10");
+  it("advertises every chain with x402 on to the root key", async () => {
+    const other = await createConfiguredChain("eip155:10");
+    await enableChainX402(other.chain.id);
+    await createConfiguredChain("eip155:137");
 
     const res = await client(rootCredentials()).get("/api/x402/supported");
 
@@ -257,7 +264,9 @@ describe("x402 API", () => {
 
     const other = await createConfiguredChain("eip155:10");
     await acceptChain(appId, other.chain.id);
+    await enableX402(appId, other.chain.id);
     const quote = await createQuoteRow({
+      channel: QuoteChannel.x402,
       appId,
       chainId: other.chain.id,
       sourceTokenId: other.usdc.id,

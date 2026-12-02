@@ -8,7 +8,7 @@ import { AppError, NotFoundError } from "../shared/errors";
 import { whyCantReceive } from "../shared/recipients";
 import { chain, fee } from "../db/schema";
 import { getChain } from "../shared/chains";
-import { FeeType } from "../shared/constants";
+import { FeeType, QuoteChannel } from "../shared/constants";
 import { common } from "../shared/common";
 import { db } from "../db";
 
@@ -31,6 +31,7 @@ type FeeMatchContext = {
   targetToken: {
     address: string;
   };
+  channel: QuoteChannel;
 };
 
 export class FeeService {
@@ -308,6 +309,13 @@ export class FeeService {
     if (
       condition.sourceAmount &&
       !matchAmount(condition.sourceAmount, ctx.sourceAmount)
+    ) {
+      return false;
+    }
+
+    if (
+      condition.channel &&
+      !matchEqIn<string>(ctx.channel, condition.channel)
     ) {
       return false;
     }

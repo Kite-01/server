@@ -22,6 +22,7 @@ import {
   OneMinute,
   PayoutDeadlineMarginSeconds,
   Provider,
+  QuoteChannel,
   SettleableTransferStatuses,
   TerminalTransferStatuses,
   TransferStatus,
@@ -2133,7 +2134,11 @@ export class TransferService {
     appId: string,
     quoteId: string,
     refundAddress: string,
-    { track = true, x402Offer = false } = {},
+    {
+      track = true,
+      x402Offer = false,
+      channel = QuoteChannel.Checkout,
+    }: { track?: boolean; x402Offer?: boolean; channel?: QuoteChannel } = {},
   ) => {
     const result = await db
       .select({ count: count() })
@@ -2162,6 +2167,16 @@ export class TransferService {
     });
 
     if (!quote_) throw new NotFoundError("quote", quoteId);
+    if (channel === QuoteChannel.x402 && quote_.channel !== QuoteChannel.x402) {
+      throw new PreconditionError(
+        'This quote isn\'t for x402: create it with channel "x402"',
+      );
+    }
+    if (channel !== QuoteChannel.x402 && quote_.channel === QuoteChannel.x402) {
+      throw new PreconditionError(
+        "This quote is for x402: pay it through /x402/pay",
+      );
+    }
     if (quote_.paymentLink)
       await new PaymentLinkService().assertPayable(quote_.paymentLink);
     if (quote_.expiresAt.getTime() <= Date.now())
@@ -2191,6 +2206,9 @@ export class TransferService {
       if (reason) throw new AppError(`Can't refund to this address: ${reason}`);
     }
 
+    const settledAmount =
+      quote_.targetAmount -
+      quote_.fees.reduce((total, fee) => total + fee.amount, 0n);
     const settlement = await new PayoutService().planSettlement({
       appId,
       chainId: quote_.chain.id,
@@ -2198,9 +2216,10 @@ export class TransferService {
       slippageBps: config.slippageBps,
       settlementToken: quote_.targetToken,
       rpcUrls: config.rpcUrls ?? [],
-      amount:
-        quote_.targetAmount -
-        quote_.fees.reduce((total, fee) => total + fee.amount, 0n),
+      amount: settledAmount,
+      usdValue:
+        (Number(quote_.targetUsdAmount) * Number(settledAmount)) /
+        Number(quote_.targetAmount),
     });
 
     const minAmountOut =

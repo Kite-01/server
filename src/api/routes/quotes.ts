@@ -1,6 +1,6 @@
 import { Digits, ChainAddress, UuidIdParams, PageQuery, Uuid } from "../schema";
 import { QuoteService } from "../../services/Quote.service";
-import { ApiKeyScope } from "../../shared/constants";
+import { ApiKeyScope, QuoteChannel } from "../../shared/constants";
 import { HttpError } from "../../shared/errors";
 import { models } from "../models";
 import { Elysia } from "elysia";
@@ -18,6 +18,18 @@ export const quoteRoutes = new Elysia({ name: "QuotesRoute" })
     async ({ actor, body, set }) => {
       const appId = Auth.requireAppId(actor);
       const { amount, currency, price, ...input } = body;
+
+      if (
+        input.channel === QuoteChannel.x402 &&
+        actor.kind === "app" &&
+        !actor.scopes.includes(ApiKeyScope.x402)
+      ) {
+        throw new HttpError(
+          403,
+          "Forbidden",
+          "An x402 quote needs an API key with the x402 scope",
+        );
+      }
 
       if ((amount === undefined) === (price === undefined)) {
         throw new HttpError(
@@ -68,6 +80,12 @@ export const quoteRoutes = new Elysia({ name: "QuotesRoute" })
           }),
         ),
         meta: t.Optional(t.Record(t.String(), t.Unknown())),
+        channel: t.Optional(
+          t.Enum(QuoteChannel, {
+            description:
+              'Where the quote will be paid. An "x402" quote can only be paid through /x402/pay, needs the x402 scope, and needs x402 on for the app and chain; any other quote can\'t be paid through /x402/pay.',
+          }),
+        ),
       }),
       response: {
         201: "Quote",
@@ -93,6 +111,7 @@ export const quoteRoutes = new Elysia({ name: "QuotesRoute" })
       query: t.Object({
         customerId: t.Optional(Uuid),
         paymentLinkId: t.Optional(Uuid),
+        channel: t.Optional(t.Enum(QuoteChannel)),
         q: t.Optional(t.String({ maxLength: 100 })),
         ...PageQuery,
       }),

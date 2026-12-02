@@ -25,6 +25,7 @@ process.env.KITE_OPERATOR_MNEMONIC = testMnemonic;
 process.env.KITE_ROOT_KEY = rootKey;
 process.env.KITE_DEMO_KEY = demoKey;
 process.env.KITE_IS_TESTNET = "false";
+process.env.KITE_PAYOUT_MIN_USD = "0.5";
 // Tests that need the dashboard turn it on; otherwise an installed client
 // would start Vite inside every app the tests build.
 process.env.KITE_ENABLE_DASHBOARD = "false";

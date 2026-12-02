@@ -1,3 +1,4 @@
+import { QuoteChannel } from "../shared/constants";
 import { db } from "../db";
 import { appChain, chain, chainConfig, quote, token } from "../db/schema";
 import { kiteNear, type NearKiteTransfer } from "../shared/kiteNearContract";
@@ -100,6 +101,7 @@ export const createNearQuoteRow = async (input: {
   targetTokenId: string;
   sourceAmount?: bigint;
   targetAmount?: bigint;
+  channel?: QuoteChannel;
 }) => {
   const [row] = await db
     .insert(quote)
@@ -113,6 +115,7 @@ export const createNearQuoteRow = async (input: {
       sourceUsdAmount: "1",
       targetUsdAmount: "1",
       rate: "1",
+      channel: input.channel,
       expiresAt: new Date(Date.now() + 5 * 60 * 1000),
     })
     .returning();

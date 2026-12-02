@@ -120,6 +120,13 @@
       "when": 1795763152018,
       "tag": "0016_wugnot_decimals",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796214826192,
+      "tag": "0017_x402_toggles",
+      "breakpoints": true
     }
   ]
 }

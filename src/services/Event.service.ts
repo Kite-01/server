@@ -1,7 +1,7 @@
 import { paginate, type WithPageInput } from "../shared/pagination";
 import { db, dbWithTransaction } from "../db";
 import { type WebhookCategory } from "../shared/constants";
-import { eq, and, desc, count } from "drizzle-orm";
+import { eq, and, desc, count, isNull, isNotNull } from "drizzle-orm";
 import { Scheduler } from "../shared/scheduler";
 import { event } from "../db/schema";
 
@@ -20,9 +20,12 @@ export class EventService {
     });
   };
 
-  getEvent = async (appId: string, eventId: string) => {
+  getEvent = async (appId: string | null, eventId: string) => {
     return await db.query.event.findFirst({
-      where: and(eq(event.appId, appId), eq(event.id, eventId)),
+      where: and(
+        appId === null ? isNull(event.appId) : eq(event.appId, appId),
+        eq(event.id, eventId),
+      ),
       with: {
         deliveries: {
           with: {
@@ -37,10 +40,15 @@ export class EventService {
     input: WithPageInput<{
       category?: WebhookCategory;
       appId?: string;
+      system?: boolean;
     }>,
   ) => {
     const where = and(
-      input.appId ? eq(event.appId, input.appId) : undefined,
+      input.system
+        ? isNull(event.appId)
+        : input.appId
+          ? eq(event.appId, input.appId)
+          : isNotNull(event.appId),
       input.category ? eq(event.category, input.category) : undefined,
     );
 

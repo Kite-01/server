@@ -19,7 +19,21 @@ import {
   resetMocks,
 } from "../../test/mocks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { KeyType, KeyVars, Provider } from "../../shared/constants";
+import {
+  ChainStatesKvKey,
+  ChainStatus,
+  KeyType,
+  KeyVars,
+  Provider,
+  WebhookCategory,
+} from "../../shared/constants";
+import { ChainEventsService } from "../ChainEvents.service";
+import { x402AccessService } from "../x402Access.service";
+import { acceptChain, enableX402 } from "../../test/factories";
+import { schedulerMock } from "../../test/mocks";
+import { chain, event, kv } from "../../db/schema";
+import { asc, eq } from "drizzle-orm";
+import { db } from "../../db";
 import { ChainService } from "../Chain.service";
 import { KvService } from "../Kv.service";
 import { env } from "../../shared/env";
@@ -330,5 +344,151 @@ describe("ChainService", () => {
   it("is untouched by app data", async () => {
     await createApp();
     expect(await service.getChains()).toEqual([]);
+  });
+});
+
+describe("Chain events", () => {
+  let chainId: string;
+  let tokens: { settlement: string; usd: string };
+
+  const chainEvents = () =>
+    db
+      .select()
+      .from(event)
+      .where(eq(event.category, WebhookCategory.Chain))
+      .orderBy(asc(event.createdAt));
+
+  const statuses = async () =>
+    (await chainEvents()).map((row) => row.currentCategoryStatus);
+
+  beforeEach(async () => {
+    env.KITE_IS_TESTNET = false;
+    resetMocks();
+    readContract.mockReset().mockResolvedValue(true);
+    fakeActor.publicClient.mockResolvedValue({ readContract });
+    await providerVars();
+    chainId = (await service.createChain({ caip2Id: "eip155:8453" })).id;
+    const usdc = await createToken(chainId, {
+      address: USDC,
+      symbol: "USDC",
+      decimals: 6,
+    });
+    tokens = { settlement: usdc.id, usd: usdc.id };
+  });
+
+  it("announces Live once when the configuration completes, as a system event", async () => {
+    expect(await statuses()).toEqual([]);
+
+    await service.upsertChainConfig(chainId, config(tokens));
+    await service.upsertChainConfig(chainId, {
+      ...config(tokens),
+      slippageBps: 200,
+      x402Enabled: true,
+    });
+
+    const [live] = await chainEvents();
+    expect(await statuses()).toEqual([ChainStatus.Live]);
+    expect(live).toMatchObject({
+      appId: null,
+      previousCategoryStatus: null,
+      sourceId: `chain:${chainId}:Live:1`,
+      data: expect.objectContaining({
+        chainId,
+        caip2Id: "eip155:8453",
+        name: "Base",
+        testnet: false,
+        x402: false,
+      }),
+    });
+    expect(schedulerMock.enqueueEvent).toHaveBeenCalledWith(
+      null,
+      live.id,
+      expect.anything(),
+    );
+  });
+
+  it("announces Deactivated, Live again and Deleted", async () => {
+    await service.upsertChainConfig(chainId, config(tokens));
+    await service.updateChainActiveStatus(chainId, false);
+    await service.updateChainActiveStatus(chainId, false);
+    await service.updateChainActiveStatus(chainId, true);
+    await service.deleteChain(chainId);
+
+    const rows = await chainEvents();
+    expect(rows.map((row) => row.currentCategoryStatus)).toEqual([
+      ChainStatus.Live,
+      ChainStatus.Deactivated,
+      ChainStatus.Live,
+      ChainStatus.Deleted,
+    ]);
+    expect(rows.map((row) => row.previousCategoryStatus)).toEqual([
+      null,
+      ChainStatus.Live,
+      ChainStatus.Deactivated,
+      ChainStatus.Live,
+    ]);
+    expect(new Set(rows.map((row) => row.sourceId)).size).toBe(4);
+  });
+
+  it("announces nothing for a chain that was never Live", async () => {
+    await service.updateChainActiveStatus(chainId, false);
+    await service.deleteChain(chainId);
+
+    expect(await statuses()).toEqual([]);
+  });
+
+  it("doesn't announce twice on a retry", async () => {
+    await service.upsertChainConfig(chainId, config(tokens));
+    await new ChainEventsService().announce(chainId);
+    await new ChainEventsService().announceAll();
+
+    expect(await statuses()).toEqual([ChainStatus.Live]);
+  });
+
+  it("announces once at startup a chain a deploy took out of the registry", async () => {
+    const [gone] = await db
+      .insert(chain)
+      .values({ caip2Id: "eip155:84532" as Caip2Id })
+      .returning();
+    await db
+      .update(kv)
+      .set({
+        value: JSON.stringify({
+          [gone.id]: { status: ChainStatus.Live, changes: 1 },
+        }),
+      })
+      .where(eq(kv.key, ChainStatesKvKey));
+
+    await new ChainEventsService().announceAll();
+    await new ChainEventsService().announceAll();
+
+    const rows = await chainEvents();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      currentCategoryStatus: ChainStatus.Deactivated,
+      sourceId: `chain:${gone.id}:Deactivated:2`,
+      data: expect.objectContaining({
+        reason: "This server no longer supports the chain",
+      }),
+    });
+  });
+
+  it("refuses x402 on a chain that isn't Live, whatever its flags", async () => {
+    const app_ = await createApp();
+    await service.upsertChainConfig(chainId, {
+      ...config(tokens),
+      x402Enabled: true,
+    });
+    await acceptChain(app_.id, chainId);
+    await enableX402(app_.id, chainId);
+    const access = new x402AccessService();
+
+    expect(await access.whyOff(app_.id, chainId)).toBeNull();
+
+    await service.updateChainActiveStatus(chainId, false);
+    expect(await access.whyOff(app_.id, chainId)).toEqual({
+      level: "chain",
+      message: "Kite doesn't support x402 on Base",
+    });
   });
 });

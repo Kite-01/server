@@ -410,6 +410,51 @@ describe("TransferService", () => {
         });
       });
 
+      it.each([
+        ["Kite's floor", null, "0.4", "$0.5"],
+        ["the app's minimum", "5", "1", "$5"],
+      ])(
+        "settles below %s to the app's address without asking 1Click",
+        async (_, payoutMinAmount, targetUsdAmount, label) => {
+          await db
+            .update(app)
+            .set({ payoutMinAmount })
+            .where(eq(app.id, appId));
+
+          const created = await service.createTransfer(
+            appId,
+            (await newQuote({ targetUsdAmount })).id,
+            REFUND_TO,
+          );
+
+          expect(nearIntentsMock.quote).not.toHaveBeenCalled();
+          expect(created.settlementRecipient).toBe(operatorAddress);
+          const [entry] = await db
+            .select()
+            .from(transferTimeline)
+            .where(eq(transferTimeline.transferId, created.id));
+          expect(entry.description).toContain(
+            `Below the ${label} payout minimum, so it settles to ${operatorAddress}`,
+          );
+        },
+      );
+
+      it("pays out above the app's minimum as before", async () => {
+        await db
+          .update(app)
+          .set({ payoutMinAmount: "0.9" })
+          .where(eq(app.id, appId));
+
+        const created = await service.createTransfer(
+          appId,
+          (await newQuote({ targetUsdAmount: "1" })).id,
+          REFUND_TO,
+        );
+
+        expect(nearIntentsMock.quote).toHaveBeenCalled();
+        expect(created.settlementRecipient).toBe(DEPOSIT);
+      });
+
       it("settles into a NEAR Intents deposit address and records the payout", async () => {
         const quote = await newQuote();
         await db.insert(quoteFee).values({

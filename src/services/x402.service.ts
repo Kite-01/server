@@ -16,6 +16,7 @@ import {
 } from "@x402/core/types";
 import {
   ChainType,
+  QuoteChannel,
   TransferStatus,
   x402_MaxTimeoutSeconds,
   x402_SettlementReserveSeconds,
@@ -68,7 +69,7 @@ import { getChain } from "../shared/chains";
 import { NearNativeToken } from "../shared/kiteNearContract";
 import { TokenService } from "./Token.service";
 import { ChainService } from "./Chain.service";
-import { AppService } from "./App.service";
+import { x402AccessService } from "./x402Access.service";
 import { KvService } from "./Kv.service";
 import { Scheduler } from "../shared/scheduler";
 import { common } from "../shared/common";
@@ -391,6 +392,9 @@ export class x402Service {
     if (!transfer_) {
       throw new NotFoundError("transfer", requirements.payTo);
     }
+
+    // the flags can change after the transfer was opened: never pay gas for an app no longer on x402
+    await new x402AccessService().assert(appId, transfer_.quote.chainId);
 
     const accepted = payment.accepted;
 
@@ -1012,10 +1016,18 @@ export class x402Service {
     }> = [];
 
     const chains = await new ChainService().getActiveChains();
-    const accepted = appId ? await new AppService().getChainIds(appId) : null;
+    const levels = appId
+      ? await new x402AccessService().getAppLevels(appId)
+      : null;
 
     for (const chain of chains) {
-      if (!chain.config || (accepted && !accepted.has(chain.id))) {
+      if (!chain.config?.x402Enabled) continue;
+      if (
+        levels &&
+        (!levels.app ||
+          !levels.allowed.has(chain.id) ||
+          !levels.enabled.has(chain.id))
+      ) {
         continue;
       }
 
@@ -1098,9 +1110,10 @@ export class x402Service {
     const quote_ = await db.query.quote.findFirst({
       where: eq(quote.id, quoteId),
       with: { chain: { columns: { caip2Id: true } } },
-      columns: { id: true },
+      columns: { id: true, chainId: true },
     });
     if (!quote_) throw new NotFoundError("quote", quoteId);
+    await new x402AccessService().assert(appId, quote_.chainId);
 
     const operatorAddress = getOnchainActor(
       getChain(quote_.chain.caip2Id).type,
@@ -1109,7 +1122,7 @@ export class x402Service {
       appId,
       quoteId,
       operatorAddress,
-      options,
+      { ...options, channel: QuoteChannel.x402 },
     );
   };
 

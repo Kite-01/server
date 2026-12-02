@@ -10,6 +10,42 @@ import { t } from "../schema";
 
 const webhookService = new WebhookService();
 
+const WebhookBody = t.Object({
+  url: t.String({
+    format: "uri",
+    pattern: "^https?://",
+    maxLength: 2048,
+  }),
+  label: t.String({
+    minLength: 1,
+    maxLength: 120,
+  }),
+  categories: t.Array(t.Enum(WebhookCategory), {
+    minItems: 1,
+    uniqueItems: true,
+  }),
+  maxRetries: t.Optional(
+    t.Integer({
+      minimum: 0,
+      maximum: 20,
+    }),
+  ),
+  retryIntervalInSeconds: t.Optional(
+    t.Integer({
+      minimum: 1,
+      maximum: 86400,
+    }),
+  ),
+  timeoutInSeconds: t.Optional(
+    t.Integer({
+      minimum: 1,
+      maximum: 120,
+    }),
+  ),
+});
+
+const notFound = () => new HttpError(404, "NotFound", "Webhook not found");
+
 const withoutSigningKey = <T extends { signingKey: string }>({
   signingKey: _signingKey,
   ...rest
@@ -31,39 +67,7 @@ export const webhookRoutes = new Elysia({ name: "WebhooksRoute" })
     },
     {
       parse: "json",
-      body: t.Object({
-        url: t.String({
-          format: "uri",
-          pattern: "^https?://",
-          maxLength: 2048,
-        }),
-        label: t.String({
-          minLength: 1,
-          maxLength: 120,
-        }),
-        categories: t.Array(t.Enum(WebhookCategory), {
-          minItems: 1,
-          uniqueItems: true,
-        }),
-        maxRetries: t.Optional(
-          t.Integer({
-            minimum: 0,
-            maximum: 20,
-          }),
-        ),
-        retryIntervalInSeconds: t.Optional(
-          t.Integer({
-            minimum: 1,
-            maximum: 86400,
-          }),
-        ),
-        timeoutInSeconds: t.Optional(
-          t.Integer({
-            minimum: 1,
-            maximum: 120,
-          }),
-        ),
-      }),
+      body: WebhookBody,
       response: {
         201: "CreatedWebhook",
       },
@@ -101,6 +105,130 @@ export const webhookRoutes = new Elysia({ name: "WebhooksRoute" })
         operationId: "webhooks.list",
         tags: ["Webhooks"],
         summary: "List webhooks",
+      },
+    },
+  )
+  .get(
+    "/webhooks/system",
+    async ({ query }) => {
+      const page = await webhookService.getWebhooks({ ...query, system: true });
+      return { ...page, data: page.data.map(withoutSigningKey) };
+    },
+    {
+      query: t.Object({
+        q: t.Optional(t.String({ maxLength: 100 })),
+        ...PageQuery,
+      }),
+      response: {
+        200: "WebhookPage",
+      },
+      beforeHandle: Auth.access({ root: true }),
+      detail: {
+        operationId: "webhooks.listSystem",
+        security: [{ rootKey: [] }],
+        tags: ["Webhooks"],
+        summary: "List system webhooks",
+        description:
+          "System webhooks belong to no app and hear about the whole server, such as Chain events. They only take system categories.",
+      },
+    },
+  )
+  .post(
+    "/webhooks/system",
+    async ({ body, set }) => {
+      const created = await webhookService.createWebhook({
+        ...body,
+        appId: null,
+      });
+
+      set.status = 201;
+      return created;
+    },
+    {
+      parse: "json",
+      body: WebhookBody,
+      response: {
+        201: "CreatedWebhook",
+      },
+      beforeHandle: Auth.access({ root: true }),
+      detail: {
+        operationId: "webhooks.createSystem",
+        security: [{ rootKey: [] }],
+        tags: ["Webhooks"],
+        summary: "Create a system webhook",
+      },
+    },
+  )
+  .patch(
+    "/webhooks/system/:id",
+    async ({ params, body }) => {
+      const webhook = await webhookService.updateWebhook(null, params.id, body);
+
+      if (!webhook) throw notFound();
+      return withoutSigningKey(webhook);
+    },
+    {
+      params: UuidIdParams,
+      parse: "json",
+      body: t.Partial(WebhookBody),
+      response: {
+        200: "Webhook",
+      },
+      beforeHandle: Auth.access({ root: true }),
+      detail: {
+        operationId: "webhooks.updateSystem",
+        security: [{ rootKey: [] }],
+        tags: ["Webhooks"],
+        summary: "Update a system webhook",
+      },
+    },
+  )
+  .delete(
+    "/webhooks/system/:id",
+    async ({ params }) => {
+      const webhook = await webhookService.deleteWebhook(null, params.id);
+
+      if (!webhook) throw notFound();
+      return withoutSigningKey(webhook);
+    },
+    {
+      params: UuidIdParams,
+      response: {
+        200: "Webhook",
+      },
+      beforeHandle: Auth.access({ root: true }),
+      detail: {
+        operationId: "webhooks.deleteSystem",
+        security: [{ rootKey: [] }],
+        tags: ["Webhooks"],
+        summary: "Delete a system webhook",
+      },
+    },
+  )
+  .get(
+    "/webhooks/system/:id/deliveries",
+    async ({ params, query }) => {
+      const deliveries = await webhookService.getWebhookDeliveries(
+        null,
+        params.id,
+        query,
+      );
+
+      if (!deliveries) throw notFound();
+      return deliveries;
+    },
+    {
+      params: UuidIdParams,
+      query: t.Object(PageQuery),
+      response: {
+        200: "WebhookDeliveryPage",
+      },
+      beforeHandle: Auth.access({ root: true }),
+      detail: {
+        operationId: "webhooks.listSystemDeliveries",
+        security: [{ rootKey: [] }],
+        tags: ["Webhooks"],
+        summary: "List a system webhook's delivery attempts",
       },
     },
   )

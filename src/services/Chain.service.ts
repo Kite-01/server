@@ -22,6 +22,8 @@ import { isNearAccountId } from "../shared/kiteNearContract";
 import { NearIntents } from "../sdks/NearIntents";
 import { isGnoRealm } from "../shared/gnoAddress";
 import { KvService } from "./Kv.service";
+import { ChainEventsService } from "./ChainEvents.service";
+import { chainStatusOf } from "./x402Access.service";
 import { common } from "../shared/common";
 import { omit } from "lodash";
 import { db } from "../db";
@@ -38,6 +40,7 @@ export class ChainService {
     getChain(input.caip2Id); // to be sure chain is supported
 
     const [row] = await db.insert(chain).values(input).returning();
+    await new ChainEventsService().announce(row.id);
     return row;
   };
 
@@ -48,6 +51,7 @@ export class ChainService {
       .where(and(eq(chain.id, chainId), isNull(chain.deletedAt)))
       .returning();
 
+    if (row) await new ChainEventsService().announce(row.id);
     return row;
   };
 
@@ -371,7 +375,13 @@ export class ChainService {
           .where(eq(token.id, settlementToken.id));
       }
     }
+
+    await new ChainEventsService().announce(chainId);
   };
+
+  withStatus = <T extends Parameters<typeof chainStatusOf>[0] & object>(
+    row: T,
+  ) => ({ ...row, status: chainStatusOf(row) });
 
   deleteChain = async (chainId: string) => {
     const [row] = await db
@@ -380,6 +390,7 @@ export class ChainService {
       .where(and(eq(chain.id, chainId), isNull(chain.deletedAt)))
       .returning();
 
+    if (row) await new ChainEventsService().announce(row.id);
     return row;
   };
 }

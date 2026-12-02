@@ -53,6 +53,22 @@ export enum WebhookCategory {
   Deposit = "Deposit",
   Recovery = "Recovery",
   ExcessRefund = "ExcessRefund",
+  Chain = "Chain",
+}
+
+export const SystemWebhookCategories: readonly WebhookCategory[] = [
+  WebhookCategory.Chain,
+];
+
+export enum ChainStatus {
+  Live = "Live",
+  Deactivated = "Deactivated",
+  Deleted = "Deleted",
+}
+
+export enum QuoteChannel {
+  Checkout = "checkout",
+  x402 = "x402",
 }
 
 export enum FeeType {
@@ -152,7 +168,10 @@ export enum KeyVarPrefix {
   QuickNodeEvmContractEvents_WebhookId = "QuickNodeEvmContractEvents_WebhookId",
 }
 
-export type KvKey = KeyVars | `${KeyVarPrefix}:${string}`;
+export type KvKey =
+  KeyVars | `${KeyVarPrefix}:${string}` | typeof ChainStatesKvKey;
+
+export const ChainStatesKvKey = "ChainStates";
 
 export const networkKeyVar = (prefix: KeyVarPrefix, network: string): KvKey =>
   `${prefix}:${network}`;

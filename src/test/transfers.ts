@@ -2,7 +2,7 @@ import { IMPLEMENTATION, USDC, ZERO, address } from "./factories";
 import { getAddress, keccak256, toHex } from "viem";
 import { deposit, quote, transfer } from "../db/schema";
 import { operatorAddress } from "./mocks";
-import { TransferStatus } from "../shared/constants";
+import { QuoteChannel, TransferStatus } from "../shared/constants";
 import { kite } from "../shared/kiteContract";
 import { db } from "../db";
 
@@ -20,6 +20,7 @@ export const createQuoteRow = async (input: {
   expiresAt?: Date;
   paymentLinkId?: string;
   targetUsdAmount?: string;
+  channel?: QuoteChannel;
 }) => {
   const [row] = await db
     .insert(quote)
@@ -34,6 +35,7 @@ export const createQuoteRow = async (input: {
       sourceUsdAmount: input.targetUsdAmount ?? "1",
       targetUsdAmount: input.targetUsdAmount ?? "1",
       rate: "1",
+      channel: input.channel,
       expiresAt: input.expiresAt ?? new Date(Date.now() + 5 * 60 * 1000),
     })
     .returning();

@@ -1,3 +1,4 @@
+import { QuoteChannel } from "../shared/constants";
 import { Networks, StrKey, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { db } from "../db";
 import { appChain, chain, chainConfig, quote, token } from "../db/schema";
@@ -125,6 +126,7 @@ export const createStellarQuoteRow = async (input: {
   sourceAmount?: bigint;
   targetAmount?: bigint;
   swapPool?: string;
+  channel?: QuoteChannel;
 }) => {
   const [row] = await db
     .insert(quote)
@@ -138,6 +140,7 @@ export const createStellarQuoteRow = async (input: {
       sourceUsdAmount: "1",
       targetUsdAmount: "1",
       rate: "1",
+      channel: input.channel,
       swapPool: input.swapPool,
       expiresAt: new Date(Date.now() + 5 * 60 * 1000),
     })
