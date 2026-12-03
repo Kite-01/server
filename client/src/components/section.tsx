@@ -1,0 +1,56 @@
+import { IconChevronDown } from "@tabler/icons-react";
+import { Collapsible } from "radix-ui";
+import type { ReactNode } from "react";
+import { InfoTip } from "./info-tip";
+import { Switch } from "./ui/switch";
+
+// A title with one rule under it. With `checked`, a switch takes the
+// chevron's place and the content shows only while it's on.
+export const Section = ({
+  title,
+  hint,
+  checked,
+  onCheckedChange,
+  defaultOpen = true,
+  children,
+}: {
+  title: string;
+  hint?: ReactNode;
+  checked?: boolean;
+  onCheckedChange?: (checked: boolean) => void;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) => {
+  const toggled = onCheckedChange !== undefined;
+
+  return (
+    <Collapsible.Root
+      {...(toggled ? { open: !!checked } : { defaultOpen })}
+      className="space-y-4"
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-line pb-2.5">
+        <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
+          {title}
+          {hint && <InfoTip>{hint}</InfoTip>}
+        </span>
+        {toggled ? (
+          <Switch
+            checked={!!checked}
+            onCheckedChange={onCheckedChange}
+            aria-label={title}
+          />
+        ) : (
+          <Collapsible.Trigger
+            className="group rounded-md p-1 text-muted hover:text-ink"
+            aria-label={title}
+          >
+            <IconChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180" />
+          </Collapsible.Trigger>
+        )}
+      </div>
+      <Collapsible.Content className="space-y-4">
+        {children}
+      </Collapsible.Content>
+    </Collapsible.Root>
+  );
+};

@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import { Label } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { IconInfoCircle } from "@tabler/icons-react";
-import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
+import { InfoTip } from "./info-tip";
 
 export const Field = ({
   label,
@@ -16,16 +15,7 @@ export const Field = ({
   <div className="space-y-1.5">
     <Label className="flex items-center gap-1">
       <span>{label}</span>
-      {hint && (
-        <Tooltip>
-          <TooltipTrigger type="button">
-            <IconInfoCircle className="size-3.5" strokeWidth={1.5} />
-          </TooltipTrigger>
-          <TooltipContent>
-            <p className="text-center">{hint}</p>
-          </TooltipContent>
-        </Tooltip>
-      )}
+      {hint && <InfoTip>{hint}</InfoTip>}
     </Label>
     {children}
   </div>

@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Select } from "@/components/ui/input";
+import { Picker } from "@/components/ui/picker";
 import {
   formatDateTime,
   formatToken,
@@ -84,16 +85,17 @@ const NewQuoteForm = ({ onClose }: { onClose: () => void }) => {
   return (
     <form className="space-y-4" onSubmit={submit}>
       <Field label="Chain">
-        <Select
+        <Picker
+          required
+          placeholder="Select a chain"
           value={chainId}
-          onChange={(event) => setChainId(event.target.value)}
-        >
-          {chains.data?.data.map((chain) => (
-            <option key={chain.id} value={chain.id}>
-              {chain.name}
-            </option>
-          ))}
-        </Select>
+          onChange={setChainId}
+          options={(chains.data?.data ?? []).map((chain) => ({
+            value: chain.id,
+            label: chain.name,
+            icon: chain.icon,
+          }))}
+        />
       </Field>
       <Field
         label="Token the customer pays with"

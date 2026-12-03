@@ -3,6 +3,7 @@ import {
   IconBlocks,
   IconCoins,
   IconPencil,
+  IconPlus,
   IconTrash,
 } from "@tabler/icons-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -34,7 +35,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
-import { Input, Select, Textarea } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { Picker } from "@/components/ui/picker";
+import { InfoTip } from "@/components/info-tip";
+import { Section } from "@/components/section";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { NearNativeToken, shortAddress } from "@/lib/format";
@@ -67,6 +71,28 @@ const configuredProviders = (
     .filter((status) => status.action === action && status.configured)
     .map((status) => status.provider);
 
+const ProviderRow = ({
+  label,
+  hint,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  options: CheckboxOption<Provider>[];
+  value: Provider[];
+  onChange: (value: Provider[]) => void;
+}) => (
+  <div className="flex flex-wrap items-center justify-between gap-2">
+    <span className="flex items-center gap-1 text-xs font-medium text-muted">
+      {label}
+      <InfoTip>{hint}</InfoTip>
+    </span>
+    <CheckboxGroup options={options} value={value} onChange={onChange} />
+  </div>
+);
+
 const ConfigurationForm = ({
   chain,
   tokens,
@@ -82,7 +108,7 @@ const ConfigurationForm = ({
   const gno = chain.caip2Id.startsWith("gno:");
   const evm = !near && !stellar && !gno;
   const [values, setValues] = useState({
-    rpcUrls: (config?.rpcUrls ?? []).join("\n"),
+    rpcUrls: config?.rpcUrls?.length ? config.rpcUrls : [""],
     slippageBps: String(config?.slippageBps ?? 100),
     kiteFactoryAddress: config?.kiteFactoryAddress ?? "",
     settlementTokenId: config?.settlementTokenId ?? "",
@@ -115,16 +141,21 @@ const ConfigurationForm = ({
   });
 
   const set =
-    (key: Exclude<keyof typeof values, "x402Enabled">) =>
+    (
+      key: Exclude<
+        keyof typeof values,
+        | "x402Enabled"
+        | "rpcUrls"
+        | "onchainNotifierProviders"
+        | "gasSponsorProviders"
+      >,
+    ) =>
     (event: { target: { value: string } }) =>
       setValues({ ...values, [key]: event.target.value });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const urls = values.rpcUrls
-      .split("\n")
-      .map((url) => url.trim())
-      .filter(Boolean);
+    const urls = values.rpcUrls.map((url) => url.trim()).filter(Boolean);
 
     save.mutate({
       path: { id: chain.id },
@@ -142,11 +173,16 @@ const ConfigurationForm = ({
     });
   };
 
-  const tokenOptions = tokens.map((token) => (
-    <option key={token.id} value={token.id}>
-      {token.symbol}
-    </option>
-  ));
+  const tokenOptions = tokens.map((token) => ({
+    value: token.id,
+    label: token.symbol,
+    icon: token.icon,
+  }));
+  const setUrl = (index: number, url: string) =>
+    setValues({
+      ...values,
+      rpcUrls: values.rpcUrls.map((item, i) => (i === index ? url : item)),
+    });
 
   return (
     <Card className="max-w-2xl p-6">
@@ -181,28 +217,26 @@ const ConfigurationForm = ({
             label="Settlement token"
             hint="What payments are settled in. Add tokens in the Tokens tab first."
           >
-            <Select
+            <Picker
               required
+              placeholder="Select a token"
               value={values.settlementTokenId}
-              onChange={set("settlementTokenId")}
-            >
-              <option value="" disabled>
-                Select a token
-              </option>
-              {tokenOptions}
-            </Select>
+              onChange={(settlementTokenId) =>
+                setValues({ ...values, settlementTokenId })
+              }
+              options={tokenOptions}
+            />
           </Field>
           <Field label="USD-pegged token" hint="Used to value payments in USD.">
-            <Select
+            <Picker
               required
+              placeholder="Select a token"
               value={values.usdPeggedTokenId}
-              onChange={set("usdPeggedTokenId")}
-            >
-              <option value="" disabled>
-                Select a token
-              </option>
-              {tokenOptions}
-            </Select>
+              onChange={(usdPeggedTokenId) =>
+                setValues({ ...values, usdPeggedTokenId })
+              }
+              options={tokenOptions}
+            />
           </Field>
         </div>
 
@@ -231,55 +265,94 @@ const ConfigurationForm = ({
           )}
         </div>
 
-        <Field
-          label="Supports x402"
-          hint="Kite pays the gas of every x402 payment, so turn it on only on chains cheap enough to carry it."
-        >
+        <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm text-ink">
           <Switch
             checked={values.x402Enabled}
             onCheckedChange={(x402Enabled) =>
               setValues({ ...values, x402Enabled })
             }
-            aria-label="Supports x402"
           />
-        </Field>
+          Supports x402
+          <InfoTip>
+            Kite pays the gas of every x402 payment, so turn it on only on
+            chains cheap enough to carry it.
+          </InfoTip>
+        </label>
 
-        <Field
-          label="RPC URLs"
-          hint="One per line. Optional; public RPCs are used as a fallback."
-        >
-          <Textarea value={values.rpcUrls} onChange={set("rpcUrls")} />
-        </Field>
-
-        {evm && (
-          <>
-            <Field
-              label="Deposit notifier providers"
-              hint="Watch pay-in addresses and tell the server when deposits land."
-            >
-              <CheckboxGroup
+        <Section title="Advanced">
+          {evm && (
+            <>
+              <ProviderRow
+                label="Deposit notifier"
+                hint="Watch pay-in addresses and tell the server when deposits land."
                 options={providerOptions(providers, "OnchainNotifier")}
                 value={values.onchainNotifierProviders}
                 onChange={(next) =>
                   setValues({ ...values, onchainNotifierProviders: next })
                 }
               />
-            </Field>
-
-            <Field
-              label="Gas sponsor providers"
-              hint="Pay gas for the operator's settlement transactions."
-            >
-              <CheckboxGroup
+              <ProviderRow
+                label="Gas sponsor"
+                hint="Pay gas for the operator's settlement transactions."
                 options={providerOptions(providers, "GasSponsor")}
                 value={values.gasSponsorProviders}
                 onChange={(next) =>
                   setValues({ ...values, gasSponsorProviders: next })
                 }
               />
-            </Field>
-          </>
-        )}
+            </>
+          )}
+
+          <Field
+            label="RPC URLs"
+            hint="Optional; public RPCs are used as a fallback."
+          >
+            <div className="space-y-2">
+              {values.rpcUrls.map((url, index) => (
+                <div key={index} className="flex gap-2">
+                  <Input
+                    type="url"
+                    placeholder="https://"
+                    value={url}
+                    onChange={(event) => setUrl(index, event.target.value)}
+                    aria-label={`RPC URL ${index + 1}`}
+                  />
+                  {index === values.rpcUrls.length - 1 ? (
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      className="size-9.5 shrink-0"
+                      aria-label="Add RPC URL"
+                      onClick={() =>
+                        setValues({
+                          ...values,
+                          rpcUrls: [...values.rpcUrls, ""],
+                        })
+                      }
+                    >
+                      <IconPlus className="size-4" />
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      className="size-9.5 shrink-0"
+                      aria-label="Remove RPC URL"
+                      onClick={() =>
+                        setValues({
+                          ...values,
+                          rpcUrls: values.rpcUrls.filter((_, i) => i !== index),
+                        })
+                      }
+                    >
+                      <IconTrash className="size-4" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Field>
+        </Section>
 
         <div className="flex justify-end">
           <Button type="submit" disabled={save.isPending}>
@@ -501,42 +574,52 @@ const noPayoutText = {
 };
 
 const CctpCard = ({ chain }: { chain: ChainWithConfig }) => {
-  if (!chain.cctp) {
-    return (
-      <Card className="max-w-2xl p-6 text-sm text-muted">
-        <p className="mb-1 font-medium text-ink">CCTP payout</p>
-        {noPayoutText.NoCctpRoute}
-      </Card>
-    );
-  }
-  const rows: [string, string | undefined][] = [
-    ["Domain", String(chain.cctp.domain)],
-    ["TokenMessenger", chain.cctp.tokenMessenger],
-    ["MessageTransmitter", chain.cctp.messageTransmitter],
-    ["USDC", chain.cctp.usdc],
-    ["Forwarder", chain.cctp.forwarder],
-  ];
+  const rows: [string, string | undefined][] = chain.cctp
+    ? [
+        ["Domain", String(chain.cctp.domain)],
+        ["TokenMessenger", chain.cctp.tokenMessenger],
+        ["MessageTransmitter", chain.cctp.messageTransmitter],
+        ["USDC", chain.cctp.usdc],
+        ["Forwarder", chain.cctp.forwarder],
+      ]
+    : [];
+  const reason = chain.cctp ? chain.noPayoutReason : "NoCctpRoute";
+
   return (
     <Card className="max-w-2xl space-y-3 p-6 text-sm">
-      <p className="font-medium">
-        CCTP payout{" "}
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-1.5 font-medium">
+          CCTP Payout
+          <InfoTip>
+            Whether apps can be paid out in USDC on this chain, moved from other
+            chains through Circle's Cross-Chain Transfer Protocol.{" "}
+            <a
+              href="https://developers.circle.com/cctp"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              Learn more
+            </a>
+          </InfoTip>
+        </span>
         <Badge variant={chain.CCTPPayout ? "success" : "neutral"}>
-          {chain.CCTPPayout ? "Pays out" : "No"}
+          {chain.CCTPPayout ? "Supported" : "Not supported"}
         </Badge>
-      </p>
-      {chain.noPayoutReason && (
-        <p className="text-muted">{noPayoutText[chain.noPayoutReason]}</p>
+      </div>
+      {reason && <p className="text-muted">{noPayoutText[reason]}</p>}
+      {rows.length > 0 && (
+        <dl className="space-y-2">
+          {rows
+            .filter(([, value]) => value)
+            .map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-4">
+                <dt className="text-muted">{label}</dt>
+                <dd className="break-all text-right font-mono">{value}</dd>
+              </div>
+            ))}
+        </dl>
       )}
-      <dl className="space-y-2">
-        {rows
-          .filter(([, value]) => value)
-          .map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-4">
-              <dt className="text-muted">{label}</dt>
-              <dd className="break-all text-right font-mono">{value}</dd>
-            </div>
-          ))}
-      </dl>
     </Card>
   );
 };

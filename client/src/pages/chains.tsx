@@ -24,7 +24,7 @@ import { SimpleTable } from "@/components/simple-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Select } from "@/components/ui/input";
+import { Picker } from "@/components/ui/picker";
 import { Switch } from "@/components/ui/switch";
 import { useMutate } from "@/lib/queries";
 import None from "@/components/none";
@@ -207,16 +207,21 @@ export const Chains = () => {
       <Dialog open={adding} onOpenChange={setAdding} title="Add chain">
         <div className="space-y-4">
           <Field label="Network">
-            <Select
+            <Picker
+              placeholder="Select a network"
               value={selected}
-              onChange={(event) => setSelected(event.target.value)}
-            >
-              {available?.map((chain) => (
-                <option key={chain.caip2Id} value={chain.caip2Id}>
-                  {chain.beta ? `${chain.name} (Beta)` : chain.name}
-                </option>
-              ))}
-            </Select>
+              onChange={setSelected}
+              options={(available ?? []).map((chain) => ({
+                value: chain.caip2Id,
+                label: chain.name,
+                icon: chain.icon,
+                extra: chain.beta && (
+                  <Badge variant="pending" className="px-2 py-0.5 text-[10px]">
+                    Beta
+                  </Badge>
+                ),
+              }))}
+            />
           </Field>
 
           {available?.length === 0 && (

@@ -3,6 +3,7 @@ import type { FeesCreateData, TokenWithChain } from "@/api/types.gen";
 import { CheckboxGroup } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
+import { MultiPicker, Picker } from "@/components/ui/picker";
 import { shortAddress } from "@/lib/format";
 import { nextRowId } from "@/lib/utils";
 
@@ -292,18 +293,25 @@ const TokenValue = ({
     ...tokens.map((token) => ({
       value: token.address.toLowerCase(),
       label: token.symbol,
+      icon: token.icon,
     })),
     ...selected
       .filter(
         (address) =>
           !tokens.some((token) => token.address.toLowerCase() === address),
       )
-      .map((address) => ({ value: address, label: shortAddress(address) })),
+      .map((address) => ({
+        value: address,
+        label: shortAddress(address),
+        icon: null,
+      })),
   ];
 
   if (rule.op === "_in") {
     return options.length ? (
-      <CheckboxGroup
+      <MultiPicker
+        aria-label="Tokens"
+        placeholder="Choose tokens"
         options={options}
         value={selected}
         onChange={(value) => onChange(value.join(","))}
@@ -314,21 +322,16 @@ const TokenValue = ({
   }
 
   return (
-    <Select
+    <Picker
       required
       aria-label="Token"
+      placeholder={
+        options.length ? "Choose a token" : "This chain has no tokens yet"
+      }
       value={rule.value}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      <option value="" disabled>
-        {options.length ? "Choose a token" : "This chain has no tokens yet"}
-      </option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </Select>
+      onChange={onChange}
+      options={options}
+    />
   );
 };
 

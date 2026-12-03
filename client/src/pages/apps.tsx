@@ -1,13 +1,11 @@
 import {
   IconAppWindow,
-  IconChevronDown,
   IconEye,
   IconPencil,
   IconPlus,
   IconTrash,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import { Collapsible } from "radix-ui";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -25,17 +23,18 @@ import {
 } from "@/api/sdk.gen";
 import type { App, ChainWithConfig } from "@/api/types.gen";
 import { useQueryClient } from "@tanstack/react-query";
-import { Switch } from "@/components/ui/switch";
-import { useSupportedChains } from "./chains";
+import { chainIcon, chainName, useSupportedChains } from "./chains";
+import { MultiPicker, Picker } from "@/components/ui/picker";
+import { Section } from "@/components/section";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table";
-import { CheckboxGroup, Field } from "@/components/field";
+import { Field } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
 import { RowActions } from "@/components/row-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Input, Select } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/format";
 import { useMutate } from "@/lib/queries";
 import SmartImage from "@/components/smart-image";
@@ -46,44 +45,33 @@ import { Badge } from "@/components/ui/badge";
 const takesX402 = (chain: ChainWithConfig) =>
   chain.status === "Live" && !!chain.config?.x402Enabled;
 
-const X402Access = ({
-  enabled,
+const X402Chains = ({
   allowed,
   onChange,
 }: {
-  enabled: boolean;
   allowed: string[];
-  onChange: (value: { enabled: boolean; allowed: string[] }) => void;
+  onChange: (allowed: string[]) => void;
 }) => {
   const chains = useQuery(chainsListFullOptions());
   const supported = useSupportedChains();
-  const name = (caip2Id: string) =>
-    supported.data?.find((chain) => chain.caip2Id === caip2Id)?.name ?? caip2Id;
 
   return (
-    <div className="space-y-4">
-      <Field label="Enabled">
-        <Switch
-          checked={enabled}
-          onCheckedChange={(value) => onChange({ enabled: value, allowed })}
-          aria-label="x402 enabled"
-        />
-      </Field>
-      <Field
-        label="Allowed chains"
-        hint="The chains this app may accept x402 on. The app turns it on for each one itself."
-      >
-        <CheckboxGroup
-          options={(chains.data ?? []).map((chain) => ({
-            value: chain.id,
-            label: name(chain.caip2Id),
-            disabled: !takesX402(chain),
-          }))}
-          value={allowed}
-          onChange={(value) => onChange({ enabled, allowed: value })}
-        />
-      </Field>
-    </div>
+    <Field
+      label="Allowed chains"
+      hint="The chains this app may accept x402 on. The app turns it on for each one itself."
+    >
+      <MultiPicker
+        placeholder="Select chains"
+        options={(chains.data ?? []).map((chain) => ({
+          value: chain.id,
+          label: chainName(chain.caip2Id, supported.data),
+          icon: chainIcon(chain.caip2Id, supported.data),
+          disabled: !takesX402(chain),
+        }))}
+        value={allowed}
+        onChange={onChange}
+      />
+    </Field>
   );
 };
 
@@ -104,8 +92,6 @@ const PayoutFields = ({
     enabled: !!app,
   });
   const supported = useSupportedChains();
-  const name = (caip2Id: string) =>
-    supported.data?.find((chain) => chain.caip2Id === caip2Id)?.name ?? caip2Id;
   const payoutChains = (chains.data ?? []).filter(
     (chain) => chain.status === "Live" && chain.CCTPPayout,
   );
@@ -113,39 +99,33 @@ const PayoutFields = ({
     .filter((row) => !row.CCTPPayout)
     .map((row) => chains.data?.find((chain) => chain.id === row.chainId))
     .filter((chain) => !!chain)
-    .map((chain) => name(chain.caip2Id));
+    .map((chain) => chainName(chain.caip2Id, supported.data));
 
   return (
-    <div className="space-y-4">
-      <Field
-        label="Chain"
-        hint="Payments on other chains are paid out here in USDC through CCTP."
-      >
-        <Select
+    <>
+      <Field label="Chain">
+        <Picker
+          required
+          placeholder="Select a chain"
           value={chainId}
-          onChange={(event) =>
-            onChange({ chainId: event.target.value, address })
-          }
-        >
-          <option value="">No payout</option>
-          {payoutChains.map((chain) => (
-            <option key={chain.id} value={chain.id}>
-              {name(chain.caip2Id)}
-            </option>
-          ))}
-        </Select>
+          onChange={(value) => onChange({ chainId: value, address })}
+          options={payoutChains.map((chain) => ({
+            value: chain.id,
+            label: chainName(chain.caip2Id, supported.data),
+            icon: chainIcon(chain.caip2Id, supported.data),
+          }))}
+        />
       </Field>
       <Field label="Address">
         <Input
-          required={!!chainId}
-          disabled={!chainId}
+          required
           value={address}
           onChange={(event) =>
             onChange({ chainId, address: event.target.value })
           }
         />
       </Field>
-      {chainId && local.length > 0 && app && (
+      {local.length > 0 && app && (
         <p className="text-sm text-muted">
           Payments on {local.join(" and ")} will still settle on their own
           chain.{" "}
@@ -154,7 +134,7 @@ const PayoutFields = ({
           </Link>
         </p>
       )}
-    </div>
+    </>
   );
 };
 
@@ -164,6 +144,7 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
     enabled: app?.x402Enabled ?? false,
     allowed: app?.x402Chains ?? [],
   });
+  const [payoutOn, setPayoutOn] = useState(!!app?.payoutChainId);
   const [payout, setPayout] = useState({
     chainId: app?.payoutChainId ?? "",
     address: app?.payoutAddress ?? "",
@@ -224,8 +205,8 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
       websiteUrl: nullable(values.websiteUrl),
       termsOfServiceUrl: nullable(values.termsOfServiceUrl),
       privacyPolicyUrl: nullable(values.privacyPolicyUrl),
-      payoutChainId: payout.chainId || null,
-      payoutAddress: payout.chainId ? payout.address.trim() : null,
+      payoutChainId: payoutOn ? payout.chainId : null,
+      payoutAddress: payoutOn ? payout.address.trim() : null,
     };
 
     if (app) update.mutate({ body, headers: { "x-kite-app-id": app.id } });
@@ -265,39 +246,30 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
           onChange={set("privacyPolicyUrl")}
         />
       </Field>
-      <Collapsible.Root
-        defaultOpen={!!app?.payoutChainId}
-        className="rounded-lg border border-line"
+      <Section
+        title="Payout"
+        hint="Payments on other chains are paid out to this address in USDC through CCTP."
+        checked={payoutOn}
+        onCheckedChange={setPayoutOn}
       >
-        <Collapsible.Trigger className="group flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium text-ink">
-          Payout
-          <IconChevronDown className="size-4 text-muted transition-transform group-data-[state=open]:rotate-180" />
-        </Collapsible.Trigger>
-        <Collapsible.Content className="border-t border-line p-3">
-          <PayoutFields
-            app={app}
-            chainId={payout.chainId}
-            address={payout.address}
-            onChange={setPayout}
-          />
-        </Collapsible.Content>
-      </Collapsible.Root>
-      <Collapsible.Root
-        defaultOpen={!!app?.x402Enabled}
-        className="rounded-lg border border-line"
+        <PayoutFields
+          app={app}
+          chainId={payout.chainId}
+          address={payout.address}
+          onChange={setPayout}
+        />
+      </Section>
+      <Section
+        title="x402"
+        hint="Lets the app take x402 payments on the chains allowed here."
+        checked={x402.enabled}
+        onCheckedChange={(enabled) => setX402({ ...x402, enabled })}
       >
-        <Collapsible.Trigger className="group flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium text-ink">
-          x402
-          <IconChevronDown className="size-4 text-muted transition-transform group-data-[state=open]:rotate-180" />
-        </Collapsible.Trigger>
-        <Collapsible.Content className="border-t border-line p-3">
-          <X402Access
-            enabled={x402.enabled}
-            allowed={x402.allowed}
-            onChange={setX402}
-          />
-        </Collapsible.Content>
-      </Collapsible.Root>
+        <X402Chains
+          allowed={x402.allowed}
+          onChange={(allowed) => setX402({ ...x402, allowed })}
+        />
+      </Section>
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="secondary" onClick={onClose}>
           Cancel

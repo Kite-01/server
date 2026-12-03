@@ -18,16 +18,61 @@ function TooltipProvider({
   );
 }
 
+// Radix tooltips only open on hover and focus, so a tap toggles them here.
+const TapContext = React.createContext<{
+  open: boolean;
+  setOpen: (open: boolean) => void;
+} | null>(null);
+
 function Tooltip({
+  open: controlled,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
+  const [uncontrolled, setUncontrolled] = React.useState(false);
+  const open = controlled ?? uncontrolled;
+  const setOpen = (next: boolean) => {
+    setUncontrolled(next);
+    onOpenChange?.(next);
+  };
+
+  return (
+    <TapContext.Provider value={{ open, setOpen }}>
+      <TooltipPrimitive.Root
+        data-slot="tooltip"
+        open={open}
+        onOpenChange={setOpen}
+        {...props}
+      />
+    </TapContext.Provider>
+  );
 }
 
 function TooltipTrigger({
+  onPointerDown,
+  onClick,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+  const tap = React.useContext(TapContext);
+  const touch = React.useRef<{ wasOpen: boolean } | null>(null);
+
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot="tooltip-trigger"
+      onPointerDown={(event) => {
+        touch.current =
+          event.pointerType === "mouse" ? null : { wasOpen: !!tap?.open };
+        onPointerDown?.(event);
+      }}
+      onClick={(event) => {
+        onClick?.(event);
+        if (!touch.current || !tap) return;
+        event.preventDefault();
+        tap.setOpen(!touch.current.wasOpen);
+      }}
+      {...props}
+    />
+  );
 }
 
 function TooltipContent({
