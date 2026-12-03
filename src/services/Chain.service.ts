@@ -21,7 +21,6 @@ import { ChainEventsService } from "./ChainEvents.service";
 import { isStellarContract } from "../shared/stellarAddress";
 import { isNearAccountId } from "../shared/kiteNearContract";
 import { chainStatusOf } from "./x402Access.service";
-import { NearIntents } from "../sdks/NearIntents";
 import { isGnoRealm } from "../shared/gnoAddress";
 import { KvService } from "./Kv.service";
 import { common } from "../shared/common";
@@ -40,18 +39,18 @@ export class ChainService {
     getChain(input.caip2Id); // to be sure chain is supported
 
     const [row] = await db.insert(chain).values(input).returning();
-    await new ChainEventsService().announce(row.id);
     return row;
   };
 
   updateChainActiveStatus = async (chainId: string, isActive: boolean) => {
-    const [row] = await db
-      .update(chain)
-      .set({ isActive })
-      .where(and(eq(chain.id, chainId), isNull(chain.deletedAt)))
-      .returning();
+    const [row] = await new ChainEventsService().track(chainId, () =>
+      db
+        .update(chain)
+        .set({ isActive })
+        .where(and(eq(chain.id, chainId), isNull(chain.deletedAt)))
+        .returning(),
+    );
 
-    if (row) await new ChainEventsService().announce(row.id);
     return row;
   };
 
@@ -357,36 +356,15 @@ export class ChainService {
       kiteFactoryAddress: common.normalizeAddress(input.kiteFactoryAddress),
     };
 
-    await db
-      .insert(chainConfig)
-      .values({ ...values, chainId })
-      .onConflictDoUpdate({
-        target: chainConfig.chainId,
-        set: { ...omit(values, ["chainId"]), updatedAt: new Date() },
-      });
-
-    const settlementToken = await db.query.token.findFirst({
-      where: eq(token.id, input.settlementTokenId),
-    });
-
-    if (settlementToken) {
-      const nearIntents = new NearIntents();
-      const nearIntentsAssetId = await nearIntents
-        .getAssetId(chain.caip2Id, settlementToken.address, { variables })
-        .catch(() => undefined);
-
-      if (
-        nearIntentsAssetId !== undefined &&
-        nearIntentsAssetId !== settlementToken.nearIntentsAssetId
-      ) {
-        await db
-          .update(token)
-          .set({ nearIntentsAssetId })
-          .where(eq(token.id, settlementToken.id));
-      }
-    }
-
-    await new ChainEventsService().announce(chainId);
+    await new ChainEventsService().track(chainId, () =>
+      db
+        .insert(chainConfig)
+        .values({ ...values, chainId })
+        .onConflictDoUpdate({
+          target: chainConfig.chainId,
+          set: { ...omit(values, ["chainId"]), updatedAt: new Date() },
+        }),
+    );
   };
 
   withStatus = <T extends Parameters<typeof chainStatusOf>[0] & object>(
@@ -394,13 +372,14 @@ export class ChainService {
   ) => ({ ...row, status: chainStatusOf(row) });
 
   deleteChain = async (chainId: string) => {
-    const [row] = await db
-      .update(chain)
-      .set({ deletedAt: new Date() })
-      .where(and(eq(chain.id, chainId), isNull(chain.deletedAt)))
-      .returning();
+    const [row] = await new ChainEventsService().track(chainId, () =>
+      db
+        .update(chain)
+        .set({ deletedAt: new Date() })
+        .where(and(eq(chain.id, chainId), isNull(chain.deletedAt)))
+        .returning(),
+    );
 
-    if (row) await new ChainEventsService().announce(row.id);
     return row;
   };
 }

@@ -7,7 +7,6 @@ import {
   transfer,
   transferTimeline,
   deposit,
-  payout,
 } from "../db/schema";
 import {
   AppError,
@@ -20,7 +19,6 @@ import {
   CancelledTransferWatchSeconds,
   ChainType,
   OneMinute,
-  PayoutDeadlineMarginSeconds,
   Provider,
   QuoteChannel,
   SettleableTransferStatuses,
@@ -83,7 +81,7 @@ import {
   type NearKiteStatus,
   type NearKiteTransfer,
 } from "../shared/kiteNearContract";
-import { PayoutService } from "./Payout.service";
+import { AppService } from "./App.service";
 import { ChainService } from "./Chain.service";
 import { TokenService } from "./Token.service";
 import { QuoteService } from "./Quote.service";
@@ -584,20 +582,6 @@ export class TransferService {
             : 0,
           dbWithTransaction(transaction),
         );
-      }
-
-      if (currentStatus === TransferStatus.Settled) {
-        const paidOut = await transaction.query.payout.findFirst({
-          where: eq(payout.transferId, transferId),
-          columns: { transferId: true },
-        });
-
-        if (paidOut) {
-          await Scheduler.enqueueCheckPayout(
-            transferId,
-            dbWithTransaction(transaction),
-          );
-        }
       }
 
       return true;
@@ -1209,23 +1193,6 @@ export class TransferService {
           balance,
         );
       }
-
-      const payout_ = await db.query.payout.findFirst({
-        where: eq(payout.transferId, row.id),
-        columns: { deadline: true },
-      });
-
-      if (
-        payout_ &&
-        payout_.deadline.getTime() - Date.now() <
-          common.toMs(PayoutDeadlineMarginSeconds)
-      ) {
-        return this.abandonSettlement(
-          row,
-          "The NEAR Intents deposit address for the payout is about to expire",
-          balance,
-        );
-      }
     }
 
     if (row.status !== TransferStatus.Processing) {
@@ -1665,23 +1632,6 @@ export class TransferService {
       return this.abandonSettlement(
         row,
         "Transfer expired before it was settled",
-        balance,
-      );
-    }
-
-    const payout_ = await db.query.payout.findFirst({
-      where: eq(payout.transferId, row.id),
-      columns: { deadline: true },
-    });
-
-    if (
-      payout_ &&
-      payout_.deadline.getTime() - Date.now() <
-        common.toMs(PayoutDeadlineMarginSeconds)
-    ) {
-      return this.abandonSettlement(
-        row,
-        "The NEAR Intents deposit address for the payout is about to expire",
         balance,
       );
     }
@@ -2206,21 +2156,14 @@ export class TransferService {
       if (reason) throw new AppError(`Can't refund to this address: ${reason}`);
     }
 
-    const settledAmount =
-      quote_.targetAmount -
-      quote_.fees.reduce((total, fee) => total + fee.amount, 0n);
-    const settlement = await new PayoutService().planSettlement({
+    // a payment settles to the app's own address on the chain it was paid on
+    const settlementAddress = await new AppService().getChainAddress(
       appId,
-      chainId: quote_.chain.id,
-      caip2Id,
-      slippageBps: config.slippageBps,
-      settlementToken: quote_.targetToken,
-      rpcUrls: config.rpcUrls ?? [],
-      amount: settledAmount,
-      usdValue:
-        (Number(quote_.targetUsdAmount) * Number(settledAmount)) /
-        Number(quote_.targetAmount),
-    });
+      quote_.chain.id,
+    );
+    if (!settlementAddress) {
+      throw new AppError(`App doesn't accept payments on ${chain.name}`);
+    }
 
     const minAmountOut =
       (quote_.targetAmount * (10000n - BigInt(config.slippageBps))) / 10000n;
@@ -2238,7 +2181,7 @@ export class TransferService {
       config,
       settlementRecipient: common.normalizeAddressFor(
         chain.type,
-        settlement.recipient,
+        settlementAddress,
       ),
       refundAddress: common.normalizeAddressFor(chain.type, refundAddress),
       minAmountOut,
@@ -2275,12 +2218,6 @@ export class TransferService {
         .returning();
       const created = omit(inserted, ["trackedBy"]);
 
-      if (settlement.payout) {
-        await transaction
-          .insert(payout)
-          .values({ ...settlement.payout, transferId: created.id });
-      }
-
       const [createdEvent] = x402Offer
         ? []
         : await transaction
@@ -2311,12 +2248,7 @@ export class TransferService {
       await transaction.insert(transferTimeline).values({
         transferId: created.id,
         eventId: createdEvent?.id ?? null,
-        description: [
-          "Transfer created; awaiting deposit",
-          settlement.description,
-        ]
-          .filter(Boolean)
-          .join(". "),
+        description: "Transfer created; awaiting deposit",
       });
 
       if (createdEvent) {
@@ -2385,23 +2317,6 @@ export class TransferService {
       return this.abandonSettlement(
         row,
         "Transfer expired before it was settled",
-        balance,
-      );
-    }
-
-    const payout_ = await db.query.payout.findFirst({
-      where: eq(payout.transferId, row.id),
-      columns: { deadline: true },
-    });
-
-    if (
-      payout_ &&
-      payout_.deadline.getTime() - Date.now() <
-        common.toMs(PayoutDeadlineMarginSeconds)
-    ) {
-      return this.abandonSettlement(
-        row,
-        "The NEAR Intents deposit address for the payout is about to expire",
         balance,
       );
     }
@@ -2695,7 +2610,6 @@ export class TransferService {
     }
 
     await new OperatorForwardService().requeueStuck();
-    await new PayoutService().requeueUnfinished();
   };
 
   handleOnchainNotifierCallback = async (
@@ -2997,7 +2911,6 @@ export class TransferService {
       columns: { trackedBy: false },
       with: {
         timeline: true,
-        payout: { columns: { quote: false } },
         quote: {
           with: {
             sourceToken: true,
@@ -3021,11 +2934,6 @@ export class TransferService {
       columns: { trackedBy: false },
       with: {
         timeline: true,
-        payout: {
-          columns: {
-            quote: false,
-          },
-        },
         quote: {
           with: {
             sourceToken: true,
@@ -3099,11 +3007,6 @@ export class TransferService {
           offset,
           columns: { trackedBy: false },
           with: {
-            payout: {
-              columns: {
-                quote: false,
-              },
-            },
             app: {
               columns: {
                 id: true,

@@ -429,20 +429,4 @@ describe("x402 fees and toggles", () => {
       },
     );
   });
-
-  describe("payout minimum", () => {
-    it("refuses a minimum below Kite's floor", async () => {
-      const res = await client(key.credentials).patch("/api/apps", {
-        payoutMinAmount: "0.1",
-      });
-      expect(res.status).toBe(400);
-      expect(res.json.error.message).toContain("$0.5");
-
-      const ok = await client(key.credentials).patch("/api/apps", {
-        payoutMinAmount: "25.5",
-      });
-      expect(ok.status).toBe(200);
-      expect(ok.json.payoutMinAmount).toBe("25.500000");
-    });
-  });
 });

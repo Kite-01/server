@@ -11,7 +11,7 @@ Agents can now spend money, and plenty of tools govern what they're allowed to s
 
 Kite is an open-source crypto payment processor that a business runs itself. The business creates a payment link, the customer pays it in any token on one of the business's chains, a Kite contract settles the payment on-chain, and a signed webhook tells the business's systems.
 
-A business taking crypto on several chains ends up with balances spread across all of them. With [NEAR Intents](https://docs.near-intents.org/), it can receive every payment as one token at one address, for example USDC on NEAR at `shop.near`, whichever chain and token the customer paid with. NEAR and Aurora are payment chains too.
+Each payment settles to the business's own address on the chain it was paid on. NEAR and Aurora are payment chains too.
 
 This repository is the server: the API, the dashboard the business runs it from, and the checkout page customers pay on. The contracts ([EVM](https://github.com/Kite-01/contracts), [NEAR](https://github.com/Kite-01/near-contracts), [Stellar](https://github.com/Kite-01/stellar-contracts), [Gno.land](https://github.com/Kite-01/gno-contracts)) and the [SDK](https://github.com/Kite-01/monorepo) live in their own repositories.
 
@@ -36,35 +36,16 @@ It answers `402` with an x402 `accepts` list: one offer for each network the age
 
 The hosted dashboards are [testnet.usekite.tech](https://testnet.usekite.tech) and [mainnet.usekite.tech](https://mainnet.usekite.tech). Sign in with the demo key `KiteIsDope!!@001`, which can view everything but change nothing. To take payments yourself, create a store at [usekite.tech](https://usekite.tech).
 
-The testnet server takes payments on NEAR and Aurora. NEAR Intents has no testnet, so payouts through it only run on the mainnet server, which takes payments on NEAR too.
-
-### What NEAR Intents does in Kite
-
-A business sets a **payout token** and **payout address** on its app, for example USDC on NEAR at `shop.near`. Then, for each payment:
-
-1. **The transfer opens**: Kite asks NEAR Intents' 1Click API for a `FLEX_INPUT` quote that converts the paying chain's settlement token into the payout token and delivers it to the payout address. Refunds go to the app's own address on the paying chain.
-2. **The customer pays**: the Kite contract settles the payment straight into the quote's deposit address. Kite never holds the business's money: the contract pays Intents directly, and Intents pays the business.
-3. **The payout is tracked**: Kite polls 1Click until the payout is delivered (with the delivery transaction), refunded or failed. Each outcome is written to the transfer's timeline and shown in the dashboard.
-
-Destinations are checked when they're set. Kite asks for a dry quote, which moves no money, and 1Click rejects an address it can't deliver to.
-
-A payment settles to the app's address on the paying chain instead when Intents can't take it:
-
-- Intents has no route for the chain or its settlement token.
-- 1Click can't quote the payment.
-
-A payment that would settle within 30 minutes of the deposit address's deadline isn't sent there: the transfer fails and the customer is refunded.
+The testnet server takes payments on NEAR and Aurora, and the mainnet server on NEAR.
 
 ### Limitations
 
 What Kite can do on a chain depends on the providers that support it. [`src/shared/chains/registry.ts`](src/shared/chains/registry.ts) lists every supported chain, with the providers that support it under `descriptors`.
 
 - **Agents only pay through payment links**: a store that keeps its own checkout still can't take payments from agents.
-- **On chains NEAR Intents doesn't support**, payments settle to the app's address on the paying chain, even when the app has a payout set.
 - **On chains without an onchain notifier**, deposits are found by a balance check every minute, and deposit webhooks aren't sent.
 - **On chains without a gas sponsor**, the operator wallet pays the gas.
 - **x402 needs EIP-3009** on EVM chains: where the settlement token doesn't support it, agents can't pay. On NEAR, agents pay any NEP-141 token with a delegated `ft_transfer`, not native NEAR.
-- **NEAR Intents has no testnet**, so payouts only happen on mainnet.
 - **NEAR is in beta**, on mainnet and testnet.
 - **On NEAR**:
   - Deposits are found by the balance check, as on chains without a notifier.
@@ -75,12 +56,11 @@ What Kite can do on a chain depends on the providers that support it. [`src/shar
   - The pay-in address is a contract (`C…`). Customers pay with the token's own `transfer`, from a wallet that can send to a contract address, or from the checkout's wallet button (Stellar Wallets Kit: Freighter, xBull, Lobstr, Albedo, Rabet, Hana and others). Classic payments, and most exchanges, can't send to it.
   - A refund can't carry a memo, so a refund to an exchange needs the exchange's `M…` (muxed) address. `M…` addresses are only accepted for Stellar Asset Contract tokens, as a custom SEP-41 token may not support them.
   - Swap quotes come from Soroswap's spot price, as its pairs keep no time-weighted average; the deposit contract still enforces the minimum it settles for. Without a Soroswap router configured for the network, customers can only pay in the settlement token.
-  - A payout to a `G…` account that has no trustline for the settlement token fails the settlement, and the payment is refunded.
+  - Settling to a `G…` account that has no trustline for the settlement token fails the settlement, and the payment is refunded; Kite refuses such an address when it's set.
 - **On Gno.land:**
   - Deposits are found by the balance check, as on chains without a notifier.
   - Only GRC20s are swapped. A realm can't wrap or unwrap GNOT (`wugnot` only does so in a user's own transaction), so a link that settles in GNOT is paid in GNOT, and GNOT can't pay a link that settles in a GRC20.
   - The customer pays the gas of the payment, in GNOT. The operator pays for settling and refunding.
-  - NEAR Intents has no Gno.land, so payments settle to the app's Gno.land address even when the app has a payout set, and Gno.land can't be a payout destination.
   - x402 takes GNOT only, as [gnolang/x402](https://github.com/gnolang/x402) does, and the agent pays its own gas. An agent can pay with a session key its account registered, within the session's spend limit, expiry and allowed messages.
   - As gnolang/x402 documents, a signed payment doesn't expire: until the payer spends its sequence on another transaction, whoever holds it can broadcast it. And a payer can spend that sequence between verification and settlement, so the settlement fails.
 
@@ -99,11 +79,10 @@ What Kite can do on a chain depends on the providers that support it. [`src/shar
 - **Settlement on-chain**: each payment runs through its own [Kite contract](https://github.com/Kite-01/contracts), which settles, pays fees or refunds.
 - **Stellar as a chain**: each payment gets its own Soroban contract, at a `C…` address derived from the transfer before anything is deployed, as on the other chains.
   - The address comes from the [factory](https://github.com/Kite-01/stellar-contracts) and a salt, the `sha256` of the transfer's XDR. The customer pays USDC or XLM to it with the token's `transfer`; the factory deploys the contract only once it's paid, and settles in the same transaction.
-  - Refunds, fees and payouts can go to `G…`, `C…` or `M…` addresses.
+  - Refunds, fees and settlements can go to `G…`, `C…` or `M…` addresses.
   - Swaps go through Soroswap where a router is configured. Testnet has one, with an XLM/USDC pair.
   - Agents pay with x402: they sign a Soroban authorization for one token transfer, which Kite's facilitator account submits and the operator fee-bumps, so the agent pays no fees.
   - The operator pays every fee itself; there's no gas sponsor.
-  - NEAR Intents knows Stellar as `stellar`, with USDC and XLM, so other chains can pay out to Stellar. Stellar payments will pay out through it once Stellar mainnet is added; Intents has no testnet.
 - **Gno.land as a chain**: each payment gets its own address, a sub-realm of the [Kite realm](https://github.com/Kite-01/gno-contracts), derived from the transfer before anything happens on-chain.
   - The address is `chain.DerivePkgSubAddr(realm, "t/" + sha256(transfer))`. The customer sends GNOT, or a GRC20, to it with Adena or any wallet; the operator calls the realm's `Settle`, which mints that sub-realm identity, pays the fees and the merchant, and returns any excess. After expiry anyone can call `Refund`.
   - A customer can pay in another GRC20 than the settlement token: `Settle` swaps it on GnoSwap as the deposit address, with a minimum output, before paying anyone.
@@ -113,7 +92,6 @@ What Kite can do on a chain depends on the providers that support it. [`src/shar
   - The account's id is derived from the transfer, before it exists (a [NEP-616](https://github.com/near/NEPs/pull/616) `0s…` account running the `kite-deposit` global contract).
   - Swaps go through Rhea Finance.
   - Agents pay with x402.
-- **Payouts through NEAR Intents**: every payment delivered as one token on one chain
 - **Webhooks** for every transfer status change, signed so you can verify them.
 - **Apps and API keys**: separate businesses or projects, each with the chains it accepts and an address on each, and scoped API keys.
 - **OpenAPI** spec and interactive docs at `/openapi`.
@@ -230,9 +208,9 @@ Add a webhook URL to an app in the dashboard and Kite POSTs to it on every trans
 
 Each delivery carries `X-Kite-Timestamp` and `X-Kite-Signature`, the hex HMAC-SHA256 of `t=<timestamp>&<raw body>` keyed with the webhook's signing secret. `verifyWebhook` in `@kite-01/sdk` checks both. Failed deliveries are retried; use `eventId` to ignore repeats.
 
-### Getting paid on one chain
+### Where payments settle
 
-By default a payment settles to the app's address on the chain it was paid on. To receive every payment in one place, set a payout token and payout address on the app; [NEAR Intents](#what-near-intents-does-in-kite) converts and delivers each payment. Payout tokens are listed at `GET /api/tokens/payouts`. A 1Click API key, set under **Providers**, avoids the extra fee 1Click charges without one ([register here](https://partners.near-intents.org)).
+A payment settles to the app's address on the chain it was paid on, set per chain under the app's **Chains**.
 
 ### API reference
 
@@ -265,7 +243,7 @@ On Stellar the operator is the `m/44'/148'/0'` key of `KITE_OPERATOR_MNEMONIC` (
 
 On Gno.land the operator is the `m/44'/118'/0'/0/0` key of `KITE_OPERATOR_MNEMONIC`, as gnokey derives it: fund it on testnet from [faucet.gno.land](https://faucet.gno.land).
 
-Provider keys (QuickNode, Alchemy, thirdweb, NEAR Intents, etc) aren't environment variables: set them from the dashboard's **Providers** page, where they're stored encrypted.
+Provider keys (QuickNode, Alchemy, thirdweb, etc) aren't environment variables: set them from the dashboard's **Providers** page, where they're stored encrypted.
 
 ### Tracing
 
@@ -329,7 +307,7 @@ The code lives in `src/`: routes in `api/`, business logic in `services/`, chain
 
 Kite took part in [NEAR HACKATHON](https://nearhackathon.com), in the Real-World Money and Agent Economy tracks. Kite was already running before the hackathon. What's judged is the NEAR work we added during the hackathon, which you can try from [Try it](#try-it):
 
-- payouts through NEAR Intents ([how they work](#what-near-intents-does-in-kite)), with the apps' payout settings and accepted chains, and payout tracking in the dashboard;
+- payouts through NEAR Intents, with the apps' payout settings and payout tracking in the dashboard (since removed: payments now settle to the app's address on the paying chain);
 - support for Aurora, NEAR's EVM, with a [Kite factory on its testnet](https://github.com/Kite-01/contracts/blob/main/ignition/deployments/chain-1313161555/deployed_addresses.json);
 - NEAR itself as a chain Kite runs on, matching the EVM design, in beta on testnet:
   - `factory` and the per-transfer `kite` contracts ([Kite-01/near-contracts](https://github.com/Kite-01/near-contracts)), each transfer at an account derived from it before it exists (NEP-616 with NEP-591 global contracts);

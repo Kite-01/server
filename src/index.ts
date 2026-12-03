@@ -1,5 +1,4 @@
 import { Scheduler } from "./shared/scheduler";
-import { ChainEventsService } from "./services/ChainEvents.service";
 import { createApp } from "./api/app";
 import { env } from "./shared/env";
 import { sql } from "./db";
@@ -10,7 +9,6 @@ const main = async () => {
   await app.modules;
 
   const scheduler = await Scheduler.getInstance();
-  await new ChainEventsService().announceAll();
 
   const port = env.KITE_PORT;
   let stopServer: (() => void) | undefined;

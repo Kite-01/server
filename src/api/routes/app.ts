@@ -31,11 +31,6 @@ const Fields = {
   websiteUrl: Url,
   termsOfServiceUrl: Url,
   privacyPolicyUrl: Url,
-  payoutAsset: t.Union([t.String({ minLength: 1, maxLength: 256 }), t.Null()]),
-  payoutAddress: t.Union([
-    t.String({ minLength: 1, maxLength: 256 }),
-    t.Null(),
-  ]),
 };
 
 const ChainParams = t.Object({ chainId: Uuid });

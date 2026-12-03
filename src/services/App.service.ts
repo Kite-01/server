@@ -8,16 +8,11 @@ import { x402AccessService, x402Errors, chainName } from "./x402Access.service";
 import { and, asc, eq, isNull, desc, count, ilike } from "drizzle-orm";
 import { AppError, NotFoundError } from "../shared/errors";
 import { whyCantReceive } from "../shared/recipients";
-import { PayoutService } from "./Payout.service";
 import { ChainService } from "./Chain.service";
 import { HttpError } from "../shared/errors";
 import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
 import { db } from "../db";
-
-type PayoutFields = Partial<
-  Pick<typeof app.$inferInsert, "payoutAsset" | "payoutAddress">
->;
 
 type AppRow = typeof app.$inferSelect & {
   x402Chains: { chainId: string }[];
@@ -58,38 +53,9 @@ export class AppService {
     return row ? this.toApp(row) : undefined;
   };
 
-  private assertPayout = async (
-    input: PayoutFields,
-    current?: PayoutFields,
-  ) => {
-    if (input.payoutAsset === undefined && input.payoutAddress === undefined) {
-      return;
-    }
-
-    const payoutAsset =
-      input.payoutAsset !== undefined
-        ? input.payoutAsset
-        : (current?.payoutAsset ?? null);
-    const payoutAddress =
-      input.payoutAddress !== undefined
-        ? input.payoutAddress
-        : (current?.payoutAddress ?? null);
-
-    if (!payoutAsset && !payoutAddress) return;
-    if (!payoutAsset || !payoutAddress) {
-      throw new AppError(
-        "Set both the payout token and the payout address, or neither",
-      );
-    }
-
-    await new PayoutService().validateDestination(payoutAsset, payoutAddress);
-  };
-
   createApp = async (
     input: Omit<typeof app.$inferInsert, "x402Enabled" | "deletedAt">,
   ) => {
-    await this.assertPayout(input);
-
     const [row] = await db.insert(app).values(input).returning();
     return { ...row, x402Chains: [] as string[] };
   };
@@ -104,16 +70,9 @@ export class AppService {
         | "websiteUrl"
         | "termsOfServiceUrl"
         | "privacyPolicyUrl"
-        | "payoutAsset"
-        | "payoutAddress"
       >
     >,
   ) => {
-    const current = await this.getApp(appId);
-    if (!current) return undefined;
-
-    await this.assertPayout(update, current);
-
     const [row] = await db
       .update(app)
       .set(update)

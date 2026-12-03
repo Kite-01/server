@@ -2,13 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { Address, nativeToScVal, Networks, xdr } from "@stellar/stellar-sdk";
 import { db } from "../../db";
-import {
-  app,
-  quoteFee,
-  token,
-  transfer,
-  transferTimeline,
-} from "../../db/schema";
+import { quoteFee, transfer, transferTimeline } from "../../db/schema";
 import {
   STELLAR_CAIP2 as CAIP2,
   STELLAR_FACTORY as FACTORY,
@@ -175,24 +169,6 @@ describe("TransferService on Stellar", () => {
       fakeStellarActor.receivable.mockResolvedValue("unfunded");
 
       await expect(create({}, stellarOperator)).resolves.toBeTruthy();
-    });
-
-    it("settles to the app's address when its payout address can't hold the token", async () => {
-      await db
-        .update(token)
-        .set({ nearIntentsAssetId: "nep141:stellar-usdc" })
-        .where(eq(token.id, usdcId));
-      await db
-        .update(app)
-        .set({ payoutAsset: "nep141:stellar-usdc", payoutAddress: PAYER })
-        .where(eq(app.id, appId));
-      fakeStellarActor.receivable.mockImplementation(async (...args) =>
-        args[2] === PAYER ? "untrusted" : "ok",
-      );
-
-      const created = await create({}, SHOP);
-
-      expect(created.settlementRecipient).toBe(SHOP);
     });
 
     it("refuses an address from another chain", async () => {

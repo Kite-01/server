@@ -11,19 +11,7 @@ export type App = {
   websiteUrl: string | null;
   termsOfServiceUrl: string | null;
   privacyPolicyUrl: string | null;
-  payoutAsset: string | null;
-  payoutAddress: string | null;
-  /**
-   * Payments worth less than this many USD aren't paid out through NEAR Intents; they settle to the app's address on the chain they were paid on. Kite's own floor applies when it's higher.
-   */
-  payoutMinAmount: string | null;
-  /**
-   * Set with the root key: whether this app may take x402 payments at all
-   */
   x402Enabled: boolean;
-  /**
-   * Set with the root key: the chains this app may accept x402 on. Turning the app off or removing a chain keeps each chain's own x402Enabled choice, which comes back if access returns.
-   */
   x402Chains: Array<string>;
   deletedAt: string | null;
   createdAt: string;
@@ -40,13 +28,7 @@ export type AppPage = {
 export type AppChain = {
   chainId: string;
   address: string;
-  /**
-   * Whether the root key allows this app to accept x402 on this chain, and the app may use x402 at all
-   */
   x402Allowed: boolean;
-  /**
-   * The app's own choice to accept x402 on this chain; x402 runs only when it's on, x402Allowed is true and Kite supports x402 on the chain
-   */
   x402Enabled: boolean;
   createdAt: string;
   updatedAt: string;
@@ -92,8 +74,8 @@ export type ChainConfig = {
   kiteFactoryAddress: string;
   usdPeggedTokenId: string;
   settlementTokenId: string;
-  onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
-  gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
+  onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
+  gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
   maxGasPrice: string | null;
   x402Enabled: boolean;
   createdAt: string;
@@ -159,7 +141,6 @@ export type Token = {
   version: string | null;
   icon: string | null;
   supportsEIP3009: boolean;
-  nearIntentsAssetId: string | null;
   listed: boolean;
   deletedAt: string | null;
   createdAt: string;
@@ -176,7 +157,6 @@ export type TokenWithChain = {
   version: string | null;
   icon: string | null;
   supportsEIP3009: boolean;
-  nearIntentsAssetId: string | null;
   listed: boolean;
   deletedAt: string | null;
   createdAt: string;
@@ -490,37 +470,6 @@ export type TransferTimelineEntry = {
   createdAt: string;
 };
 
-export type Payout = {
-  transferId: string;
-  depositAddress: string;
-  destinationAsset: string;
-  destinationSymbol: string;
-  destinationChain: string;
-  recipient: string;
-  refundTo: string;
-  deadline: string;
-  status: 'Pending' | 'Processing' | 'Delivered' | 'Refunded' | 'Failed';
-  amountOut: string | null;
-  refundedAmount: string | null;
-  blockchainHash: string | null;
-  explorerUrl: string | null;
-  reason: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
-export type PayoutToken = {
-  assetId: string;
-  blockchain: string;
-  symbol: string;
-  decimals: number;
-  contractAddress: string | null;
-};
-
-export type PayoutTokenList = {
-  data: Array<PayoutToken>;
-};
-
 export type TransferDetails = {
   id: string;
   appId: string;
@@ -621,7 +570,6 @@ export type TransferDetails = {
   createdAt: string;
   updatedAt: string;
   timeline: Array<TransferTimelineEntry>;
-  payout: Payout | null;
   quote: QuoteDetails;
 };
 
@@ -725,7 +673,6 @@ export type TransferListItem = {
   createdAt: string;
   updatedAt: string;
   timeline: Array<TransferTimelineEntry>;
-  payout: Payout | null;
   quote: QuoteDetails;
   app: {
     id: string;
@@ -941,11 +888,11 @@ export type KvEntry = {
 export type KvEntryList = Array<KvEntry>;
 
 export type ProviderStatus = {
-  provider: 'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents';
-  action: 'GasSponsor' | 'OnchainNotifier' | 'Payout';
+  provider: 'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet';
+  action: 'GasSponsor' | 'OnchainNotifier';
   configured: boolean;
   keys: Array<{
-    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | 'NearIntentsApiKey';
+    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey';
     type: 'String' | 'SecureString';
     required: boolean;
     set: boolean;
@@ -957,10 +904,6 @@ export type ProviderStatusList = Array<ProviderStatus>;
 export type SystemInfo = {
   version: string;
   demo: boolean;
-  /**
-   * Kite's payout minimum in USD: smaller payments settle to the app's address instead of through NEAR Intents
-   */
-  payoutMinUsd: number;
   operators: Array<{
     chainType: 'Evm' | 'Near' | 'Stellar' | 'Gno';
     address: string;
@@ -1205,12 +1148,6 @@ export type AppsUpdateData = {
     websiteUrl?: string | null;
     termsOfServiceUrl?: string | null;
     privacyPolicyUrl?: string | null;
-    payoutAsset?: string | null;
-    payoutAddress?: string | null;
-    /**
-     * In USD. Payments worth less settle to the app's address on the chain they were paid on instead of being paid out through NEAR Intents. Can't be below Kite's floor; null leaves only Kite's floor.
-     */
-    payoutMinAmount?: string | null;
   };
   path?: never;
   query?: never;
@@ -1233,12 +1170,6 @@ export type AppsCreateData = {
     websiteUrl?: string | null;
     termsOfServiceUrl?: string | null;
     privacyPolicyUrl?: string | null;
-    payoutAsset?: string | null;
-    payoutAddress?: string | null;
-    /**
-     * In USD. Payments worth less settle to the app's address on the chain they were paid on instead of being paid out through NEAR Intents. Can't be below Kite's floor; null leaves only Kite's floor.
-     */
-    payoutMinAmount?: string | null;
   };
   path?: never;
   query?: never;
@@ -1588,9 +1519,6 @@ export type ChainsDeleteResponse = ChainsDeleteResponses[keyof ChainsDeleteRespo
 export type ChainsUpdateData = {
   body: {
     isActive?: boolean;
-    /**
-     * Kite's chain-level x402 switch, without touching the rest of the config. The chain must be configured.
-     */
     x402Enabled?: boolean;
   };
   path: {
@@ -1616,8 +1544,8 @@ export type ChainsConfigureData = {
     kiteFactoryAddress: string;
     usdPeggedTokenId: string;
     settlementTokenId: string;
-    onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
-    gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
+    onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
+    gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
     maxGasPrice?: string | null;
     /**
      * Whether Kite allows x402 on this chain at all. Off for a new config; left as it is when omitted. Turn it on only on chains cheap enough to carry the gas.
@@ -1658,22 +1586,6 @@ export type TokensGetByAddressResponses = {
 };
 
 export type TokensGetByAddressResponse = TokensGetByAddressResponses[keyof TokensGetByAddressResponses];
-
-export type TokensListPayoutsData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/api/tokens/payouts';
-};
-
-export type TokensListPayoutsResponses = {
-  /**
-   * Response for status 200
-   */
-  200: PayoutTokenList;
-};
-
-export type TokensListPayoutsResponse = TokensListPayoutsResponses[keyof TokensListPayoutsResponses];
 
 export type TokensListData = {
   body?: never;
@@ -2155,7 +2067,7 @@ export type KvSetData = {
     value: string | null;
   };
   path: {
-    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | 'NearIntentsApiKey' | string;
+    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | string;
   };
   query?: never;
   url: '/api/kv/{key}';
@@ -2212,9 +2124,6 @@ export type OverviewEventsData = {
   path?: never;
   query?: {
     category?: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain';
-    /**
-     * With the root key and no app: list system events (such as Chain) instead of apps' events
-     */
     system?: boolean;
     page?: string | number;
     pageSize?: string | number;

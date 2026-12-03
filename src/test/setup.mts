@@ -25,7 +25,6 @@ process.env.KITE_OPERATOR_MNEMONIC = testMnemonic;
 process.env.KITE_ROOT_KEY = rootKey;
 process.env.KITE_DEMO_KEY = demoKey;
 process.env.KITE_IS_TESTNET = "false";
-process.env.KITE_PAYOUT_MIN_USD = "0.5";
 // Tests that need the dashboard turn it on; otherwise an installed client
 // would start Vite inside every app the tests build.
 process.env.KITE_ENABLE_DASHBOARD = "false";
@@ -54,18 +53,6 @@ afterAll(async () => {
 vi.mock("../shared/scheduler", async () => {
   const { schedulerMock } = await import("./mocks.js");
   return { Scheduler: schedulerMock };
-});
-
-vi.mock("../sdks/NearIntents", async () => {
-  const { nearIntentsMock } = await import("./mocks.js");
-  return {
-    NearIntents: class {
-      getTokens = nearIntentsMock.getTokens;
-      getAssetId = nearIntentsMock.getAssetId;
-      quote = nearIntentsMock.quote;
-      getStatus = nearIntentsMock.getStatus;
-    },
-  };
 });
 
 vi.mock("../shared/onchainActor", async () => {

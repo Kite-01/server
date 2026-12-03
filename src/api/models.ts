@@ -6,7 +6,6 @@ import {
   KeyType,
   KeyVars,
   PaymentLinkUsage,
-  PayoutStatus,
   Provider,
   ProviderAction,
   QuoteChannel,
@@ -55,8 +54,6 @@ const App = t.Object(
     websiteUrl: Nullable(t.String()),
     termsOfServiceUrl: Nullable(t.String()),
     privacyPolicyUrl: Nullable(t.String()),
-    payoutAsset: Nullable(t.String()),
-    payoutAddress: Nullable(t.String()),
     x402Enabled: t.Boolean(),
     x402Chains: t.Array(Uuid),
     deletedAt: Nullable(Timestamp),
@@ -117,7 +114,6 @@ const Token = t.Object(
     version: Nullable(t.String()),
     icon: Nullable(t.String()),
     supportsEIP3009: t.Boolean(),
-    nearIntentsAssetId: Nullable(t.String()),
     listed: t.Boolean(),
     deletedAt: Nullable(Timestamp),
     createdAt: Timestamp,
@@ -489,44 +485,10 @@ const TransferTimelineEntry = t.Object(
   named("TransferTimelineEntry"),
 );
 
-const Payout = t.Object(
-  {
-    transferId: Uuid,
-    depositAddress: ChainAddress,
-    destinationAsset: t.String(),
-    destinationSymbol: t.String(),
-    destinationChain: t.String(),
-    recipient: t.String(),
-    refundTo: ChainAddress,
-    deadline: Timestamp,
-    status: t.Enum(PayoutStatus),
-    amountOut: Nullable(BigIntString),
-    refundedAmount: Nullable(BigIntString),
-    blockchainHash: Nullable(t.String()),
-    explorerUrl: Nullable(t.String()),
-    reason: Nullable(t.String()),
-    createdAt: Timestamp,
-    updatedAt: Timestamp,
-  },
-  named("Payout"),
-);
-
-const PayoutToken = t.Object(
-  {
-    assetId: t.String(),
-    blockchain: t.String(),
-    symbol: t.String(),
-    decimals: Int,
-    contractAddress: Nullable(t.String()),
-  },
-  named("PayoutToken"),
-);
-
 const TransferDetails = t.Object(
   {
     ...Transfer.properties,
     timeline: t.Array(ref(TransferTimelineEntry)),
-    payout: Nullable(ref(Payout)),
     quote: ref(QuoteDetails),
   },
   named("TransferDetails"),
@@ -651,7 +613,6 @@ const SystemInfo = t.Object(
   {
     version: t.String(),
     demo: t.Boolean(),
-    payoutMinUsd: t.Number(),
     operators: t.Array(
       t.Object({
         chainType: t.Enum(ChainType),
@@ -894,12 +855,6 @@ export const models = new Elysia({ name: "Models" }).model({
   QuotePage: Page("QuotePage", QuoteDetails),
   Transfer,
   TransferTimelineEntry,
-  Payout,
-  PayoutToken,
-  PayoutTokenList: t.Object(
-    { data: t.Array(ref(PayoutToken)) },
-    named("PayoutTokenList"),
-  ),
   TransferDetails,
   TransferListItem,
   TransferPage: Page("TransferPage", TransferListItem),

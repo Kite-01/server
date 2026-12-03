@@ -4,7 +4,6 @@ import { TransferService } from "../../services/Transfer.service";
 import { WebhookService } from "../../services/Webhook.service";
 import { SafeHttpClient } from "../safeHttpClient";
 import { ApiKeyService } from "../../services/ApiKey.service";
-import { PayoutService } from "../../services/Payout.service";
 import { EventService } from "../../services/Event.service";
 import { type PgBoss } from "pg-boss";
 import { trace } from "@opentelemetry/api";
@@ -24,7 +23,6 @@ export const startWorkers = async (boss: PgBoss) => {
   const webhookService = new WebhookService();
   const transferService = new TransferService();
   const operatorForwardService = new OperatorForwardService();
-  const payoutService = new PayoutService();
   const apiKeyService = new ApiKeyService();
 
   await boss.work(Queue.EventFanout, { localConcurrency: 5 }, async ([job]) => {
@@ -208,13 +206,6 @@ export const startWorkers = async (boss: PgBoss) => {
     { localConcurrency: 5 },
     async ([job]) =>
       transferService.untrackTransfer(forTransfer(job.data.transferId)),
-  );
-
-  await boss.work<{ transferId: string }>(
-    Queue.CheckPayout,
-    { localConcurrency: 5 },
-    async ([job]) =>
-      payoutService.checkPayout(forTransfer(job.data.transferId)),
   );
 
   await boss.work(Queue.TransferSweep, async () => transferService.sweep());

@@ -206,33 +206,6 @@ const Detail = ({
     ["Payin address", <Hash value={transfer.payinAddress} />],
     ["Refund address", <Hash value={transfer.refundAddress} />],
     ["Settles to", <Hash value={transfer.settlementRecipient} />],
-    ...(transfer.payout
-      ? ([
-          [
-            "Payout",
-            `${transfer.payout.destinationSymbol} on ${transfer.payout.destinationChain}, ${transfer.payout.status.toLowerCase()}`,
-          ],
-          [
-            "Paid out to",
-            transfer.payout.recipient.length > 20 ? (
-              <Hash value={transfer.payout.recipient} />
-            ) : (
-              <span className="font-mono">{transfer.payout.recipient}</span>
-            ),
-          ],
-          ...(transfer.payout.blockchainHash
-            ? [
-                [
-                  "Payout transaction",
-                  <Hash
-                    value={transfer.payout.blockchainHash}
-                    href={transfer.payout.explorerUrl ?? undefined}
-                  />,
-                ],
-              ]
-            : []),
-        ] as [string, React.ReactNode][])
-      : []),
     ...(transfer.settlementBlockchainHash
       ? ([
           [

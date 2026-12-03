@@ -1,4 +1,3 @@
-import { env } from "../shared/env";
 import { getOnchainActor } from "../shared/onchainActor";
 import { ChainService } from "./Chain.service";
 import { ChainType } from "../shared/constants";
@@ -18,7 +17,6 @@ export class SystemService {
 
     return {
       version,
-      payoutMinUsd: env.KITE_PAYOUT_MIN_USD,
       operators: Object.values(ChainType).map((chainType) => ({
         chainType,
         address: getOnchainActor(chainType).getAddress(),

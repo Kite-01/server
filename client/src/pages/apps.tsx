@@ -16,8 +16,6 @@ import {
   appsUpdateMutation,
   appsCreateMutation,
   chainsListFullOptions,
-  overviewInfoOptions,
-  tokensListPayoutsOptions,
 } from "@/api/@tanstack/react-query.gen";
 import {
   appsAllowX402Chain,
@@ -36,7 +34,7 @@ import { PageHeader } from "@/components/page-header";
 import { RowActions } from "@/components/row-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Input, Select } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/format";
 import { useMutate } from "@/lib/queries";
 import SmartImage from "@/components/smart-image";
@@ -90,7 +88,6 @@ const X402Access = ({
 
 const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
   const queryClient = useQueryClient();
-  const info = useQuery(overviewInfoOptions());
   const [x402, setX402] = useState({
     enabled: app?.x402Enabled ?? false,
     allowed: app?.x402Chains ?? [],
@@ -101,25 +98,7 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
     websiteUrl: app?.websiteUrl ?? "",
     termsOfServiceUrl: app?.termsOfServiceUrl ?? "",
     privacyPolicyUrl: app?.privacyPolicyUrl ?? "",
-    payoutAsset: app?.payoutAsset ?? "",
-    payoutAddress: app?.payoutAddress ?? "",
-    payoutMinAmount: app?.payoutMinAmount
-      ? String(Number(app.payoutMinAmount))
-      : "",
   });
-  const payoutTokens = useQuery(tokensListPayoutsOptions());
-  const tokens = [...(payoutTokens.data?.data ?? [])].sort(
-    (a, b) =>
-      a.blockchain.localeCompare(b.blockchain) ||
-      a.symbol.localeCompare(b.symbol),
-  );
-  const tokensByChain = Object.entries(
-    tokens.reduce<Record<string, typeof tokens>>((groups, token) => {
-      (groups[token.blockchain] ??= []).push(token);
-      return groups;
-    }, {}),
-  );
-
   // the root-only x402 switches go through their own endpoints
   const saveX402 = async (saved: App) => {
     try {
@@ -169,9 +148,6 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
       websiteUrl: nullable(values.websiteUrl),
       termsOfServiceUrl: nullable(values.termsOfServiceUrl),
       privacyPolicyUrl: nullable(values.privacyPolicyUrl),
-      payoutAsset: nullable(values.payoutAsset),
-      payoutAddress: nullable(values.payoutAddress),
-      payoutMinAmount: nullable(values.payoutMinAmount),
     };
 
     if (app) update.mutate({ body, headers: { "x-kite-app-id": app.id } });
@@ -211,67 +187,6 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
           onChange={set("privacyPolicyUrl")}
         />
       </Field>
-      <Collapsible.Root
-        defaultOpen={
-          !!(app?.payoutAsset || app?.payoutAddress || app?.payoutMinAmount)
-        }
-        className="rounded-lg border border-line"
-      >
-        <Collapsible.Trigger className="group flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium text-ink">
-          Additional information
-          <IconChevronDown className="size-4 text-muted transition-transform group-data-[state=open]:rotate-180" />
-        </Collapsible.Trigger>
-        <Collapsible.Content className="space-y-4 border-t border-line p-3">
-          <Field
-            label="Payout token (optional)"
-            hint="Payments are converted to this token through NEAR Intents and sent to the payout address. Where there's no route, they settle to the app's address on the paying chain."
-          >
-            <Select value={values.payoutAsset} onChange={set("payoutAsset")}>
-              <option value="">None</option>
-              {values.payoutAsset &&
-                !tokens.some(
-                  (token) => token.assetId === values.payoutAsset,
-                ) && (
-                  <option value={values.payoutAsset}>
-                    {values.payoutAsset}
-                  </option>
-                )}
-              {tokensByChain.map(([blockchain, items]) => (
-                <optgroup key={blockchain} label={blockchain}>
-                  {items.map((token) => (
-                    <option key={token.assetId} value={token.assetId}>
-                      {token.symbol}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </Select>
-          </Field>
-          <Field
-            label="Payout address"
-            hint="An address on the payout token's chain."
-          >
-            <Input
-              value={values.payoutAddress}
-              onChange={set("payoutAddress")}
-            />
-          </Field>
-          <Field
-            label="Minimum to pay out (USD)"
-            hint="Smaller payments settle to the app's address on the chain they were paid on."
-          >
-            <Input
-              inputMode="decimal"
-              pattern="[0-9]+(\.[0-9]{1,6})?"
-              placeholder={
-                info.data ? `${info.data.payoutMinUsd} (Kite's floor)` : ""
-              }
-              value={values.payoutMinAmount}
-              onChange={set("payoutMinAmount")}
-            />
-          </Field>
-        </Collapsible.Content>
-      </Collapsible.Root>
       <Collapsible.Root
         defaultOpen={!!app?.x402Enabled}
         className="rounded-lg border border-line"
@@ -346,19 +261,6 @@ export const Apps = () => {
             ),
           },
           { header: "Website", cell: (row) => row.websiteUrl ?? <None /> },
-          {
-            header: "Uses Near Intents?",
-            cell: (row) =>
-              !!row.payoutAddress && !!row.payoutAsset ? (
-                <Badge variant={"success"} className="text-[11px] py-0.75">
-                  Yes
-                </Badge>
-              ) : (
-                <Badge className="text-[11px] py-0.75" variant={"pending"}>
-                  No
-                </Badge>
-              ),
-          },
           {
             header: "Uses x402?",
             exportValue: (row) => (row.x402Enabled ? "Yes" : "No"),

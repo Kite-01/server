@@ -18,8 +18,6 @@ export const app = pgTable("kite_app", {
   websiteUrl: text("website_url"),
   termsOfServiceUrl: text("terms_of_service_url"),
   privacyPolicyUrl: text("privacy_policy_url"),
-  payoutAsset: text("payout_asset"),
-  payoutAddress: text("payout_address"),
   x402Enabled: boolean("x402_enabled").notNull().default(false),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })

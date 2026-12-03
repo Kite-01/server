@@ -55,10 +55,7 @@ const AddressForm = ({
 
   return (
     <form className="space-y-4" onSubmit={submit}>
-      <Field
-        label="Address"
-        hint={`Payments on ${chain.name} settle here when they aren't paid out, and NEAR Intents refunds come back here.`}
-      >
+      <Field label="Address" hint={`Payments on ${chain.name} settle here.`}>
         <Input
           required
           value={value}

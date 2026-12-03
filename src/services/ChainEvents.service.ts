@@ -1,119 +1,66 @@
-import {
-  ChainStatesKvKey,
-  ChainStatus,
-  KeyType,
-  WebhookCategory,
-} from "../shared/constants";
 import { db, dbWithTransaction } from "../db";
-import { getSupportedChains } from "../shared/chains";
-import { chain, event, kv } from "../db/schema";
+import { chain, event } from "../db/schema";
+import { ChainStatus, WebhookCategory } from "../shared/constants";
 import { chainStatusOf } from "./x402Access.service";
-import { Scheduler } from "../shared/scheduler";
 import { Chains } from "../shared/chains/registry";
+import { Scheduler } from "../shared/scheduler";
 import { eq } from "drizzle-orm";
 
-type Announced = Record<string, { status: ChainStatus; changes: number }>;
+const load = (chainId: string) =>
+  db.query.chain.findFirst({
+    where: eq(chain.id, chainId),
+    with: { config: { with: { settlementToken: true } } },
+  });
+
+type Row = NonNullable<Awaited<ReturnType<typeof load>>>;
+
+// the status a change from `before` to `after` announces, if any
+const change = (before: Row | undefined, after: Row) => {
+  const from = before ? chainStatusOf(before) : null;
+  const to = chainStatusOf(after);
+  if (from === to) return null;
+
+  if (to === ChainStatus.Live) return { from, to };
+  if (from === ChainStatus.Live) return { from, to };
+  // a chain that was configured but off can still be deleted; one that never was isn't announced
+  if (to === ChainStatus.Deleted && before?.config) return { from, to };
+  return null;
+};
 
 export class ChainEventsService {
-  // emits a Chain event when the chain's state differs from the last one announced
-  announce = async (chainId: string) => {
-    return db.transaction(async (tx) => {
-      await tx
-        .insert(kv)
-        .values({ key: ChainStatesKvKey, type: KeyType.String, value: "{}" })
-        .onConflictDoNothing();
+  /** Runs a write to a chain and announces the state it moved the chain to, if it moved. */
+  track = async <T>(chainId: string, write: () => Promise<T>) => {
+    const before = await load(chainId);
+    const result = await write();
+    const after = await load(chainId);
 
-      const [locked] = await tx
-        .select({ value: kv.value })
-        .from(kv)
-        .where(eq(kv.key, ChainStatesKvKey))
-        .for("update");
+    const moved = after && change(before, after);
+    if (!moved) return result;
 
-      const announced = JSON.parse(locked?.value ?? "{}") as Announced;
-      const row = await tx.query.chain.findFirst({
-        where: eq(chain.id, chainId),
-        with: { config: { with: { settlementToken: true } } },
-      });
-
-      if (!row) {
-        return null;
-      }
-
-      const current = chainStatusOf(row);
-      const last = announced[chainId];
-      const inRegistry = getSupportedChains().some(
-        (item) => item.caip2Id === row.caip2Id,
-      );
-
-      let status: ChainStatus | null = null;
-      if (current === ChainStatus.Live && last?.status !== ChainStatus.Live) {
-        status = ChainStatus.Live;
-      } else if (
-        current === ChainStatus.Deactivated &&
-        last?.status === ChainStatus.Live
-      ) {
-        status = ChainStatus.Deactivated;
-      } else if (
-        current === ChainStatus.Deleted &&
-        last &&
-        last.status !== ChainStatus.Deleted
-      ) {
-        status = ChainStatus.Deleted;
-      }
-
-      if (!status) {
-        return null;
-      }
-
-      const changes = (last?.changes ?? 0) + 1;
-      announced[chainId] = { status, changes };
-
-      await tx
-        .update(kv)
-        .set({ value: JSON.stringify(announced) })
-        .where(eq(kv.key, ChainStatesKvKey));
-
-      const meta = Chains[row.caip2Id];
-      const reason =
-        status === ChainStatus.Deactivated && !inRegistry
-          ? "This server no longer supports the chain"
-          : undefined;
-
+    await db.transaction(async (tx) => {
+      const meta = Chains[after.caip2Id];
       const [created] = await tx
         .insert(event)
         .values({
           appId: null,
-          sourceId: `chain:${chainId}:${status}:${changes}`,
           category: WebhookCategory.Chain,
-          previousCategoryStatus: last?.status ?? null,
-          currentCategoryStatus: status,
+          previousCategoryStatus: moved.from,
+          currentCategoryStatus: moved.to,
           data: {
             chainId,
-            caip2Id: row.caip2Id,
-            name: meta?.name ?? row.caip2Id,
+            caip2Id: after.caip2Id,
+            name: meta?.name ?? after.caip2Id,
             testnet: !!meta?.testnet,
             beta: !!meta?.beta,
-            settlementToken: row.config?.settlementToken ?? null,
-            x402: !!row.config?.x402Enabled,
-            ...(reason ? { reason } : {}),
+            settlementToken: after.config?.settlementToken ?? null,
+            x402: !!after.config?.x402Enabled,
           },
         })
-        .onConflictDoNothing()
-        .returning();
+        .returning({ id: event.id });
 
-      if (created) {
-        await Scheduler.enqueueEvent(null, created.id, dbWithTransaction(tx));
-      }
-
-      return created ?? null;
+      await Scheduler.enqueueEvent(null, created.id, dbWithTransaction(tx));
     });
-  };
 
-  // a deploy can add chains to the registry or remove them: announce the difference once
-  announceAll = async () => {
-    const rows = await db.select({ id: chain.id }).from(chain);
-    for (const row of rows) {
-      await this.announce(row.id);
-    }
+    return result;
   };
 }
