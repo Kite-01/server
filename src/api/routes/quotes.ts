@@ -1,6 +1,6 @@
 import { Digits, ChainAddress, UuidIdParams, PageQuery, Uuid } from "../schema";
-import { QuoteService } from "../../services/Quote.service";
 import { ApiKeyScope, QuoteChannel } from "../../shared/constants";
+import { QuoteService } from "../../services/Quote.service";
 import { HttpError } from "../../shared/errors";
 import { models } from "../models";
 import { Elysia } from "elysia";
@@ -80,12 +80,7 @@ export const quoteRoutes = new Elysia({ name: "QuotesRoute" })
           }),
         ),
         meta: t.Optional(t.Record(t.String(), t.Unknown())),
-        channel: t.Optional(
-          t.Enum(QuoteChannel, {
-            description:
-              'Where the quote will be paid. An "x402" quote can only be paid through /x402/pay, needs the x402 scope, and needs x402 on for the app and chain; any other quote can\'t be paid through /x402/pay.',
-          }),
-        ),
+        channel: t.Optional(t.Enum(QuoteChannel)),
       }),
       response: {
         201: "Quote",

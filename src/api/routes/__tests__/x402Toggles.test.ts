@@ -8,18 +8,18 @@ import {
   enableChainX402,
   enableX402,
 } from "../../../test/factories";
-import { createQuoteRow } from "../../../test/transfers";
+import { app, appChain, appX402Chain, chainConfig } from "../../../db/schema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiKeyScope, FeeType, QuoteChannel } from "../../../shared/constants";
 import { client, rootCredentials } from "../../../test/api";
-import { app, appChain, appX402Chain, chainConfig } from "../../../db/schema";
-import { FeeService } from "../../../services/Fee.service";
 import { TransferService } from "../../../services/Transfer.service";
-import { resetMocks } from "../../../test/mocks";
-import { kite } from "../../../shared/kiteContract";
+import { createQuoteRow } from "../../../test/transfers";
 import { IMPLEMENTATION } from "../../../test/factories";
+import { FeeService } from "../../../services/Fee.service";
+import { resetMocks } from "../../../test/mocks";
 import { payinFor } from "../../../test/transfers";
 import { common } from "../../../shared/common";
+import { kite } from "../../../shared/kiteContract";
 import { env } from "../../../shared/env";
 import { eq } from "drizzle-orm";
 import { db } from "../../../db";
@@ -36,12 +36,15 @@ describe("x402 fees and toggles", () => {
       async (_client, _factory, struct) =>
         payinFor(common.bytes32ToUuid(struct.id)!),
     );
+
     vi.spyOn(kite, "simulateFactoryCall").mockResolvedValue({ ok: true });
     vi.spyOn(kite, "getImplementation").mockResolvedValue(IMPLEMENTATION);
 
     appId = (await createApp()).id;
     chain = await createConfiguredChain();
+
     await acceptChain(appId, chain.chain.id);
+
     key = await createApiKey(appId, {
       scopes: [
         ApiKeyScope.QuoteWrite,

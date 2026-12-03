@@ -12,9 +12,9 @@ import {
   uniqueIndex,
   foreignKey,
 } from "drizzle-orm/pg-core";
-import { QuoteChannel } from "../../../shared/constants";
-import { sql, relations } from "drizzle-orm";
 import { toEnum, toSqlList } from "../utils";
+import { sql, relations } from "drizzle-orm";
+import { QuoteChannel } from "../../../shared/constants";
 import { paymentLink } from "../paymentLink";
 import { customer } from "../customer";
 import { quoteFee } from "../quoteFee";

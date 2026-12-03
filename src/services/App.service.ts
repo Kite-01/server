@@ -3,15 +3,14 @@ import {
   searchPattern,
   type WithPageInput,
 } from "../shared/pagination";
-import { and, asc, eq, isNull, desc, count, ilike } from "drizzle-orm";
 import { app, appChain, appX402Chain, chain as chainTable } from "../db/schema";
-import { HttpError } from "../shared/errors";
 import { x402AccessService, x402Errors, chainName } from "./x402Access.service";
-import { env } from "../shared/env";
+import { and, asc, eq, isNull, desc, count, ilike } from "drizzle-orm";
 import { AppError, NotFoundError } from "../shared/errors";
 import { whyCantReceive } from "../shared/recipients";
 import { PayoutService } from "./Payout.service";
 import { ChainService } from "./Chain.service";
+import { HttpError } from "../shared/errors";
 import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
 import { db } from "../db";
@@ -34,23 +33,19 @@ const appChainColumns = {
 
 export class AppService {
   private toApp = (row: AppRow) => {
-    return { ...row, x402Chains: row.x402Chains.map((item) => item.chainId) };
+    return {
+      ...row,
+      x402Chains: row.x402Chains.map((item) => item.chainId),
+    };
   };
 
   private withX402Chains = {
-    x402Chains: { columns: { chainId: true } },
+    x402Chains: {
+      columns: {
+        chainId: true,
+      },
+    },
   } as const;
-
-  private assertPayoutMin = (payoutMinAmount: Maybe<string>) => {
-    if (payoutMinAmount === undefined || payoutMinAmount === null) return;
-
-    const floor = env.KITE_PAYOUT_MIN_USD;
-    if (Number(payoutMinAmount) < floor) {
-      throw new AppError(
-        `The payout minimum can't be below Kite's floor of $${floor}`,
-      );
-    }
-  };
 
   private reload = async (appId: string, includeDeleted = false) => {
     const row = await db.query.app.findFirst({
@@ -94,7 +89,6 @@ export class AppService {
     input: Omit<typeof app.$inferInsert, "x402Enabled" | "deletedAt">,
   ) => {
     await this.assertPayout(input);
-    this.assertPayoutMin(input.payoutMinAmount);
 
     const [row] = await db.insert(app).values(input).returning();
     return { ...row, x402Chains: [] as string[] };
@@ -112,7 +106,6 @@ export class AppService {
         | "privacyPolicyUrl"
         | "payoutAsset"
         | "payoutAddress"
-        | "payoutMinAmount"
       >
     >,
   ) => {
@@ -120,7 +113,6 @@ export class AppService {
     if (!current) return undefined;
 
     await this.assertPayout(update, current);
-    this.assertPayoutMin(update.payoutMinAmount);
 
     const [row] = await db
       .update(app)

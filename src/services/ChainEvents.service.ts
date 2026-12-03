@@ -1,15 +1,15 @@
-import { db, dbWithTransaction } from "../db";
-import { chain, event, kv } from "../db/schema";
 import {
   ChainStatesKvKey,
   ChainStatus,
   KeyType,
   WebhookCategory,
 } from "../shared/constants";
-import { chainStatusOf } from "./x402Access.service";
+import { db, dbWithTransaction } from "../db";
 import { getSupportedChains } from "../shared/chains";
-import { Chains } from "../shared/chains/registry";
+import { chain, event, kv } from "../db/schema";
+import { chainStatusOf } from "./x402Access.service";
 import { Scheduler } from "../shared/scheduler";
+import { Chains } from "../shared/chains/registry";
 import { eq } from "drizzle-orm";
 
 type Announced = Record<string, { status: ChainStatus; changes: number }>;
@@ -35,7 +35,9 @@ export class ChainEventsService {
         with: { config: { with: { settlementToken: true } } },
       });
 
-      if (!row) return null;
+      if (!row) {
+        return null;
+      }
 
       const current = chainStatusOf(row);
       const last = announced[chainId];
@@ -59,7 +61,9 @@ export class ChainEventsService {
         status = ChainStatus.Deleted;
       }
 
-      if (!status) return null;
+      if (!status) {
+        return null;
+      }
 
       const changes = (last?.changes ?? 0) + 1;
       announced[chainId] = { status, changes };

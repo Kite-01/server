@@ -37,11 +37,7 @@ export class Scope {
       .where(eq(table.id, id))
       .limit(1);
 
-    // system rows (no app) are only reached through their own root routes
-    if (!row?.appId) {
-      throw new HttpError(404, "NotFound", resource);
-    }
-
+    if (!row?.appId) throw new HttpError(404, "NotFound", resource);
     return row.appId;
   };
 }

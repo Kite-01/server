@@ -36,18 +36,7 @@ const Fields = {
     t.String({ minLength: 1, maxLength: 256 }),
     t.Null(),
   ]),
-  payoutMinAmount: t.Union([
-    t.String({
-      pattern: "^(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,6})?$",
-      description:
-        "In USD. Payments worth less settle to the app's address on the chain they were paid on instead of being paid out through NEAR Intents. Can't be below Kite's floor; null leaves only Kite's floor.",
-    }),
-    t.Null(),
-  ]),
 };
-
-const X402Docs =
-  "x402 runs for a payment only when all four levels are on: the chain (root), the app (root), the chain in the app's allowed list (root) and the app's own switch on that chain. Turning the app off or removing a chain leaves the app's own switch as it is, so its earlier choice comes back if access returns.";
 
 const ChainParams = t.Object({ chainId: Uuid });
 const AppParams = t.Object({ appId: Uuid });
@@ -236,7 +225,8 @@ export const appRoutes = new Elysia({ name: "AppsRoute" })
         operationId: "apps.updateChain",
         tags: ["Apps"],
         summary: "Accept x402 on a chain, or stop",
-        description: `Turning x402 on answers 403 when the app isn't enabled for x402 or the chain isn't in its allowed list. ${X402Docs}`,
+        description:
+          "Turning x402 on answers 403 when the app isn't enabled for x402 or the chain isn't in its allowed list",
       },
     },
   )
@@ -260,7 +250,7 @@ export const appRoutes = new Elysia({ name: "AppsRoute" })
         security: [{ rootKey: [] }],
         tags: ["Apps"],
         summary: "Let an app use x402, or stop",
-        description: X402Docs,
+        description: "Let's the root key give (or stop) an app access to x402",
       },
     },
   )
@@ -278,7 +268,8 @@ export const appRoutes = new Elysia({ name: "AppsRoute" })
         security: [{ rootKey: [] }],
         tags: ["Apps"],
         summary: "Allow an app to accept x402 on a chain",
-        description: `Idempotent. The chain doesn't have to be one of the app's chains yet. ${X402Docs}`,
+        description:
+          "Idempotent. The chain doesn't have to be one of the app's chains yet.",
       },
     },
   )
@@ -296,7 +287,7 @@ export const appRoutes = new Elysia({ name: "AppsRoute" })
         security: [{ rootKey: [] }],
         tags: ["Apps"],
         summary: "Stop allowing an app to accept x402 on a chain",
-        description: `Idempotent. ${X402Docs}`,
+        description: "Idempotent.",
       },
     },
   )

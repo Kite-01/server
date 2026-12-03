@@ -86,12 +86,7 @@ export const overviewRoutes = new Elysia({
     {
       query: t.Object({
         category: t.Optional(t.Enum(WebhookCategory)),
-        system: t.Optional(
-          t.Boolean({
-            description:
-              "With the root key and no app: list system events (such as Chain) instead of apps' events",
-          }),
-        ),
+        system: t.Optional(t.Boolean()),
         ...PageQuery,
       }),
       response: {

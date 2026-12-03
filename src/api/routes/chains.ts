@@ -128,11 +128,11 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
     async ({ params, body }) => {
       const found = await chainService.getChainById(params.id);
       if (!found) throw new HttpError(404, "NotFound", "Chain not found");
+
       const { config: _config, ...current } = found;
 
-      if (body.x402Enabled !== undefined) {
+      if (body.x402Enabled !== undefined)
         await chainService.setChainX402(params.id, body.x402Enabled);
-      }
 
       const chain =
         body.isActive === undefined
@@ -150,12 +150,7 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
       parse: "json",
       body: t.Object({
         isActive: t.Optional(t.Boolean()),
-        x402Enabled: t.Optional(
-          t.Boolean({
-            description:
-              "Kite's chain-level x402 switch, without touching the rest of the config. The chain must be configured.",
-          }),
-        ),
+        x402Enabled: t.Optional(t.Boolean()),
       }),
       response: {
         200: "Chain",

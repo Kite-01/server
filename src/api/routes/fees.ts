@@ -1,12 +1,12 @@
 import { Digits, ChainAddress, UuidIdParams, PageQuery, Uuid } from "../schema";
 import { ApiKeyScope, FeeType, QuoteChannel } from "../../shared/constants";
+import { type TSchema } from "@sinclair/typebox";
 import { FeeService } from "../../services/Fee.service";
 import { HttpError } from "../../shared/errors";
 import { models } from "../models";
 import { Elysia } from "elysia";
 import { Auth } from "../middlewares/auth";
 import { t } from "../schema";
-import { type TSchema } from "@sinclair/typebox";
 
 const feeService = new FeeService();
 

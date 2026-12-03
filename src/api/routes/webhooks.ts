@@ -44,8 +44,6 @@ const WebhookBody = t.Object({
   ),
 });
 
-const notFound = () => new HttpError(404, "NotFound", "Webhook not found");
-
 const withoutSigningKey = <T extends { signingKey: string }>({
   signingKey: _signingKey,
   ...rest
@@ -164,7 +162,7 @@ export const webhookRoutes = new Elysia({ name: "WebhooksRoute" })
     async ({ params, body }) => {
       const webhook = await webhookService.updateWebhook(null, params.id, body);
 
-      if (!webhook) throw notFound();
+      if (!webhook) throw new HttpError(404, "NotFound", "Webhook not found");
       return withoutSigningKey(webhook);
     },
     {
@@ -188,7 +186,7 @@ export const webhookRoutes = new Elysia({ name: "WebhooksRoute" })
     async ({ params }) => {
       const webhook = await webhookService.deleteWebhook(null, params.id);
 
-      if (!webhook) throw notFound();
+      if (!webhook) throw new HttpError(404, "NotFound", "Webhook not found");
       return withoutSigningKey(webhook);
     },
     {
@@ -214,7 +212,9 @@ export const webhookRoutes = new Elysia({ name: "WebhooksRoute" })
         query,
       );
 
-      if (!deliveries) throw notFound();
+      if (!deliveries)
+        throw new HttpError(404, "NotFound", "Webhook not found");
+
       return deliveries;
     },
     {

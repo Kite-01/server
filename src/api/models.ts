@@ -57,20 +57,8 @@ const App = t.Object(
     privacyPolicyUrl: Nullable(t.String()),
     payoutAsset: Nullable(t.String()),
     payoutAddress: Nullable(t.String()),
-    payoutMinAmount: Nullable(
-      t.String({
-        description:
-          "Payments worth less than this many USD aren't paid out through NEAR Intents; they settle to the app's address on the chain they were paid on. Kite's own floor applies when it's higher.",
-      }),
-    ),
-    x402Enabled: t.Boolean({
-      description:
-        "Set with the root key: whether this app may take x402 payments at all",
-    }),
-    x402Chains: t.Array(Uuid, {
-      description:
-        "Set with the root key: the chains this app may accept x402 on. Turning the app off or removing a chain keeps each chain's own x402Enabled choice, which comes back if access returns.",
-    }),
+    x402Enabled: t.Boolean(),
+    x402Chains: t.Array(Uuid),
     deletedAt: Nullable(Timestamp),
     createdAt: Timestamp,
     updatedAt: Timestamp,
@@ -82,14 +70,8 @@ const AppChain = t.Object(
   {
     chainId: Uuid,
     address: ChainAddress,
-    x402Allowed: t.Boolean({
-      description:
-        "Whether the root key allows this app to accept x402 on this chain, and the app may use x402 at all",
-    }),
-    x402Enabled: t.Boolean({
-      description:
-        "The app's own choice to accept x402 on this chain; x402 runs only when it's on, x402Allowed is true and Kite supports x402 on the chain",
-    }),
+    x402Allowed: t.Boolean(),
+    x402Enabled: t.Boolean(),
     createdAt: Timestamp,
     updatedAt: Timestamp,
   },
@@ -669,10 +651,7 @@ const SystemInfo = t.Object(
   {
     version: t.String(),
     demo: t.Boolean(),
-    payoutMinUsd: t.Number({
-      description:
-        "Kite's payout minimum in USD: smaller payments settle to the app's address instead of through NEAR Intents",
-    }),
+    payoutMinUsd: t.Number(),
     operators: t.Array(
       t.Object({
         chainType: t.Enum(ChainType),
