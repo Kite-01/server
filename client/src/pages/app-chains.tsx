@@ -103,7 +103,7 @@ export const AppChains = () => {
 
   const supported = useSupportedChains();
   const hasPayout = !!app.data?.payoutChainId;
-  const noPayout = (chain: ConfiguredChain) => hasPayout && !chain.cctpPayout;
+  const noPayout = (chain: ConfiguredChain) => hasPayout && !chain.CCTPPayout;
   // with a payout set, chains that pay out come first
   const rows = chains.data?.data && [
     ...chains.data.data.filter((chain) => !noPayout(chain)),

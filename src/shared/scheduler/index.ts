@@ -137,13 +137,13 @@ export class Scheduler {
     await boss.createQueue(Queue.OperatorForward, OnchainJobQueue);
     await boss.createQueue(Queue.UntrackTransfer, OnchainJobQueue);
     await boss.createQueue(Queue.PayoutMint, OnchainJobQueue);
-    // Standard Transfer waits for finality: seconds on some chains, ~20 minutes on others
     await boss.createQueue(Queue.PayoutAttest, {
       ...OnchainJobQueue,
       retryLimit: 60,
       retryDelay: 15,
       retryDelayMax: 5 * OneMinute,
     });
+
     await boss.createQueue(Queue.TransferSweep, {
       policy: "stately",
       retryLimit: 0,

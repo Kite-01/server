@@ -32,7 +32,7 @@ export type AppChain = {
   address: string;
   x402Allowed: boolean;
   x402Enabled: boolean;
-  cctpPayout: boolean;
+  CCTPPayout: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -103,7 +103,7 @@ export type ChainWithConfig = {
     usdc: string;
     forwarder?: string;
   } | null;
-  cctpPayout: boolean;
+  CCTPPayout: boolean;
   noPayoutReason: 'NoPayoutSet' | 'NoCctpRoute' | 'SettlementTokenNotUsdc';
 };
 
@@ -116,7 +116,7 @@ export type ConfiguredChain = {
   icon: string;
   settlementToken: Token;
   usdPeggedToken: Token;
-  cctpPayout: boolean;
+  CCTPPayout: boolean;
 };
 
 export type ConfiguredChainList = {
@@ -143,7 +143,7 @@ export type SupportedChain = {
   /**
    * Whether Kite can pay out from the chain through CCTP
    */
-  cctpPayout: boolean;
+  CCTPPayout: boolean;
   cctpDomain: number | null;
 };
 

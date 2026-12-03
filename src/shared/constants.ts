@@ -204,8 +204,7 @@ export const x402_MaxTimeoutSeconds = 120;
 export const x402_MinTimeoutSeconds = 15;
 export const x402_SettlementReserveSeconds = 30;
 export const x402_SettlementLeaseSeconds = 3 * OneMinute;
-// paying a fresh deposit address creates its token balance entry: ~443k stroops on mainnet
-export const x402_StellarMaxFeeStroops = 1_000_000;
+export const x402_StellarMaxFeeStroops = 1_000_000; // paying a fresh deposit address creates its token balance entry: ~443k stroops on mainnet
 
 export const KiteContractEventTopics = (
   [
@@ -215,8 +214,8 @@ export const KiteContractEventTopics = (
     "ExcessRefunded",
     "Recovered",
     "Initialized",
-    "CctpBurned",
-    "CctpFailed",
+    "CCTPBurned",
+    "CCtpFailed",
   ] as const
 ).map((name) => common.eventTopicFromAbi(Kite__factory.abi, name)!);
 

@@ -51,7 +51,7 @@ type ChainBase = {
   descriptors?: Record<string, unknown>;
 };
 
-export type CctpContracts = {
+export type CCTPContracts = {
   tokenMessenger: string;
   messageTransmitter: string;
   usdc: string;
@@ -76,7 +76,7 @@ export type EvmChain = ChainBase & {
     /**
      * @see https://developers.circle.com/cctp/references/contract-addresses
      */
-    CCTP?: CctpContracts;
+    CCTP?: CCTPContracts;
   };
 };
 
@@ -107,7 +107,9 @@ export type StellarChain = ChainBase & {
     /**
      * @see https://developers.circle.com/cctp/references/stellar-contracts
      */
-    CCTP?: CctpContracts & { forwarder: string };
+    CCTP?: CCTPContracts & {
+      forwarder: string;
+    };
   };
 };
 
@@ -130,6 +132,10 @@ const icon = (folder: string) => {
 };
 
 export const Chains: Record<Caip2Id, Chain> = {
+  /**
+   *
+   * MAINNETS
+   */
   "eip155:1": {
     caip2Id: "eip155:1",
     type: ChainType.Evm,
@@ -147,7 +153,9 @@ export const Chains: Record<Caip2Id, Chain> = {
       TrustWallet: "ethereum",
       Alchemy: "ETH_MAINNET",
       QuickNode: "ethereum-mainnet",
-      CCTP: { domain: 0 },
+      CCTP: {
+        domain: 0,
+      },
     },
     contracts: {
       multicall3: mainnet.contracts.multicall3,
@@ -180,7 +188,9 @@ export const Chains: Record<Caip2Id, Chain> = {
       TrustWallet: "optimism",
       Alchemy: "OPT_MAINNET",
       QuickNode: "optimism-mainnet",
-      CCTP: { domain: 2 },
+      CCTP: {
+        domain: 2,
+      },
     },
     contracts: {
       multicall3: optimism.contracts.multicall3,
@@ -245,7 +255,9 @@ export const Chains: Record<Caip2Id, Chain> = {
       TrustWallet: "polygon",
       Alchemy: "MATIC_MAINNET",
       QuickNode: "polygon-mainnet",
-      CCTP: { domain: 7 },
+      CCTP: {
+        domain: 7,
+      },
     },
     contracts: {
       multicall3: polygon.contracts.multicall3,
@@ -305,7 +317,9 @@ export const Chains: Record<Caip2Id, Chain> = {
       TrustWallet: "base",
       Alchemy: "BASE_MAINNET",
       QuickNode: "base-mainnet",
-      CCTP: { domain: 6 },
+      CCTP: {
+        domain: 6,
+      },
     },
     contracts: {
       multicall3: base.contracts.multicall3,
@@ -338,7 +352,9 @@ export const Chains: Record<Caip2Id, Chain> = {
       TrustWallet: "arbitrum",
       Alchemy: "ARB_MAINNET",
       QuickNode: "arbitrum-mainnet",
-      CCTP: { domain: 3 },
+      CCTP: {
+        domain: 3,
+      },
     },
     contracts: {
       multicall3: arbitrum.contracts.multicall3,
@@ -371,7 +387,9 @@ export const Chains: Record<Caip2Id, Chain> = {
       TrustWallet: "monad",
       Alchemy: "MONAD_MAINNET",
       QuickNode: "monad-mainnet",
-      CCTP: { domain: 15 },
+      CCTP: {
+        domain: 15,
+      },
     },
     contracts: {
       multicall3: monad.contracts.multicall3,
@@ -429,7 +447,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "UNICHAIN_MAINNET",
       QuickNode: "unichain-mainnet",
-      CCTP: { domain: 10 },
+      CCTP: {
+        domain: 10,
+      },
     },
     contracts: {
       multicall3: unichain.contracts.multicall3,
@@ -462,7 +482,9 @@ export const Chains: Record<Caip2Id, Chain> = {
       TrustWallet: "arc",
       Alchemy: "ARC_MAINNET",
       QuickNode: "arc-mainnet",
-      CCTP: { domain: 26 },
+      CCTP: {
+        domain: 26,
+      },
     },
     contracts: {
       multicall3: arc.contracts.multicall3,
@@ -522,7 +544,9 @@ export const Chains: Record<Caip2Id, Chain> = {
       TrustWallet: "avalanchec",
       Alchemy: "AVAX_MAINNET",
       QuickNode: "avalanche-mainnet",
-      CCTP: { domain: 1 },
+      CCTP: {
+        domain: 1,
+      },
     },
     contracts: {
       multicall3: avalanche.contracts.multicall3,
@@ -587,7 +611,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     descriptors: {
       TrustWallet: "stellar",
-      CCTP: { domain: 27 },
+      CCTP: {
+        domain: 27,
+      },
     },
     contracts: {
       nativeToken: "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
@@ -602,6 +628,10 @@ export const Chains: Record<Caip2Id, Chain> = {
       },
     },
   },
+  /**
+   *
+   * TESTNETS
+   */
   "eip155:11155111": {
     caip2Id: "eip155:11155111",
     type: ChainType.Evm,
@@ -619,7 +649,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "ETH_SEPOLIA",
       QuickNode: "ethereum-sepolia",
-      CCTP: { domain: 0 },
+      CCTP: {
+        domain: 0,
+      },
     },
     contracts: {
       multicall3: sepolia.contracts.multicall3,
@@ -652,7 +684,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "MONAD_TESTNET",
       QuickNode: "monad-testnet",
-      CCTP: { domain: 15 },
+      CCTP: {
+        domain: 15,
+      },
     },
     contracts: {
       multicall3: monadTestnet.contracts.multicall3,
@@ -693,7 +727,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "BASE_SEPOLIA",
       QuickNode: "base-sepolia",
-      CCTP: { domain: 6 },
+      CCTP: {
+        domain: 6,
+      },
     },
     contracts: {
       multicall3: baseSepolia.contracts.multicall3,
@@ -725,7 +761,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "ARB_SEPOLIA",
       QuickNode: "arbitrum-sepolia",
-      CCTP: { domain: 3 },
+      CCTP: {
+        domain: 3,
+      },
     },
     contracts: {
       multicall3: arbitrumSepolia.contracts.multicall3,
@@ -757,7 +795,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "OPT_SEPOLIA",
       QuickNode: "optimism-sepolia",
-      CCTP: { domain: 2 },
+      CCTP: {
+        domain: 2,
+      },
     },
     contracts: {
       multicall3: optimismSepolia.contracts.multicall3,
@@ -818,7 +858,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     nativeCurrency: polygonAmoy.nativeCurrency,
     descriptors: {
       Alchemy: "MATIC_AMOY",
-      CCTP: { domain: 7 },
+      CCTP: {
+        domain: 7,
+      },
     },
     contracts: {
       multicall3: polygonAmoy.contracts.multicall3,
@@ -883,7 +925,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "ARC_TESTNET",
       QuickNode: "arc-testnet",
-      CCTP: { domain: 26 },
+      CCTP: {
+        domain: 26,
+      },
     },
     contracts: {
       multicall3: arcTestnet.contracts.multicall3,
@@ -947,7 +991,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "UNICHAIN_SEPOLIA",
       QuickNode: "unichain-sepolia",
-      CCTP: { domain: 10 },
+      CCTP: {
+        domain: 10,
+      },
     },
     contracts: {
       multicall3: unichainSepolia.contracts.multicall3,
@@ -1004,7 +1050,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "AVAX_FUJI",
       QuickNode: "avalanche-fuji",
-      CCTP: { domain: 1 },
+      CCTP: {
+        domain: 1,
+      },
     },
     contracts: {
       multicall3: avalancheFuji.contracts.multicall3,
@@ -1123,7 +1171,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     descriptors: {
       TrustWallet: "stellar",
-      CCTP: { domain: 27 },
+      CCTP: {
+        domain: 27,
+      },
     },
     contracts: {
       nativeToken: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",

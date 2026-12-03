@@ -107,10 +107,10 @@ const PayoutFields = ({
   const name = (caip2Id: string) =>
     supported.data?.find((chain) => chain.caip2Id === caip2Id)?.name ?? caip2Id;
   const payoutChains = (chains.data ?? []).filter(
-    (chain) => chain.status === "Live" && chain.cctpPayout,
+    (chain) => chain.status === "Live" && chain.CCTPPayout,
   );
   const local = (appChains.data?.data ?? [])
-    .filter((row) => !row.cctpPayout)
+    .filter((row) => !row.CCTPPayout)
     .map((row) => chains.data?.find((chain) => chain.id === row.chainId))
     .filter((chain) => !!chain)
     .map((chain) => name(chain.caip2Id));

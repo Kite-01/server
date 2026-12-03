@@ -8,9 +8,9 @@ import {
   index,
   check,
 } from "drizzle-orm/pg-core";
-import { PayoutStatus } from "../../../shared/constants";
-import { sql, relations } from "drizzle-orm";
 import { toEnum, toSqlList } from "../utils";
+import { sql, relations } from "drizzle-orm";
+import { PayoutStatus } from "../../../shared/constants";
 import { transfer } from "../transfer";
 import { chain } from "../chain";
 

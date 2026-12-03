@@ -31,10 +31,7 @@ const Fields = {
   websiteUrl: Url,
   termsOfServiceUrl: Url,
   privacyPolicyUrl: Url,
-  payoutChainId: t.Union([Uuid, t.Null()], {
-    description:
-      "The chain payments are paid out to through CCTP. Set with payoutAddress; null on both removes the payout",
-  }),
+  payoutChainId: t.Union([Uuid, t.Null()]),
   payoutAddress: t.Union([ChainAddress, t.Null()]),
 };
 

@@ -520,8 +520,8 @@ const CctpCard = ({ chain }: { chain: ChainWithConfig }) => {
     <Card className="max-w-2xl space-y-3 p-6 text-sm">
       <p className="font-medium">
         CCTP payout{" "}
-        <Badge variant={chain.cctpPayout ? "success" : "neutral"}>
-          {chain.cctpPayout ? "Pays out" : "No"}
+        <Badge variant={chain.CCTPPayout ? "success" : "neutral"}>
+          {chain.CCTPPayout ? "Pays out" : "No"}
         </Badge>
       </p>
       {chain.noPayoutReason && (

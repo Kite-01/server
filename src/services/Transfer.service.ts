@@ -36,8 +36,6 @@ import {
   searchPattern,
   type WithPageInput,
 } from "../shared/pagination";
-import { db, dbWithTransaction, type DatabaseOrTransaction } from "../db";
-import { formatUnits, getAddress, zeroAddress, type Hex } from "viem";
 import {
   and,
   asc,
@@ -51,17 +49,12 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import { OperatorForwardService } from "./OperatorForward.service";
-import { type OnchainNotifier } from "../sdks/interfaces/OnchainNotifier";
-import { PaymentLinkService } from "./PaymentLink.service";
-import { runProviderMethod } from "../shared/providers";
 import {
   getNearActor,
   getOnchainActor,
   getStellarActor,
   getGnoActor,
 } from "../shared/onchainActor";
-import { whyCantReceive } from "../shared/recipients";
 import {
   kiteStellar,
   StellarKiteErrors,
@@ -69,10 +62,6 @@ import {
   type StellarKiteStatus,
   type StellarKiteTransfer,
 } from "../shared/kiteStellarContract";
-import { StellarSimulationError } from "../sdks/StellarActor";
-import { GnoCallError } from "../sdks/GnoActor";
-import { kiteGno, type GnoKiteTransfer } from "../shared/kiteGnoContract";
-import { isStellarMuxed } from "../shared/stellarAddress";
 import {
   Address as StellarAddress,
   nativeToScVal,
@@ -86,13 +75,6 @@ import {
   type NearKiteStatus,
   type NearKiteTransfer,
 } from "../shared/kiteNearContract";
-import { AppService } from "./App.service";
-import { ChainService } from "./Chain.service";
-import { PayoutService } from "./Payout.service";
-import { TokenService } from "./Token.service";
-import { QuoteService } from "./Quote.service";
-import { KvService } from "./Kv.service";
-import { Scheduler } from "../shared/scheduler";
 import {
   getChain,
   getEvmChain,
@@ -100,10 +82,28 @@ import {
   getStellarChain,
   getGnoChain,
 } from "../shared/chains";
+import { db, dbWithTransaction, type DatabaseOrTransaction } from "../db";
+import { formatUnits, getAddress, zeroAddress, type Hex } from "viem";
+import { buildCCTPLeg, noPayoutReason, type CCTPLeg } from "../shared/cctp";
+import { kiteGno, type GnoKiteTransfer } from "../shared/kiteGnoContract";
+import { OperatorForwardService } from "./OperatorForward.service";
+import { StellarSimulationError } from "../sdks/StellarActor";
+import { type OnchainNotifier } from "../sdks/interfaces/OnchainNotifier";
+import { PaymentLinkService } from "./PaymentLink.service";
+import { runProviderMethod } from "../shared/providers";
+import { isStellarMuxed } from "../shared/stellarAddress";
+import { whyCantReceive } from "../shared/recipients";
+import { PayoutService } from "./Payout.service";
+import { GnoCallError } from "../sdks/GnoActor";
+import { ChainService } from "./Chain.service";
+import { TokenService } from "./Token.service";
+import { QuoteService } from "./Quote.service";
+import { AppService } from "./App.service";
+import { Scheduler } from "../shared/scheduler";
+import { KvService } from "./Kv.service";
 import { common } from "../shared/common";
 import { kite } from "../shared/kiteContract";
 import { omit } from "lodash";
-import { buildCctpLeg, noPayoutReason, type CctpLeg } from "../shared/cctp";
 
 type PrepareTransferInput = {
   transferId: string;
@@ -112,17 +112,29 @@ type PrepareTransferInput = {
     expiresAt: Date;
     uniswapPoolFeeTier: number | null;
     swapPool: string | null;
-    sourceToken: { id: string; address: string };
-    targetToken: { id: string; address: string };
-    fees: Array<{ id: string; feeAddress: string; amount: bigint }>;
-    chain: { caip2Id: Caip2Id };
+    sourceToken: {
+      id: string;
+      address: string;
+    };
+    targetToken: {
+      id: string;
+      address: string;
+    };
+    fees: Array<{
+      id: string;
+      feeAddress: string;
+      amount: bigint;
+    }>;
+    chain: {
+      caip2Id: Caip2Id;
+    };
   };
   config: typeof chainConfig.$inferSelect;
   settlementRecipient: string;
   refundAddress: string;
   minAmountOut: bigint;
   track: boolean;
-  cctp: CctpLeg | null;
+  cctp: CCTPLeg | null;
 };
 
 type PreparedTransfer = {
@@ -134,10 +146,6 @@ type PreparedTransfer = {
 };
 
 const NearFactoryCallGas = 300_000_000_000_000n;
-const NearDeployGas = 100_000_000_000_000n;
-const NearRegisterCallGas = 50_000_000_000_000n;
-const NearRegisterGas = 10_000_000_000_000n;
-const NearSettleAttempts = 3;
 
 export class TransferService {
   private sdkOptions = async (): Promise<SdkOptions> => {
@@ -258,8 +266,6 @@ export class TransferService {
       return [];
     }
 
-    const options = await this.sdkOptions();
-
     const firstAccepting = async (
       track: (provider: Provider) => Promise<unknown>,
     ) => {
@@ -277,6 +283,7 @@ export class TransferService {
       throw error;
     };
 
+    const options = await this.sdkOptions();
     const trackedBy = await Promise.all([
       firstAccepting((provider) =>
         runProviderMethod<OnchainNotifier, "trackAddressActivity">(
@@ -313,7 +320,7 @@ export class TransferService {
         row.id,
         row.status,
         TransferStatus.Failed,
-        `Settlement failed (${reason}); funds held for manual resolution because the x402 payment was accepted`,
+        `Settlement failed (${reason}); funds held for manual resolution`,
       );
 
       return;
@@ -340,13 +347,20 @@ export class TransferService {
         transaction,
       );
 
-      if (moved)
+      if (moved) {
         await Scheduler.enqueueRefund(row.id, dbWithTransaction(transaction));
+      }
     });
   };
 
   private reconcileClosedTransfer = async (
-    ctx: { row: { id: string; status: TransferStatus; payinAddress: string } },
+    ctx: {
+      row: {
+        id: string;
+        status: TransferStatus;
+        payinAddress: string;
+      };
+    },
     status: string | null,
   ) => {
     if (status === "Settled") {
@@ -413,7 +427,8 @@ export class TransferService {
     destinationAddress: string,
     useGasSponsor = true,
   ) => {
-    if (await this.isNearTransfer(transferId)) {
+    const _isNearTransfer = await this.isNearTransfer(transferId);
+    if (_isNearTransfer) {
       return this.recoverNearToken(
         transferId,
         tokenAddress,
@@ -421,7 +436,8 @@ export class TransferService {
       );
     }
 
-    if (await this.isStellarTransfer(transferId)) {
+    const _isStellarTransfer = await this.isStellarTransfer(transferId);
+    if (_isStellarTransfer) {
       return this.recoverStellarToken(
         transferId,
         tokenAddress,
@@ -429,7 +445,8 @@ export class TransferService {
       );
     }
 
-    if (await this.isGnoTransfer(transferId)) {
+    const _isGnoTransfer = await this.isGnoTransfer(transferId);
+    if (_isGnoTransfer) {
       return this.recoverGnoToken(transferId, tokenAddress, destinationAddress);
     }
 
@@ -441,9 +458,7 @@ export class TransferService {
     );
 
     if (balance === 0n) {
-      return {
-        status: "empty",
-      } as const;
+      return { status: "empty" as const };
     }
 
     const data = kite.factory.recover(
@@ -461,22 +476,19 @@ export class TransferService {
 
     if (!simulation.ok) {
       return {
-        status: "failed",
+        status: "failed" as const,
         failure: simulation,
-      } as const;
+      };
     }
 
     const receipt = await this.sendFactoryCall(ctx, data, useGasSponsor);
-
     await this.triggerCallbackFromReceipt(
       ctx.caip2Id,
       ctx.row.payinAddress,
       receipt,
     );
 
-    return {
-      status: "sent",
-    } as const;
+    return { status: "sent" as const };
   };
 
   transitionTransferStatus = async (
@@ -544,7 +556,9 @@ export class TransferService {
 
       const transfer_ = await transaction.query.transfer.findFirst({
         where: eq(transfer.id, transferId),
-        columns: { trackedBy: false },
+        columns: {
+          trackedBy: false,
+        },
         with: {
           quote: {
             with: {
@@ -611,6 +625,7 @@ export class TransferService {
         { caip2Id, address },
         options,
       );
+
       await runProviderMethod<OnchainNotifier, "untrackKiteContractEvent">(
         [provider],
         "untrackKiteContractEvent",
@@ -689,8 +704,10 @@ export class TransferService {
       quote_.uniswapPoolFeeTier === 0
         ? chain.contracts.Uniswap?.UniswapV2Router02
         : chain.contracts.Uniswap?.SwapRouter02;
-    if (!isSameToken && !router)
+
+    if (!isSameToken && !router) {
       throw new AppError("This chain has no swap router");
+    }
 
     const client = await onchainActor.publicClient(
       caip2Id,
@@ -773,8 +790,9 @@ export class TransferService {
 
     const isSameToken = quote_.sourceToken.id === quote_.targetToken.id;
     const dcl = chain.contracts.Rhea?.dcl;
-    if (!isSameToken && (!dcl || !quote_.swapPool))
+    if (!isSameToken && (!dcl || !quote_.swapPool)) {
       throw new AppError("This chain has no swap route for this token");
+    }
 
     const implementation = await actor.view<string>(
       caip2Id,
@@ -810,7 +828,9 @@ export class TransferService {
     });
 
     const error = kiteNear.validateTransferInput(struct);
-    if (error) throw new AppError(error);
+    if (error) {
+      throw new AppError(error);
+    }
 
     const payinAddress = kiteNear.predictAddress(factory, struct);
     const derived = await actor.view<string>(
@@ -820,16 +840,14 @@ export class TransferService {
       { transfer: struct },
       rpcUrls,
     );
+
     if (derived !== payinAddress) {
       throw new AppError(
         `The Kite factory derives ${derived} for this transfer, not ${payinAddress}`,
       );
     }
 
-    // Nothing is deployed until there's a payment. A token can only be sent to a registered
-    // account, so the predicted one is registered on the pay-in token; native NEAR needs nothing.
     if (struct.pay_in !== "Native") {
-      // the token's own minimum, so it has nothing to refund
       const bounds = await actor.view<{ min: string }>(
         caip2Id,
         struct.pay_in.Token,
@@ -845,7 +863,7 @@ export class TransferService {
           method: "register",
           args: { transfer: struct },
           deposit: BigInt(bounds.min),
-          gas: NearRegisterCallGas,
+          gas: 50_000_000_000_000n,
         },
         rpcUrls,
       );
@@ -883,6 +901,7 @@ export class TransferService {
       config.kiteFactoryAddress,
       struct,
     );
+
     if (predicted !== row.payinAddress) {
       throw new TransferStructMismatchError(
         row.id,
@@ -904,13 +923,14 @@ export class TransferService {
   private nearBalance = async (
     ctx: Awaited<ReturnType<TransferService["getNearTransfer"]>>,
     token: string,
-  ) =>
-    this.nearPayinBalance(
+  ) => {
+    return this.nearPayinBalance(
       ctx.caip2Id,
       token,
       ctx.row.payinAddress,
       ctx.struct.implementation,
     );
+  };
 
   private nearPayinBalance = async (
     caip2Id: Caip2Id,
@@ -967,7 +987,7 @@ export class TransferService {
         method: "deploy",
         args: { transfer: ctx.struct },
         deposit: BigInt(deposit),
-        gas: NearDeployGas,
+        gas: 100_000_000_000_000n,
       },
       ctx.rpcUrls,
     );
@@ -993,6 +1013,7 @@ export class TransferService {
     }
 
     const { row } = ctx;
+
     const to = ctx.struct.refund_account;
     const { symbol, decimals } = row.quote.sourceToken;
 
@@ -1097,6 +1118,7 @@ export class TransferService {
     ]);
 
     const payIn = kiteNear.payInToken(ctx.struct);
+
     if (
       payIn !== NearNativeToken &&
       (await this.nearBalance(ctx, payIn)) > BigInt(ctx.struct.amount_in)
@@ -1114,6 +1136,7 @@ export class TransferService {
     const accounts = [...new Set(recipients)];
 
     const unregistered: string[] = [];
+
     for (const account of accounts) {
       const balance = await ctx.actor.view<unknown>(
         ctx.caip2Id,
@@ -1122,10 +1145,15 @@ export class TransferService {
         { account_id: account },
         ctx.rpcUrls,
       );
-      if (!balance) unregistered.push(account);
+
+      if (!balance) {
+        unregistered.push(account);
+      }
     }
 
-    if (!unregistered.length) return;
+    if (!unregistered.length) {
+      return;
+    }
 
     const bounds = await ctx.actor.view<{ min: string }>(
       ctx.caip2Id,
@@ -1142,7 +1170,7 @@ export class TransferService {
         method: "storage_deposit",
         args: { account_id: account, registration_only: true },
         deposit: BigInt(bounds.min),
-        gas: NearRegisterGas,
+        gas: 10_000_000_000_000n,
       })),
       ctx.rpcUrls,
     );
@@ -1228,17 +1256,19 @@ export class TransferService {
 
     await this.registerNearRecipients(ctx);
 
-    // a settlement that stops after its swap (out of gas, or the swap's output not landed
-    // yet) resumes straight away; past a few attempts it's left to the job's retry
     let stop;
-    for (let attempt = 0; attempt < NearSettleAttempts; attempt++) {
+
+    for (let attempt = 0; attempt < 3; attempt++) {
       const result = await this.sendNearFactoryCall(ctx, "settle");
       if (result.status !== "success") {
         throw new AppError(`Settlement failed: ${result.failure}`);
       }
 
       stop = result.stopped.at(-1);
-      if (!stop || stop.status !== "Executing") break;
+
+      if (!stop || stop.status !== "Executing") {
+        break;
+      }
     }
 
     if (!stop) {
@@ -1267,7 +1297,12 @@ export class TransferService {
     const row = ctx.row;
 
     const closed = this.closedReason(row);
-    if (closed) return { refunded: false, reason: closed };
+    if (closed) {
+      return {
+        refunded: false,
+        reason: closed,
+      };
+    }
 
     const status = await this.nearStatus(ctx);
     if (status === "Settled" || status === "Refunded") {
@@ -1298,7 +1333,6 @@ export class TransferService {
       kiteNear.payInToken(ctx.struct),
     );
 
-    // a swap that failed after wrapping native NEAR leaves the payment as wNEAR
     if (balance === 0n && !progress?.wrapped) {
       return {
         refunded: false,
@@ -1332,13 +1366,11 @@ export class TransferService {
     const balance = await this.nearBalance(ctx, tokenAddress);
 
     if (balance === 0n) {
-      return {
-        status: "empty",
-      } as const;
+      return { status: "empty" as const };
     }
 
-    const revert = (errorName: string) =>
-      ({
+    const revert = (errorName: string) => {
+      return {
         status: "failed",
         failure: {
           ok: false,
@@ -1346,15 +1378,19 @@ export class TransferService {
           errorName,
           message: errorName,
         },
-      }) as const;
+      } as const;
+    };
 
     const status = await this.nearStatus(ctx);
-    if (status === "Executing") return revert("InvoiceNotOpen");
+    if (status === "Executing") {
+      return revert("InvoiceNotOpen");
+    }
 
     const ownTokens = [
       kiteNear.payInToken(ctx.struct),
       kiteNear.settlementToken(ctx.struct),
     ];
+
     if (status === "Open" && ownTokens.includes(tokenAddress)) {
       return revert("RecoveryNotAllowed");
     }
@@ -1363,6 +1399,7 @@ export class TransferService {
       !destinationAddress || common.isZeroAddress(destinationAddress)
         ? null
         : destinationAddress;
+
     await this.registerOnNearToken(ctx, tokenAddress, [
       destination ?? ctx.struct.refund_account,
     ]);
@@ -1388,9 +1425,7 @@ export class TransferService {
       } as const;
     }
 
-    return {
-      status: "sent",
-    } as const;
+    return { status: "sent" as const };
   };
 
   private prepareStellarTransfer = async (
@@ -1405,8 +1440,9 @@ export class TransferService {
 
     const isSameToken = quote_.sourceToken.id === quote_.targetToken.id;
     const router = chain.contracts.Soroswap?.router;
-    if (!isSameToken && (!router || !quote_.swapPool))
+    if (!isSameToken && (!router || !quote_.swapPool)) {
       throw new AppError("This chain has no swap route for this token");
+    }
 
     const implementation = await actor.view<Buffer>(
       caip2Id,
@@ -1443,6 +1479,7 @@ export class TransferService {
       struct.refund_address,
       ...struct.fees.map((fee) => fee.recipient),
     ].some(isStellarMuxed);
+
     const sac = muxed
       ? {
           payIn: await actor.isSac(caip2Id, struct.pay_in, rpcUrls),
@@ -1462,6 +1499,7 @@ export class TransferService {
       struct,
       chain.networkPassphrase,
     );
+
     const derived = await actor.view<string>(
       caip2Id,
       factory,
@@ -1469,6 +1507,7 @@ export class TransferService {
       [kiteStellar.toScVal(struct)],
       rpcUrls,
     );
+
     if (derived !== payinAddress) {
       throw new AppError(
         `The Kite factory derives ${derived} for this transfer, not ${payinAddress}`,
@@ -1505,6 +1544,7 @@ export class TransferService {
       struct,
       getStellarChain(caip2Id).networkPassphrase,
     );
+
     if (predicted !== row.payinAddress) {
       throw new TransferStructMismatchError(
         row.id,
@@ -1544,7 +1584,10 @@ export class TransferService {
       );
     } catch (e) {
       // not deployed yet
-      if (e instanceof StellarSimulationError) return null;
+      if (e instanceof StellarSimulationError) {
+        return null;
+      }
+
       throw e;
     }
   };
@@ -1564,6 +1607,7 @@ export class TransferService {
     const token = [ctx.row.quote.sourceToken, ctx.row.quote.targetToken].find(
       (item) => item.address === error.contract,
     );
+
     return token
       ? `${StellarSacErrors[error.code] ?? `Error #${error.code}`} on ${token.symbol}`
       : null;
@@ -1598,8 +1642,9 @@ export class TransferService {
     return result;
   };
 
-  private stellarOperator = () =>
-    StellarAddress.fromString(getStellarActor().getAddress()).toScVal();
+  private stellarOperator = () => {
+    return StellarAddress.fromString(getStellarActor().getAddress()).toScVal();
+  };
 
   private settleStellarTransfer = async (transferId: string) => {
     const ctx = await this.getStellarTransfer(transferId);
@@ -1614,13 +1659,13 @@ export class TransferService {
       return this.reconcileClosedTransfer(ctx, status);
     }
 
+    const expired =
+      BigInt(Math.floor(Date.now() / 1000)) > BigInt(ctx.struct.expires_at);
     const balance = await ctx.actor.getBalance(
       ctx.caip2Id,
       ctx.struct.pay_in,
       row.payinAddress,
     );
-    const expired =
-      BigInt(Math.floor(Date.now() / 1000)) > BigInt(ctx.struct.expires_at);
 
     if (balance < BigInt(ctx.struct.amount_in)) {
       if (expired) {
@@ -1700,7 +1745,12 @@ export class TransferService {
     const row = ctx.row;
 
     const closed = this.closedReason(row);
-    if (closed) return { refunded: false, reason: closed };
+    if (closed) {
+      return {
+        refunded: false,
+        reason: closed,
+      };
+    }
 
     const status = await this.stellarStatus(ctx);
     if (status === "Settled" || status === "Refunded") {
@@ -1753,16 +1803,20 @@ export class TransferService {
     );
 
     if (balance === 0n) {
-      return {
-        status: "empty",
-      } as const;
+      return { status: "empty" as const };
     }
 
-    const failed = (errorName: string, message = errorName) =>
-      ({
+    const failed = (errorName: string, message = errorName) => {
+      return {
         status: "failed",
-        failure: { ok: false, kind: "revert", errorName, message },
-      }) as const;
+        failure: {
+          ok: false,
+          kind: "revert",
+          errorName,
+          message,
+        },
+      } as const;
+    };
 
     const destination =
       !destinationAddress || common.isZeroAddress(destinationAddress)
@@ -1783,13 +1837,14 @@ export class TransferService {
         return failed("Unknown", result.failure ?? "Recovery failed");
       }
     } catch (e) {
-      if (!(e instanceof StellarSimulationError)) throw e;
+      if (!(e instanceof StellarSimulationError)) {
+        throw e;
+      }
+
       return failed(this.stellarErrorName(ctx, e) ?? "Unknown", e.message);
     }
 
-    return {
-      status: "sent",
-    } as const;
+    return { status: "sent" as const };
   };
 
   private prepareGnoTransfer = async (
@@ -1797,9 +1852,10 @@ export class TransferService {
   ): Promise<PreparedTransfer> => {
     const { quote: quote_, config } = input;
     const caip2Id = quote_.chain.caip2Id;
-    getGnoChain(caip2Id);
-    const realm = config.kiteFactoryAddress;
 
+    getGnoChain(caip2Id);
+
+    const realm = config.kiteFactoryAddress;
     const isSameToken = quote_.sourceToken.id === quote_.targetToken.id;
     if (!isSameToken && !quote_.swapPool) {
       throw new AppError("This chain has no swap route for this token");
@@ -1829,6 +1885,7 @@ export class TransferService {
       `DepositAddress(${JSON.stringify(kiteGno.encode(struct))})`,
       config.rpcUrls ?? [],
     );
+
     if (derived !== payinAddress) {
       throw new AppError(
         `The Kite realm derives ${derived} for this transfer, not ${payinAddress}`,
@@ -1885,13 +1942,14 @@ export class TransferService {
 
   private gnoStatus = (
     ctx: Awaited<ReturnType<TransferService["getGnoTransfer"]>>,
-  ) =>
-    ctx.actor.evaluate(
+  ) => {
+    return ctx.actor.evaluate(
       ctx.caip2Id,
       ctx.realm,
       `StatusOf(${JSON.stringify(kiteGno.hash(ctx.struct))})`,
       ctx.rpcUrls,
     );
+  };
 
   private sendGnoCall = async (
     ctx: Awaited<ReturnType<TransferService["getGnoTransfer"]>>,
@@ -1935,14 +1993,14 @@ export class TransferService {
       return this.reconcileClosedTransfer(ctx, status);
     }
 
+    const expired =
+      BigInt(Math.floor(Date.now() / 1000)) > BigInt(ctx.struct.expires_at);
     const balance = await ctx.actor.getBalance(
       ctx.caip2Id,
       ctx.struct.token,
       row.payinAddress,
       ctx.rpcUrls,
     );
-    const expired =
-      BigInt(Math.floor(Date.now() / 1000)) > BigInt(ctx.struct.expires_at);
 
     if (balance < BigInt(ctx.struct.amount)) {
       if (expired) {
@@ -2060,9 +2118,7 @@ export class TransferService {
     );
 
     if (balance === 0n) {
-      return {
-        status: "empty",
-      } as const;
+      return { status: "empty" as const };
     }
 
     const destination =
@@ -2085,29 +2141,34 @@ export class TransferService {
       } as const;
     }
 
-    return {
-      status: "sent",
-    } as const;
+    return { status: "sent" as const };
   };
 
   createTransfer = async (
     appId: string,
     quoteId: string,
     refundAddress: string,
-    {
+    extra: {
+      track?: boolean;
+      x402Offer?: boolean;
+      channel?: QuoteChannel;
+    } = {},
+  ) => {
+    const {
       track = true,
       x402Offer = false,
       channel = QuoteChannel.Checkout,
-    }: { track?: boolean; x402Offer?: boolean; channel?: QuoteChannel } = {},
-  ) => {
+    } = extra;
+
     const result = await db
       .select({ count: count() })
       .from(transfer)
       .where(eq(transfer.quoteId, quoteId));
 
     const hasQuoteBeenUsed = result[0].count > 0;
-    if (hasQuoteBeenUsed)
+    if (hasQuoteBeenUsed) {
       throw new AppError("Quote has been consumed, create a new one");
+    }
 
     const quote_ = await db.query.quote.findFirst({
       where: and(eq(quote.id, quoteId), eq(quote.appId, appId)),
@@ -2132,25 +2193,32 @@ export class TransferService {
         'This quote isn\'t for x402: create it with channel "x402"',
       );
     }
+
     if (channel !== QuoteChannel.x402 && quote_.channel === QuoteChannel.x402) {
       throw new PreconditionError(
         "This quote is for x402: pay it through /x402/pay",
       );
     }
-    if (quote_.paymentLink)
+
+    if (quote_.paymentLink) {
       await new PaymentLinkService().assertPayable(quote_.paymentLink);
-    if (quote_.expiresAt.getTime() <= Date.now())
+    }
+
+    if (quote_.expiresAt.getTime() <= Date.now()) {
       throw new QuoteExpiredError(quote_.id);
+    }
 
     const config = quote_.chain.config;
-    if (!config) throw new AppError("Selected chain is not configured");
+    if (!config) {
+      throw new AppError("Selected chain is not configured");
+    }
 
     const caip2Id = quote_.chain.caip2Id;
     const chain = getChain(caip2Id);
-    if (!common.isValidAddress(chain.type, refundAddress))
+    if (!common.isValidAddress(chain.type, refundAddress)) {
       throw new AppError("The refund address is not a valid address");
-    // a refund the address can't receive would fail and leave the funds stuck; the operator
-    // sets itself up to receive
+    }
+
     if (
       !common.isSameAddress(
         refundAddress,
@@ -2163,21 +2231,24 @@ export class TransferService {
         token: quote_.sourceToken,
         rpcUrls: config.rpcUrls ?? [],
       });
-      if (reason) throw new AppError(`Can't refund to this address: ${reason}`);
+
+      if (reason) {
+        throw new AppError(`Can't refund to this address: ${reason}`);
+      }
     }
 
     const settlementAddress = await new AppService().getChainAddress(
       appId,
       quote_.chain.id,
     );
+
     if (!settlementAddress) {
       throw new AppError(`App doesn't accept payments on ${chain.name}`);
     }
-    const plan = await this.planSettlement(appId, quote_, settlementAddress);
 
+    const plan = await this.planSettlement(appId, settlementAddress, quote_);
     const minAmountOut =
       (quote_.targetAmount * (10000n - BigInt(config.slippageBps))) / 10000n;
-    const transferId = common.uuidv4();
 
     const prepare = {
       [ChainType.Evm]: this.prepareEvmTransfer,
@@ -2185,6 +2256,8 @@ export class TransferService {
       [ChainType.Stellar]: this.prepareStellarTransfer,
       [ChainType.Gno]: this.prepareGnoTransfer,
     }[chain.type];
+
+    const transferId = common.uuidv4();
     const prepared = await prepare({
       transferId,
       quote: quote_,
@@ -2229,8 +2302,8 @@ export class TransferService {
           x402Offer,
         })
         .returning();
-      const created = omit(inserted, ["trackedBy"]);
 
+      const created = omit(inserted, ["trackedBy"]);
       const [createdEvent] = x402Offer
         ? []
         : await transaction
@@ -2298,29 +2371,45 @@ export class TransferService {
     };
   };
 
-  // the table in the CCTP payouts spec: where the net amount goes, and why
   private planSettlement = async (
     appId: string,
-    quote_: {
-      chain: { id: string; caip2Id: Caip2Id };
-      targetToken: { address: string };
-    },
     appAddress: string,
+    quote_: {
+      chain: {
+        id: string;
+        caip2Id: Caip2Id;
+      };
+      targetToken: {
+        address: string;
+      };
+    },
   ) => {
     const row = await db.query.app.findFirst({
       where: eq(app.id, appId),
-      columns: { payoutChainId: true, payoutAddress: true },
-      with: { payoutChain: { columns: { caip2Id: true } } },
+      columns: {
+        payoutChainId: true,
+        payoutAddress: true,
+      },
+      with: {
+        payoutChain: {
+          columns: {
+            caip2Id: true,
+          },
+        },
+      },
     });
+
     const source = quote_.chain.caip2Id;
-    const local = (reason: SettlementReason, note?: string) => ({
-      recipient: appAddress,
-      settlement: Settlement.Local,
-      reason,
-      leg: null,
-      payout: null,
-      note,
-    });
+    const local = (reason: SettlementReason, note?: string) => {
+      return {
+        recipient: appAddress,
+        settlement: Settlement.Local,
+        reason,
+        leg: null,
+        payout: null,
+        note,
+      };
+    };
 
     if (!row?.payoutChainId || !row.payoutAddress || !row.payoutChain) {
       return local(SettlementReason.NoPayoutSet);
@@ -2350,12 +2439,16 @@ export class TransferService {
       caip2Id: row.payoutChain.caip2Id,
       address: row.payoutAddress,
     };
+
     return {
       recipient: appAddress,
       settlement: Settlement.Payout,
       reason: null,
-      leg: buildCctpLeg({ source, payout: destination }),
-      payout: { chainId: row.payoutChainId, address: row.payoutAddress },
+      leg: buildCCTPLeg({ source, payout: destination }),
+      payout: {
+        chainId: row.payoutChainId,
+        address: row.payoutAddress,
+      },
       note: `Pays out to ${row.payoutAddress} on ${getChain(destination.caip2Id).name} through CCTP`,
     };
   };
@@ -2507,7 +2600,12 @@ export class TransferService {
     const row = ctx.row;
 
     const closed = this.closedReason(row);
-    if (closed) return { refunded: false, reason: closed };
+    if (closed) {
+      return {
+        refunded: false,
+        reason: closed,
+      };
+    }
 
     const balance = await ctx.onchainActor.getBalance(
       ctx.caip2Id,
@@ -2531,14 +2629,16 @@ export class TransferService {
     );
 
     if (!simulation.ok) {
-      if (simulation.kind === "transient")
+      if (simulation.kind === "transient") {
         throw new AppError(simulation.message);
+      }
 
       if (simulation.errorName === "InvoiceNotOpen") {
         await this.reconcileClosedTransfer(
           ctx,
           await kite.readStatus(ctx.client, ctx.row.payinAddress),
         );
+
         return {
           refunded: false,
           reason: "The transfer has already closed on-chain",
@@ -2571,12 +2671,15 @@ export class TransferService {
       zeroAddress,
     );
 
-    if (result.status !== "failed") return;
+    if (result.status !== "failed") {
+      return;
+    }
 
     const { failure } = result;
-    if (failure.kind === "transient") throw new AppError(failure.message);
+    if (failure.kind === "transient") {
+      throw new AppError(failure.message);
+    }
 
-    // RecoveryNotAllowed: the transfer is still open; it's retried once it closes.
     if (failure.errorName !== "RecoveryNotAllowed") {
       console.warn(
         `Recovering ${tokenAddress} from transfer ${transferId} needs attention: ${failure.errorName ?? failure.message}`,
@@ -2592,7 +2695,6 @@ export class TransferService {
   ) => {
     const row = await this.loadTransfer(transferId);
     if (!row) throw new NotFoundError("transfer", transferId);
-
     if (row.status === TransferStatus.Failed && row.x402SettledAt) {
       throw new PreconditionError(this.closedReason(row)!);
     }
@@ -2600,11 +2702,11 @@ export class TransferService {
     const token = [row.quote.sourceToken, row.quote.targetToken].find((item) =>
       common.isSameAddress(item.address, tokenAddress),
     );
+
     const open =
       row.status !== TransferStatus.Settled &&
       row.status !== TransferStatus.Refunded;
 
-    // The contract only releases these through settlement or a refund.
     if (open && token) {
       throw new PreconditionError(
         `${token.symbol} is the transfer's own token; while the transfer is open it leaves by settling or refunding`,
@@ -2635,14 +2737,16 @@ export class TransferService {
   };
 
   getRecoveryBalance = async (transferId: string, tokenAddress: string) => {
-    if (await this.isNearTransfer(transferId)) {
+    const _isNearTransfer = await this.isNearTransfer(transferId);
+    if (_isNearTransfer) {
       return this.nearBalance(
         await this.getNearTransfer(transferId),
         common.normalizeAddress(tokenAddress),
       );
     }
 
-    if (await this.isStellarTransfer(transferId)) {
+    const _isStellarTransfer = await this.isStellarTransfer(transferId);
+    if (_isStellarTransfer) {
       const ctx = await this.getStellarTransfer(transferId);
       return ctx.actor.getBalance(
         ctx.caip2Id,
@@ -2651,7 +2755,8 @@ export class TransferService {
       );
     }
 
-    if (await this.isGnoTransfer(transferId)) {
+    const _isGnoTransfer = await this.isGnoTransfer(transferId);
+    if (_isGnoTransfer) {
       const ctx = await this.getGnoTransfer(transferId);
       return ctx.actor.getBalance(
         ctx.caip2Id,
@@ -2963,15 +3068,16 @@ export class TransferService {
           return;
         }
 
-        case "CctpBurned":
+        case "CCTPBurned":
           await new PayoutService().burned(
             transfer_.id,
             item.amount,
             item.blockchainHash,
           );
+
           return;
 
-        case "CctpFailed":
+        case "CCTPFailed":
           await new PayoutService().fellBack(transfer_.id, item.blockchainHash);
           return;
 
@@ -3010,22 +3116,34 @@ export class TransferService {
   };
 
   private payoutWith = {
-    with: { destinationChain: { columns: { caip2Id: true } } },
+    with: {
+      destinationChain: {
+        columns: {
+          caip2Id: true,
+        },
+      },
+    },
   } as const;
 
   private withPayout = <
     T extends {
       payout: Parameters<PayoutService["toView"]>[0] | null;
-      quote: { chain: { caip2Id: Caip2Id } };
+      quote: {
+        chain: {
+          caip2Id: Caip2Id;
+        };
+      };
     },
   >(
     row: T,
-  ) => ({
-    ...row,
-    payout:
-      row.payout &&
-      new PayoutService().toView(row.payout, row.quote.chain.caip2Id),
-  });
+  ) => {
+    return {
+      ...row,
+      payout:
+        row.payout &&
+        new PayoutService().toView(row.payout, row.quote.chain.caip2Id),
+    };
+  };
 
   getTransfer = async (appId: string, transferId: string) => {
     const row = await db.query.transfer.findFirst({
@@ -3046,6 +3164,7 @@ export class TransferService {
         },
       },
     });
+
     return row && this.withPayout(row);
   };
 
@@ -3055,7 +3174,9 @@ export class TransferService {
         eq(transfer.appId, appId),
         eq(transfer.payinAddress, common.normalizeAddress(payinAddress)),
       ),
-      columns: { trackedBy: false },
+      columns: {
+        trackedBy: false,
+      },
       with: {
         timeline: true,
         payout: this.payoutWith,
@@ -3071,6 +3192,7 @@ export class TransferService {
         },
       },
     });
+
     return row && this.withPayout(row);
   };
 
@@ -3154,8 +3276,10 @@ export class TransferService {
             },
           },
         });
+
         return rows.map(this.withPayout);
       },
+
       async () => {
         const [row] = await db
           .select({ value: count() })

@@ -2,40 +2,46 @@ import {
   getProvider,
   isProviderConfiguredForAction,
 } from "../shared/providers";
-import { cctpRoute, noPayoutReason } from "../shared/cctp";
 import {
   getNearActor,
   getOnchainActor,
   getStellarActor,
   getGnoActor,
 } from "../shared/onchainActor";
+import {
+  ChainStatus,
+  ChainType,
+  ProviderAction,
+  WebhookCategory,
+} from "../shared/constants";
 import { type Address, isAddress, keccak256, toHex } from "viem";
+import { CCTPPayout, CCTPRoute, noPayoutReason } from "../shared/cctp";
+import { chain, chainConfig, event, token } from "../db/schema";
 import { and, eq, inArray, isNull, desc } from "drizzle-orm";
 import { getChain, getSupportedChains } from "../shared/chains";
 import { Address as StellarAddress } from "@stellar/stellar-sdk";
-import { ChainType, ProviderAction } from "../shared/constants";
-import { chain, chainConfig, token } from "../db/schema";
 import { AppError, NotFoundError } from "../shared/errors";
+import { db, dbWithTransaction } from "../db";
 import { KiteFactory__factory } from "@kite-01/contracts/typechain/factories/contracts/KiteFactory__factory.js";
 import { type OnchainNotifier } from "../sdks/interfaces/OnchainNotifier";
-import { ChainEventsService } from "./ChainEvents.service";
 import { isStellarContract } from "../shared/stellarAddress";
 import { isNearAccountId } from "../shared/kiteNearContract";
 import { chainStatusOf } from "./x402Access.service";
 import { isGnoRealm } from "../shared/gnoAddress";
+import { Scheduler } from "../shared/scheduler";
 import { KvService } from "./Kv.service";
+import { Chains } from "../shared/chains/registry";
 import { common } from "../shared/common";
 import { omit } from "lodash";
-import { db } from "../db";
-
-const supportedCaip2Ids = () => {
-  return inArray(
-    chain.caip2Id,
-    getSupportedChains().map((item) => item.caip2Id),
-  );
-};
 
 export class ChainService {
+  private supportedCaip2Ids = () => {
+    return inArray(
+      chain.caip2Id,
+      getSupportedChains().map((item) => item.caip2Id),
+    );
+  };
+
   createChain = async (input: typeof chain.$inferInsert) => {
     getChain(input.caip2Id); // to be sure chain is supported
 
@@ -44,13 +50,13 @@ export class ChainService {
   };
 
   updateChainActiveStatus = async (chainId: string, isActive: boolean) => {
-    const [row] = await new ChainEventsService().track(chainId, () =>
-      db
+    const [row] = await this.track(chainId, () => {
+      return db
         .update(chain)
         .set({ isActive })
         .where(and(eq(chain.id, chainId), isNull(chain.deletedAt)))
-        .returning(),
-    );
+        .returning();
+    });
 
     return row;
   };
@@ -67,7 +73,7 @@ export class ChainService {
 
   getChains = async () => {
     return await db.query.chain.findMany({
-      where: and(isNull(chain.deletedAt), supportedCaip2Ids()),
+      where: and(isNull(chain.deletedAt), this.supportedCaip2Ids()),
       orderBy: desc(chain.createdAt),
       with: {
         config: {
@@ -85,7 +91,7 @@ export class ChainService {
       where: and(
         eq(chain.isActive, true),
         isNull(chain.deletedAt),
-        supportedCaip2Ids(),
+        this.supportedCaip2Ids(),
       ),
       orderBy: desc(chain.createdAt),
       with: {
@@ -357,44 +363,117 @@ export class ChainService {
       kiteFactoryAddress: common.normalizeAddress(input.kiteFactoryAddress),
     };
 
-    await new ChainEventsService().track(chainId, () =>
-      db
+    await this.track(chainId, () => {
+      return db
         .insert(chainConfig)
         .values({ ...values, chainId })
         .onConflictDoUpdate({
           target: chainConfig.chainId,
-          set: { ...omit(values, ["chainId"]), updatedAt: new Date() },
-        }),
-    );
+          set: {
+            ...omit(values, ["chainId"]),
+            updatedAt: new Date(),
+          },
+        });
+    });
   };
 
   withStatus = <T extends Parameters<typeof chainStatusOf>[0] & object>(
     row: T,
   ) => {
     const caip2Id = row.caip2Id as Caip2Id;
-    const route = cctpRoute(caip2Id);
+    const route = CCTPRoute(caip2Id);
     const reason = noPayoutReason(
       caip2Id,
-      (row.config as { settlementToken?: { address: string } } | null)
-        ?.settlementToken?.address,
+      (row.config as any | null)?.settlementToken?.address,
     );
+
     return {
       ...row,
       status: chainStatusOf(row),
       cctp: route && omit(route, ["type"]),
-      cctpPayout: !reason,
+      CCTPPayout: !reason,
       noPayoutReason: reason,
     };
   };
 
+  track = async <T>(chainId: string, write: () => Promise<T>) => {
+    const load = (chainId: string) => {
+      return db.query.chain.findFirst({
+        where: eq(chain.id, chainId),
+        with: {
+          config: {
+            with: {
+              settlementToken: true,
+            },
+          },
+        },
+      });
+    };
+
+    type Row = NonNullable<Awaited<ReturnType<typeof load>>>;
+
+    const change = (before: Row | undefined, after: Row) => {
+      const from = before ? chainStatusOf(before) : null;
+      const to = chainStatusOf(after);
+
+      if (from === to) return null;
+      if (to === ChainStatus.Live) return { from, to };
+      if (from === ChainStatus.Live) return { from, to };
+      if (to === ChainStatus.Deleted && before?.config) return { from, to };
+
+      return null;
+    };
+
+    const before = await load(chainId);
+    const result = await write();
+    const after = await load(chainId);
+
+    const moved = after && change(before, after);
+    if (!moved) return result;
+
+    await db.transaction(async (tx) => {
+      const meta = Chains[after.caip2Id];
+      if (!meta) {
+        throw new AppError(`Unknown chain id: ${after.caip2Id}`);
+      }
+
+      const [created] = await tx
+        .insert(event)
+        .values({
+          appId: null,
+          category: WebhookCategory.Chain,
+          previousCategoryStatus: moved.from,
+          currentCategoryStatus: moved.to,
+          data: {
+            chainId,
+            caip2Id: after.caip2Id,
+            name: meta.name,
+            testnet: !!meta.testnet,
+            beta: !!meta.beta,
+            settlementToken: after.config?.settlementToken ?? null,
+            x402: !!after.config?.x402Enabled,
+            CCTPPayout: CCTPPayout(
+              after.caip2Id,
+              after.config?.settlementToken?.address,
+            ),
+          },
+        })
+        .returning({ id: event.id });
+
+      await Scheduler.enqueueEvent(null, created.id, dbWithTransaction(tx));
+    });
+
+    return result;
+  };
+
   deleteChain = async (chainId: string) => {
-    const [row] = await new ChainEventsService().track(chainId, () =>
-      db
+    const [row] = await this.track(chainId, () => {
+      return db
         .update(chain)
         .set({ deletedAt: new Date() })
         .where(and(eq(chain.id, chainId), isNull(chain.deletedAt)))
-        .returning(),
-    );
+        .returning();
+    });
 
     return row;
   };

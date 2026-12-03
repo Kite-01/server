@@ -38,13 +38,13 @@ const EnvSchema = z.object({
   OTEL_SERVICE_NAME: z.string().optional(),
 });
 
-const parsed = EnvSchema.parse(process.env);
+const result = EnvSchema.parse(process.env);
 
 export const env = {
-  ...parsed,
+  ...result,
   KITE_CCTP_IRIS_URL:
-    parsed.KITE_CCTP_IRIS_URL ??
-    (parsed.KITE_IS_TESTNET
+    result.KITE_CCTP_IRIS_URL ??
+    (result.KITE_IS_TESTNET
       ? "https://iris-api-sandbox.circle.com"
       : "https://iris-api.circle.com"),
 };

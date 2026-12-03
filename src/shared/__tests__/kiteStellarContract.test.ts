@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { Networks } from "@stellar/stellar-sdk";
 import { kiteStellar, type StellarKiteTransfer } from "../kiteStellarContract";
-import { buildCctpLeg } from "../cctp";
+import { describe, expect, it } from "vitest";
+import { buildCCTPLeg } from "../cctp";
+import { Networks } from "@stellar/stellar-sdk";
 
-const FACTORY = "CAEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQTD2L";
+const Factory = "CAEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQTD2L";
 const XLM = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 const USDC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 
@@ -32,9 +32,12 @@ const transfer = (swap: boolean, cctp = false): StellarKiteTransfer =>
     },
     implementation: "05".repeat(32),
     cctp: cctp
-      ? buildCctpLeg({
+      ? buildCCTPLeg({
           source: "stellar:testnet",
-          payout: { caip2Id: "eip155:84532", address: `0x${"ab".repeat(20)}` },
+          payout: {
+            caip2Id: "eip155:84532",
+            address: `0x${"ab".repeat(20)}`,
+          },
         })
       : null,
   });
@@ -49,7 +52,7 @@ describe("kiteStellar", () => {
     expect(kiteStellar.salt(t).toString("hex")).toBe(
       "911ae2de3f519ec485e07cd58d6e42e7b10394b2578e08681f312cb91a110b88",
     );
-    expect(kiteStellar.predictAddress(FACTORY, t, Networks.TESTNET)).toBe(
+    expect(kiteStellar.predictAddress(Factory, t, Networks.TESTNET)).toBe(
       "CBCYC5P3OFH7BEQAPQF6BKJPU2MRQZF77YMADX3OMWSPWTJVDBSZNTSS",
     );
   });
@@ -62,7 +65,7 @@ describe("kiteStellar", () => {
     expect(kiteStellar.salt(t).toString("hex")).toBe(
       "b1a09022358714b95de943daabdb6bf160f473d00181a8c01fc3ec8890026e56",
     );
-    expect(kiteStellar.predictAddress(FACTORY, t, Networks.TESTNET)).toBe(
+    expect(kiteStellar.predictAddress(Factory, t, Networks.TESTNET)).toBe(
       "CB7SHVUHA3LF6WSBSWOB3ESTWJGP6K7YPWZVJHH4N4CL6T2YELN3RPLG",
     );
   });
@@ -76,7 +79,7 @@ describe("kiteStellar", () => {
     expect(kiteStellar.salt(t).toString("hex")).toBe(
       "bc11d54a5ece7e38936c52b3b49d55c0dd564e817415c8d0a2a39caf2c51a83b",
     );
-    expect(kiteStellar.predictAddress(FACTORY, t, Networks.TESTNET)).toBe(
+    expect(kiteStellar.predictAddress(Factory, t, Networks.TESTNET)).toBe(
       "CDZTMAWK4NTLTF2BZXQ6AAHY5DOA6CBQLITZ6IXQEWJYGPYX7GG7RIHX",
     );
   });
@@ -105,7 +108,7 @@ describe("kiteStellar", () => {
     const t = transfer(false);
     const recipients = {
       G: "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR",
-      C: FACTORY,
+      C: Factory,
       M: "MDFJHLAXAUMHA4OWPOB4P7YO72AQR2HMIUYFOXLXE2DZGM633K7HYAAAAAAETFQC2JNVQ",
     };
 

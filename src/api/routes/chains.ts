@@ -1,6 +1,6 @@
 import { Digits, ChainAddress, t, Uuid, UuidIdParams } from "../schema";
-import { cctpPayout, cctpRoute } from "../../shared/cctp";
 import { getChain, getSupportedChains } from "../../shared/chains";
+import { CCTPPayout, CCTPRoute } from "../../shared/cctp";
 import { ChainService } from "../../services/Chain.service";
 import { HttpError } from "../../shared/errors";
 import { Provider } from "../../shared/constants";
@@ -33,7 +33,7 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
                   icon: getChain(chain.caip2Id).icon,
                   settlementToken: chain.config.settlementToken,
                   usdPeggedToken: chain.config.usdPeggedToken,
-                  cctpPayout: cctpPayout(
+                  CCTPPayout: CCTPPayout(
                     chain.caip2Id,
                     chain.config.settlementToken.address,
                   ),
@@ -83,8 +83,8 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
         nativeCurrency: chain.nativeCurrency,
         blockExplorer: chain.blockExplorer,
         confirmations: chain.confirmations,
-        cctpPayout: cctpPayout(chain.caip2Id),
-        cctpDomain: cctpRoute(chain.caip2Id)?.domain ?? null,
+        CCTPPayout: CCTPPayout(chain.caip2Id),
+        cctpDomain: CCTPRoute(chain.caip2Id)?.domain ?? null,
       }));
     },
     {
@@ -213,12 +213,7 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
         onchainNotifierProviders: Providers,
         gasSponsorProviders: Providers,
         maxGasPrice: t.Optional(t.Union([Digits, t.Null()])),
-        x402Enabled: t.Optional(
-          t.Boolean({
-            description:
-              "Whether Kite allows x402 on this chain at all. Off for a new config; left as it is when omitted. Turn it on only on chains cheap enough to carry the gas.",
-          }),
-        ),
+        x402Enabled: t.Optional(t.Boolean()),
       }),
       response: {
         200: "ChainWithConfig",

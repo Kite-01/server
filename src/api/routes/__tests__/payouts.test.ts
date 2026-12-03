@@ -1,5 +1,3 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
 import {
   acceptChain,
   address,
@@ -7,14 +5,14 @@ import {
   createApp,
   createConfiguredChain,
 } from "../../../test/factories";
-import { client, rootCredentials } from "../../../test/api";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createQuoteRow, createTransferRow } from "../../../test/transfers";
-import { resetMocks } from "../../../test/mocks";
-import { payout, token } from "../../../db/schema";
 import { ApiKeyScope, PayoutStatus } from "../../../shared/constants";
+import { client, rootCredentials } from "../../../test/api";
+import { payout, token } from "../../../db/schema";
+import { resetMocks } from "../../../test/mocks";
+import { eq } from "drizzle-orm";
 import { db } from "../../../db";
-
-const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 
 describe("payout API", () => {
   let appId: string;
@@ -24,12 +22,17 @@ describe("payout API", () => {
 
   beforeEach(async () => {
     resetMocks();
-    appId = (await createApp()).id;
+
+    const app = await createApp();
+
+    appId = app.id;
     base = await createConfiguredChain("eip155:8453");
+
     await db
       .update(token)
-      .set({ address: BASE_USDC })
+      .set({ address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" })
       .where(eq(token.id, base.usdc.id));
+
     bsc = await createConfiguredChain("eip155:56");
     key = await createApiKey(appId, {
       scopes: [ApiKeyScope.AppWrite, ApiKeyScope.TransferRead],
@@ -39,22 +42,23 @@ describe("payout API", () => {
   it("lists which chains pay out", async () => {
     const root = client(rootCredentials());
     const supported = await root.get("/api/chains/supported");
+
     expect(supported.status).toBe(200);
     expect(
       supported.json.find(
         (c: { caip2Id: string }) => c.caip2Id === "eip155:8453",
       ),
-    ).toMatchObject({ cctpPayout: true, cctpDomain: 6 });
+    ).toMatchObject({ CCTPPayout: true, cctpDomain: 6 });
     expect(
       supported.json.find(
         (c: { caip2Id: string }) => c.caip2Id === "eip155:56",
       ),
-    ).toMatchObject({ cctpPayout: false, cctpDomain: null });
+    ).toMatchObject({ CCTPPayout: false, cctpDomain: null });
 
     const configured = await root.get("/api/chains");
     expect(configured.status).toBe(200);
     expect(
-      configured.json.data.map((c: { cctpPayout: boolean }) => c.cctpPayout),
+      configured.json.data.map((c: { CCTPPayout: boolean }) => c.CCTPPayout),
     ).toEqual(expect.arrayContaining([true, false]));
 
     const full = await root.get("/api/chains/full");
@@ -63,7 +67,7 @@ describe("payout API", () => {
       full.json.find((c: { id: string }) => c.id === bsc.chain.id),
     ).toMatchObject({
       cctp: null,
-      cctpPayout: false,
+      CCTPPayout: false,
       noPayoutReason: "NoCctpRoute",
     });
   });
@@ -74,6 +78,7 @@ describe("payout API", () => {
       payoutChainId: base.chain.id,
       payoutAddress: address(0xb0a7),
     });
+
     expect(saved.status).toBe(200);
     expect(saved.json).toMatchObject({
       payoutChainId: base.chain.id,
@@ -90,7 +95,7 @@ describe("payout API", () => {
       address: address(0x5409),
     });
     expect(added.status).toBe(200);
-    expect(added.json).toMatchObject({ cctpPayout: false });
+    expect(added.json).toMatchObject({ CCTPPayout: false });
   });
 
   it("shows a transfer's payout and retries a failed one with the root key", async () => {
@@ -101,6 +106,7 @@ describe("payout API", () => {
       sourceTokenId: base.usdc.id,
       targetTokenId: base.usdc.id,
     });
+
     const row = await createTransferRow({ appId, quote });
     await db.insert(payout).values({
       transferId: row.id,

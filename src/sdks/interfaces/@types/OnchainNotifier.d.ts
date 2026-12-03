@@ -58,12 +58,12 @@ type OnchainNotifierCallbackResultItem =
       to: string;
     }>
   | OnchainNotifierCallbackResultTemplate<{
-      type: "CctpBurned";
+      type: "CCTPBurned";
       transferId: string;
       amount: bigint;
     }>
   | OnchainNotifierCallbackResultTemplate<{
-      type: "CctpFailed";
+      type: "CCTPFailed";
       transferId: string;
     }>;
 

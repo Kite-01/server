@@ -1,12 +1,12 @@
-import { StrKey } from "@stellar/stellar-sdk";
 import { type Hex, getAddress, pad, toHex, zeroAddress, zeroHash } from "viem";
-import { Chains, type CctpContracts } from "./chains/registry";
 import { ChainType, SettlementReason } from "./constants";
+import { Chains, type CCTPContracts } from "./chains/registry";
+import { StrKey } from "@stellar/stellar-sdk";
 import { common } from "./common";
 
 export const CctpStandardFinality = 2000;
 
-export type CctpLeg = {
+export type CCTPLeg = {
   tokenMessenger: string;
   destinationDomain: number;
   mintRecipient: Hex;
@@ -16,7 +16,7 @@ export type CctpLeg = {
   minFinalityThreshold: number;
 };
 
-export const NoCctpLeg: CctpLeg = {
+export const NoCCTPLeg: CCTPLeg = {
   tokenMessenger: zeroAddress,
   destinationDomain: 0,
   mintRecipient: zeroHash,
@@ -26,61 +26,74 @@ export const NoCctpLeg: CctpLeg = {
   minFinalityThreshold: 0,
 };
 
-export const cctpRoute = (caip2Id: Caip2Id) => {
+export const CCTPRoute = (caip2Id: Caip2Id) => {
   const chain = Chains[caip2Id];
   const domain = (chain?.descriptors?.CCTP as { domain: number } | undefined)
     ?.domain;
-  if (domain === undefined) return null;
 
-  const contracts = (chain.contracts as { CCTP?: CctpContracts }).CCTP;
-  if (!contracts) return null;
+  if (domain === undefined) {
+    return null;
+  }
+
+  const contracts = (chain.contracts as { CCTP?: CCTPContracts }).CCTP;
+  if (!contracts) {
+    return null;
+  }
 
   return {
     domain,
     type: chain.type,
-    ...(contracts as CctpContracts & { forwarder?: string }),
+    ...(contracts as CCTPContracts & {
+      forwarder?: string;
+    }),
   };
 };
 
-// the one rule for whether a chain pays out: a CCTP route, settling in its native USDC
 export const noPayoutReason = (
   caip2Id: Caip2Id,
   settlementTokenAddress?: string | null,
 ) => {
-  const route = cctpRoute(caip2Id);
-  if (!route) return SettlementReason.NoCctpRoute;
+  const route = CCTPRoute(caip2Id);
+  if (!route) {
+    return SettlementReason.NoCctpRoute;
+  }
+
   if (
     settlementTokenAddress &&
     !common.isSameAddress(settlementTokenAddress, route.usdc)
   ) {
     return SettlementReason.SettlementTokenNotUsdc;
   }
+
   return null;
 };
 
-export const cctpPayout = (
+export const CCTPPayout = (
   caip2Id: Caip2Id,
   settlementTokenAddress?: string | null,
-) => noPayoutReason(caip2Id, settlementTokenAddress) === null;
+) => {
+  return noPayoutReason(caip2Id, settlementTokenAddress) === null;
+};
 
-// Circle's Stellar CctpForwarder: 24 zero bytes, u32 version 0, u32 length, the strkey
 export const forwarderHookData = (recipient: string): Hex => {
   const strkey = Buffer.from(recipient, "utf8");
+
   const head = Buffer.alloc(32);
   head.writeUInt32BE(strkey.length, 28);
+
   return toHex(Buffer.concat([head, strkey]));
 };
 
-const stellarBytes32 = (contract: string) =>
-  toHex(StrKey.decodeContract(contract));
-
-export const buildCctpLeg = (input: {
+export const buildCCTPLeg = (input: {
   source: Caip2Id;
-  payout: { caip2Id: Caip2Id; address: string };
+  payout: {
+    caip2Id: Caip2Id;
+    address: string;
+  };
   maxFee?: bigint;
-}): CctpLeg => {
-  const source = cctpRoute(input.source);
-  const destination = cctpRoute(input.payout.caip2Id);
+}): CCTPLeg => {
+  const source = CCTPRoute(input.source);
+  const destination = CCTPRoute(input.payout.caip2Id);
   if (!source || !destination) {
     throw new Error(
       `No CCTP route from ${input.source} to ${input.payout.caip2Id}`,
@@ -95,7 +108,7 @@ export const buildCctpLeg = (input: {
   };
 
   if (destination.type === ChainType.Stellar) {
-    const forwarder = stellarBytes32(destination.forwarder!);
+    const forwarder = toHex(StrKey.decodeContract(destination.forwarder!));
     return {
       ...base,
       mintRecipient: forwarder,

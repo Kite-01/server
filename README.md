@@ -252,7 +252,7 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces over OTLP/HTTP to a collector, 
 
 ### Testnets
 
-Run a separate server with `KITE_IS_TESTNET=true` and its own database. A server without the flag only offers mainnets, so test tokens can never pay a real payment link. Switching the flag on an existing database hides the other kind of chains rather than deleting them. Payouts use Circle's CCTP testnets and its sandbox attestation API.
+Run a separate server with `KITE_IS_TESTNET=true` and its own database. A server without the flag only offers mainnets, so test tokens can never pay a real payment link. Switching the flag on an existing database hides the other kind of chains rather than deleting them.
 
 ## Running in production
 

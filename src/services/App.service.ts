@@ -3,19 +3,19 @@ import {
   searchPattern,
   type WithPageInput,
 } from "../shared/pagination";
-import { app, appChain, appX402Chain, chain as chainTable } from "../db/schema";
 import {
   x402AccessService,
   x402Errors,
   chainName,
   chainStatusOf,
 } from "./x402Access.service";
-import { ChainStatus } from "../shared/constants";
 import { and, asc, eq, isNull, desc, count, ilike, inArray } from "drizzle-orm";
-import { cctpPayout } from "../shared/cctp";
+import { app, appChain, appX402Chain, chain as chainTable } from "../db/schema";
 import { AppError, NotFoundError } from "../shared/errors";
 import { whyCantReceive } from "../shared/recipients";
 import { ChainService } from "./Chain.service";
+import { ChainStatus } from "../shared/constants";
+import { CCTPPayout } from "../shared/cctp";
 import { HttpError } from "../shared/errors";
 import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
@@ -65,27 +65,37 @@ export class AppService {
     return row ? this.toApp(row) : undefined;
   };
 
-  // both or neither; the chain must be Live and able to pay out
   private payoutValues = async (input: PayoutInput) => {
     const { payoutChainId, payoutAddress } = input;
-    if (payoutChainId === undefined && payoutAddress === undefined) return {};
+
+    if (payoutChainId === undefined && payoutAddress === undefined) {
+      return {};
+    }
+
     if ((payoutChainId == null) !== (payoutAddress == null)) {
       throw new AppError("Set payoutChainId and payoutAddress together");
     }
+
     if (payoutChainId == null || payoutAddress == null) {
-      return { payoutChainId: null, payoutAddress: null };
+      return {
+        payoutChainId: null,
+        payoutAddress: null,
+      };
     }
 
     const chain = await new ChainService().getChainById(payoutChainId);
     if (!chain) throw new NotFoundError("chain", payoutChainId);
 
     const { type: chainType, name } = getChain(chain.caip2Id);
+
     if (chainStatusOf(chain) !== ChainStatus.Live || !chain.config) {
       throw new AppError(`${name} isn't live on Kite`);
     }
-    if (!cctpPayout(chain.caip2Id, chain.config.settlementToken.address)) {
+
+    if (!CCTPPayout(chain.caip2Id, chain.config.settlementToken.address)) {
       throw new AppError(`Kite can't pay out to ${name}`);
     }
+
     if (!common.isValidAddress(chainType, payoutAddress)) {
       throw new AppError(`The address is not a valid address on ${name}`);
     }
@@ -111,12 +121,17 @@ export class AppService {
       PayoutInput,
   ) => {
     const { payoutChainId, payoutAddress, ...rest } = input;
+
     const payout = await this.payoutValues({ payoutChainId, payoutAddress });
     const [row] = await db
       .insert(app)
       .values({ ...rest, ...payout })
       .returning();
-    return { ...row, x402Chains: [] as string[] };
+
+    return {
+      ...row,
+      x402Chains: [] as string[],
+    };
   };
 
   updateApp = async (
@@ -134,6 +149,7 @@ export class AppService {
       PayoutInput,
   ) => {
     const { payoutChainId, payoutAddress, ...rest } = update;
+
     const payout = await this.payoutValues({ payoutChainId, payoutAddress });
     const [row] = await db
       .update(app)
@@ -230,6 +246,7 @@ export class AppService {
           .select({ value: count() })
           .from(app)
           .where(where);
+
         return row.value;
       },
     );
@@ -241,26 +258,40 @@ export class AppService {
   ) => {
     const [levels, payouts] = await Promise.all([
       new x402AccessService().getAppLevels(appId),
-      this.cctpPayoutOf(rows.map((row) => row.chainId)),
+      this.CCTPPayoutOf(rows.map((row) => row.chainId)),
     ]);
+
     return rows.map((row) => ({
       ...row,
       x402Allowed: levels.app && levels.allowed.has(row.chainId),
-      cctpPayout: payouts.get(row.chainId) ?? false,
+      CCTPPayout: payouts.get(row.chainId) ?? false,
     }));
   };
 
-  private cctpPayoutOf = async (chainIds: string[]) => {
-    if (!chainIds.length) return new Map<string, boolean>();
+  private CCTPPayoutOf = async (chainIds: string[]) => {
+    if (!chainIds.length) {
+      return new Map<string, boolean>();
+    }
+
     const rows = await db.query.chain.findMany({
       where: inArray(chainTable.id, chainIds),
-      columns: { id: true, caip2Id: true },
-      with: { config: { with: { settlementToken: true } } },
+      columns: {
+        id: true,
+        caip2Id: true,
+      },
+      with: {
+        config: {
+          with: {
+            settlementToken: true,
+          },
+        },
+      },
     });
+
     return new Map(
       rows.map((row) => [
         row.id,
-        cctpPayout(row.caip2Id, row.config?.settlementToken.address),
+        CCTPPayout(row.caip2Id, row.config?.settlementToken.address),
       ]),
     );
   };

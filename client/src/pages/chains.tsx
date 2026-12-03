@@ -149,9 +149,9 @@ export const Chains = () => {
           {
             header: "CCTP payout",
             exportValue: (row) =>
-              row.cctpPayout ? `Domain ${row.cctp?.domain}` : "No",
+              row.CCTPPayout ? `Domain ${row.cctp?.domain}` : "No",
             cell: (row) =>
-              row.cctpPayout ? (
+              row.CCTPPayout ? (
                 <Badge variant="success">Domain {row.cctp?.domain}</Badge>
               ) : (
                 <Badge variant="neutral">No</Badge>

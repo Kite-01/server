@@ -377,7 +377,7 @@ describe("Chain events", () => {
         testnet: false,
         x402: false,
         // the test token isn't Base's native USDC
-        cctpPayout: false,
+        CCTPPayout: false,
       }),
     });
     expect(schedulerMock.enqueueEvent).toHaveBeenCalledWith(
