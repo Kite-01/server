@@ -32,6 +32,7 @@ import { RowActions } from "@/components/row-actions";
 import { SimpleTable } from "@/components/simple-table";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -491,6 +492,55 @@ const TokensTab = ({
   );
 };
 
+const noPayoutText = {
+  NoPayoutSet: "",
+  NoCctpRoute:
+    "CCTP doesn't run on this chain, so payments here settle locally.",
+  SettlementTokenNotUsdc:
+    "The settlement token isn't this chain's native USDC, so payments here settle locally.",
+};
+
+const CctpCard = ({ chain }: { chain: ChainWithConfig }) => {
+  if (!chain.cctp) {
+    return (
+      <Card className="max-w-2xl p-6 text-sm text-muted">
+        <p className="mb-1 font-medium text-ink">CCTP payout</p>
+        {noPayoutText.NoCctpRoute}
+      </Card>
+    );
+  }
+  const rows: [string, string | undefined][] = [
+    ["Domain", String(chain.cctp.domain)],
+    ["TokenMessenger", chain.cctp.tokenMessenger],
+    ["MessageTransmitter", chain.cctp.messageTransmitter],
+    ["USDC", chain.cctp.usdc],
+    ["Forwarder", chain.cctp.forwarder],
+  ];
+  return (
+    <Card className="max-w-2xl space-y-3 p-6 text-sm">
+      <p className="font-medium">
+        CCTP payout{" "}
+        <Badge variant={chain.cctpPayout ? "success" : "neutral"}>
+          {chain.cctpPayout ? "Pays out" : "No"}
+        </Badge>
+      </p>
+      {chain.noPayoutReason && (
+        <p className="text-muted">{noPayoutText[chain.noPayoutReason]}</p>
+      )}
+      <dl className="space-y-2">
+        {rows
+          .filter(([, value]) => value)
+          .map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-4">
+              <dt className="text-muted">{label}</dt>
+              <dd className="break-all text-right font-mono">{value}</dd>
+            </div>
+          ))}
+      </dl>
+    </Card>
+  );
+};
+
 export const ChainDetail = () => {
   const { chainId } = useParams();
   const navigate = useNavigate();
@@ -587,16 +637,19 @@ export const ChainDetail = () => {
       </div>
 
       {tab === "configuration" ? (
-        <ConfigurationForm
-          key={
-            chain.id +
-            (chain.config ? "configured" : "new") +
-            (tokens.data?.total ?? 0)
-          }
-          chain={chain}
-          tokens={tokens.data?.data ?? []}
-          providers={providers.data ?? []}
-        />
+        <div className="space-y-6">
+          <CctpCard chain={chain} />
+          <ConfigurationForm
+            key={
+              chain.id +
+              (chain.config ? "configured" : "new") +
+              (tokens.data?.total ?? 0)
+            }
+            chain={chain}
+            tokens={tokens.data?.data ?? []}
+            providers={providers.data ?? []}
+          />
+        </div>
       ) : (
         <TokensTab
           chainId={chain.id}

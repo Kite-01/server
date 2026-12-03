@@ -147,6 +147,17 @@ export const Chains = () => {
               ),
           },
           {
+            header: "CCTP payout",
+            exportValue: (row) =>
+              row.cctpPayout ? `Domain ${row.cctp?.domain}` : "No",
+            cell: (row) =>
+              row.cctpPayout ? (
+                <Badge variant="success">Domain {row.cctp?.domain}</Badge>
+              ) : (
+                <Badge variant="neutral">No</Badge>
+              ),
+          },
+          {
             header: "Supports x402",
             exportValue: (row) => (row.config?.x402Enabled ? "Yes" : "No"),
             cell: (row) => (row.config?.x402Enabled ? "Yes" : "No"),

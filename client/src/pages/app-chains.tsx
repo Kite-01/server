@@ -27,15 +27,18 @@ import {
 import { shortAddress } from "@/lib/format";
 import { useAppHeaders, useMutate } from "@/lib/queries";
 import None from "@/components/none";
+import { Badge } from "@/components/ui/badge";
 import { ChainName, useSupportedChains } from "./chains";
 
 const AddressForm = ({
   chain,
   address,
+  noPayout,
   onClose,
 }: {
   chain: ConfiguredChain;
   address?: string;
+  noPayout: boolean;
   onClose: () => void;
 }) => {
   const headers = useAppHeaders();
@@ -55,6 +58,17 @@ const AddressForm = ({
 
   return (
     <form className="space-y-4" onSubmit={submit}>
+      {noPayout && !address && (
+        <div className="rounded-lg border border-warning/20 bg-warning/10 p-3 text-sm">
+          <p className="font-medium">
+            Payments on {chain.name} won't be paid out.
+          </p>
+          <p className="text-muted">
+            Kite can't move them to your payout address, so they'll settle to
+            the address you enter here, on {chain.name}. Add it anyway?
+          </p>
+        </div>
+      )}
       <Field label="Address" hint={`Payments on ${chain.name} settle here.`}>
         <Input
           required
@@ -67,7 +81,7 @@ const AddressForm = ({
           Cancel
         </Button>
         <Button type="submit" disabled={save.isPending || !value.trim()}>
-          Save
+          {noPayout && !address ? "Add anyway" : "Save"}
         </Button>
       </div>
     </form>
@@ -88,6 +102,13 @@ export const AppChains = () => {
   });
 
   const supported = useSupportedChains();
+  const hasPayout = !!app.data?.payoutChainId;
+  const noPayout = (chain: ConfiguredChain) => hasPayout && !chain.cctpPayout;
+  // with a payout set, chains that pay out come first
+  const rows = chains.data?.data && [
+    ...chains.data.data.filter((chain) => !noPayout(chain)),
+    ...chains.data.data.filter(noPayout),
+  ];
   const appChainOf = (chainId: string) =>
     accepted.data?.data.find((row) => row.chainId === chainId);
   const addressOf = (chainId: string) => appChainOf(chainId)?.address;
@@ -109,7 +130,7 @@ export const AppChains = () => {
 
       <SimpleTable
         exportName="app-chains"
-        rows={accepted.data ? chains.data?.data : undefined}
+        rows={accepted.data ? rows : undefined}
         loading={chains.isLoading || accepted.isLoading}
         error={chains.error ?? accepted.error}
         rowKey={(row) => row.id}
@@ -124,9 +145,24 @@ export const AppChains = () => {
           {
             header: "Chain",
             cell: (row) => (
-              <p className="font-medium">
+              <div className="flex items-center gap-2 font-medium">
                 <ChainName caip2Id={row.caip2Id} supported={supported.data} />
-              </p>
+                {noPayout(row) && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Badge variant="warning" className="py-0.5 text-[11px]">
+                        No payout
+                      </Badge>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>
+                        Settles on its own chain: Kite can't pay out from{" "}
+                        {row.name}.
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
             ),
           },
           {
@@ -227,6 +263,7 @@ export const AppChains = () => {
           <AddressForm
             chain={editing}
             address={addressOf(editing.id)}
+            noPayout={noPayout(editing)}
             onClose={() => setEditing(null)}
           />
         )}

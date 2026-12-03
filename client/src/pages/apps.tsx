@@ -9,12 +9,13 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Collapsible } from "radix-ui";
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   appsDeleteMutation,
   appsListOptions,
   appsUpdateMutation,
   appsCreateMutation,
+  appsListChainsOptions,
   chainsListFullOptions,
 } from "@/api/@tanstack/react-query.gen";
 import {
@@ -34,7 +35,7 @@ import { PageHeader } from "@/components/page-header";
 import { RowActions } from "@/components/row-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { formatDate } from "@/lib/format";
 import { useMutate } from "@/lib/queries";
 import SmartImage from "@/components/smart-image";
@@ -86,11 +87,86 @@ const X402Access = ({
   );
 };
 
+const PayoutFields = ({
+  app,
+  chainId,
+  address,
+  onChange,
+}: {
+  app?: App;
+  chainId: string;
+  address: string;
+  onChange: (value: { chainId: string; address: string }) => void;
+}) => {
+  const chains = useQuery(chainsListFullOptions());
+  const appChains = useQuery({
+    ...appsListChainsOptions({ headers: { "x-kite-app-id": app?.id ?? "" } }),
+    enabled: !!app,
+  });
+  const supported = useSupportedChains();
+  const name = (caip2Id: string) =>
+    supported.data?.find((chain) => chain.caip2Id === caip2Id)?.name ?? caip2Id;
+  const payoutChains = (chains.data ?? []).filter(
+    (chain) => chain.status === "Live" && chain.cctpPayout,
+  );
+  const local = (appChains.data?.data ?? [])
+    .filter((row) => !row.cctpPayout)
+    .map((row) => chains.data?.find((chain) => chain.id === row.chainId))
+    .filter((chain) => !!chain)
+    .map((chain) => name(chain.caip2Id));
+
+  return (
+    <div className="space-y-4">
+      <Field
+        label="Chain"
+        hint="Payments on other chains are paid out here in USDC through CCTP."
+      >
+        <Select
+          value={chainId}
+          onChange={(event) =>
+            onChange({ chainId: event.target.value, address })
+          }
+        >
+          <option value="">No payout</option>
+          {payoutChains.map((chain) => (
+            <option key={chain.id} value={chain.id}>
+              {name(chain.caip2Id)}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Address">
+        <Input
+          required={!!chainId}
+          disabled={!chainId}
+          value={address}
+          onChange={(event) =>
+            onChange({ chainId, address: event.target.value })
+          }
+        />
+      </Field>
+      {chainId && local.length > 0 && app && (
+        <p className="text-sm text-muted">
+          Payments on {local.join(" and ")} will still settle on their own
+          chain.{" "}
+          <Link className="underline" to={`/apps/${app.id}/chains`}>
+            Remove them
+          </Link>
+        </p>
+      )}
+    </div>
+  );
+};
+
 const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
   const queryClient = useQueryClient();
   const [x402, setX402] = useState({
     enabled: app?.x402Enabled ?? false,
     allowed: app?.x402Chains ?? [],
+  });
+  const [payout, setPayout] = useState({
+    chainId: app?.payoutChainId ?? "",
+    address: app?.payoutAddress ?? "",
   });
   const [values, setValues] = useState({
     name: app?.name ?? "",
@@ -148,6 +224,8 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
       websiteUrl: nullable(values.websiteUrl),
       termsOfServiceUrl: nullable(values.termsOfServiceUrl),
       privacyPolicyUrl: nullable(values.privacyPolicyUrl),
+      payoutChainId: payout.chainId || null,
+      payoutAddress: payout.chainId ? payout.address.trim() : null,
     };
 
     if (app) update.mutate({ body, headers: { "x-kite-app-id": app.id } });
@@ -187,6 +265,23 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
           onChange={set("privacyPolicyUrl")}
         />
       </Field>
+      <Collapsible.Root
+        defaultOpen={!!app?.payoutChainId}
+        className="rounded-lg border border-line"
+      >
+        <Collapsible.Trigger className="group flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium text-ink">
+          Payout
+          <IconChevronDown className="size-4 text-muted transition-transform group-data-[state=open]:rotate-180" />
+        </Collapsible.Trigger>
+        <Collapsible.Content className="border-t border-line p-3">
+          <PayoutFields
+            app={app}
+            chainId={payout.chainId}
+            address={payout.address}
+            onChange={setPayout}
+          />
+        </Collapsible.Content>
+      </Collapsible.Root>
       <Collapsible.Root
         defaultOpen={!!app?.x402Enabled}
         className="rounded-lg border border-line"

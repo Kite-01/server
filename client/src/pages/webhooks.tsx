@@ -44,6 +44,7 @@ const appCategories = toOptions([
   "Deposit",
   "Recovery",
   "ExcessRefund",
+  "Payout",
 ]);
 const systemCategories = toOptions(["Chain"]);
 

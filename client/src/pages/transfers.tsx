@@ -14,9 +14,10 @@ import {
   transfersRecoverMutation,
   transfersRefundMutation,
   transfersCreateMutation,
+  transfersRetryPayoutMutation,
 } from "@/api/@tanstack/react-query.gen";
 import { transfersRecoverBalance } from "@/api/sdk.gen";
-import type { SupportedChain, TransferListItem } from "@/api/types.gen";
+import type { Payout, SupportedChain, TransferListItem } from "@/api/types.gen";
 import { CopyButton } from "@/components/copy-button";
 import { DataTable } from "@/components/data-table";
 import { Field } from "@/components/field";
@@ -149,6 +150,126 @@ const Hash = ({
   </span>
 );
 
+export const settlementReasons = {
+  NoPayoutSet: "the app has no payout set.",
+  NoCctpRoute: "Kite can't pay out from this chain.",
+  SettlementTokenNotUsdc: "this chain doesn't settle in USDC.",
+};
+
+const payoutSteps = ["Burned", "Attested", "Delivered"] as const;
+
+const PayoutPanel = ({
+  transfer,
+  payout,
+  supportedChains,
+}: {
+  transfer: TransferListItem;
+  payout: Payout;
+  supportedChains?: SupportedChain[];
+}) => {
+  const retry = useMutate(transfersRetryPayoutMutation(), {
+    success: "Retrying the payout",
+  });
+  const token = transfer.quote.targetToken;
+  const reached = payoutSteps.indexOf(
+    payout.status as (typeof payoutSteps)[number],
+  );
+
+  /* oxlint-disable react/jsx-key */
+  const rows: [string, React.ReactNode][] = [
+    ["Status", <StatusBadge status={payout.status} />],
+    [
+      "To",
+      <span className="flex items-center gap-1">
+        <ChainName
+          caip2Id={payout.destinationCaip2Id}
+          supported={supportedChains}
+        />
+        <Hash value={payout.recipient} />
+      </span>,
+    ],
+    ...(payout.amount
+      ? ([["Amount", formatToken(payout.amount, token)]] as [
+          string,
+          React.ReactNode,
+        ][])
+      : []),
+    ["CCTP fee", formatToken(payout.maxFee, token)],
+    ...(payout.burnHash
+      ? ([
+          [
+            "Burn transaction",
+            <Hash
+              value={payout.burnHash}
+              href={payout.burnExplorerUrl ?? undefined}
+            />,
+          ],
+        ] as [string, React.ReactNode][])
+      : []),
+    ...(payout.destinationHash
+      ? ([
+          [
+            "Mint transaction",
+            <Hash
+              value={payout.destinationHash}
+              href={payout.destinationExplorerUrl ?? undefined}
+            />,
+          ],
+        ] as [string, React.ReactNode][])
+      : []),
+  ];
+  /* oxlint-enable react/jsx-key */
+
+  return (
+    <div className="space-y-3.5">
+      <p className="text-base font-medium font-display">Payout</p>
+      {reached >= 0 && (
+        <ol className="flex gap-2 text-xs">
+          {payoutSteps.map((step, i) => (
+            <li
+              key={step}
+              className={cn(
+                "flex-1 rounded-full border px-2 py-1 text-center",
+                i <= reached
+                  ? "border-success/20 bg-success/10 text-success"
+                  : "border-line text-muted",
+              )}
+            >
+              {step}
+            </li>
+          ))}
+        </ol>
+      )}
+      <dl className="space-y-3.5 text-sm">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-center justify-between gap-4">
+            <dt className="text-muted">{label}</dt>
+            <dd className="text-right">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {payout.status === "Fallback" && (
+        <p className="text-sm text-warning">
+          The CCTP burn failed, so the payment settled to{" "}
+          {transfer.settlementRecipient}.
+        </p>
+      )}
+      {payout.status === "Failed" && (
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-danger">{payout.error}</p>
+          <Button
+            variant="secondary"
+            disabled={retry.isPending}
+            onClick={() => retry.mutate({ path: { id: transfer.id } })}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const Detail = ({
   transfer,
   explorer,
@@ -206,6 +327,25 @@ const Detail = ({
     ["Payin address", <Hash value={transfer.payinAddress} />],
     ["Refund address", <Hash value={transfer.refundAddress} />],
     ["Settles to", <Hash value={transfer.settlementRecipient} />],
+    [
+      "Settlement",
+      transfer.settlement === "Payout" ? (
+        "Payout"
+      ) : (
+        <span>
+          Local
+          {transfer.settlementReason && (
+            <span className="block text-xs text-muted">
+              Settled on{" "}
+              {supportedChains?.find(
+                (c) => c.caip2Id === transfer.quote.chain.caip2Id,
+              )?.name ?? transfer.quote.chain.caip2Id}
+              : {settlementReasons[transfer.settlementReason]}
+            </span>
+          )}
+        </span>
+      ),
+    ],
     ...(transfer.settlementBlockchainHash
       ? ([
           [
@@ -249,6 +389,14 @@ const Detail = ({
         ))}
       </dl>
 
+      {transfer.payout && (
+        <PayoutPanel
+          transfer={transfer}
+          payout={transfer.payout}
+          supportedChains={supportedChains}
+        />
+      )}
+
       <div>
         <p className="mb-3 text-base font-medium font-display">Timeline</p>
         <ol className="space-y-4.5 border-l border-line pl-4 ml-1">
@@ -257,7 +405,7 @@ const Detail = ({
             .map((entry) => (
               <li key={entry.id} className="relative text-sm space-y-1">
                 <span className="absolute -left-5.25 top-1.5 size-2 rounded-full bg-ink" />
-                <p>{entry.description}</p>
+                <p className="wrap-anywhere">{entry.description}</p>
                 <p className="text-xs text-muted">
                   {formatDateTime(entry.createdAt)}
                 </p>
