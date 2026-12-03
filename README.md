@@ -234,6 +234,7 @@ All settings come from environment variables, checked at startup:
 | `KITE_ENABLE_OPENAPI_UI_SPECS`    |          | Serve `/openapi`. Default `true`                                                                                                                   |
 | `KITE_ENABLE_OPENAPI_UI_PROVIDER` |          | `scalar` (default) or `swagger`                                                                                                                    |
 | `KITE_IS_TESTNET`                 |          | Run on testnets instead of mainnets. Default `false`                                                                                               |
+| `KITE_CCTP_IRIS_URL`              |          | Circle's attestation API for payouts. Default `https://iris-api-sandbox.circle.com` on testnet, `https://iris-api.circle.com` otherwise            |
 | `KITE_PG_POOL_MAX`                |          | Most connections the app's queries hold. Default `10`                                                                                              |
 | `KITE_PG_BOSS_POOL_MAX`           |          | Most connections the job queue holds, plus one it keeps for listening. Default `20`                                                                |
 
@@ -251,7 +252,7 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces over OTLP/HTTP to a collector, 
 
 ### Testnets
 
-Run a separate server with `KITE_IS_TESTNET=true` and its own database. A server without the flag only offers mainnets, so test tokens can never pay a real payment link. Switching the flag on an existing database hides the other kind of chains rather than deleting them. NEAR Intents has no testnet, so a testnet server settles every payment on the chain it was paid on.
+Run a separate server with `KITE_IS_TESTNET=true` and its own database. A server without the flag only offers mainnets, so test tokens can never pay a real payment link. Switching the flag on an existing database hides the other kind of chains rather than deleting them. Payouts use Circle's CCTP testnets and its sandbox attestation API.
 
 ## Running in production
 

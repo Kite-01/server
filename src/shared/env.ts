@@ -33,8 +33,18 @@ const EnvSchema = z.object({
     .enum(["scalar", "swagger"])
     .default("scalar"),
   KITE_IS_TESTNET: z.stringbool().default(false),
+  KITE_CCTP_IRIS_URL: z.url().optional(),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
   OTEL_SERVICE_NAME: z.string().optional(),
 });
 
-export const env = EnvSchema.parse(process.env);
+const parsed = EnvSchema.parse(process.env);
+
+export const env = {
+  ...parsed,
+  KITE_CCTP_IRIS_URL:
+    parsed.KITE_CCTP_IRIS_URL ??
+    (parsed.KITE_IS_TESTNET
+      ? "https://iris-api-sandbox.circle.com"
+      : "https://iris-api.circle.com"),
+};

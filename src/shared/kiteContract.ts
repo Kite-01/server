@@ -13,6 +13,7 @@ import { Kite__factory } from "@kite-01/contracts/typechain/factories/contracts/
 import { KiteMaxFees } from "./constants";
 import { AppError } from "./errors";
 import { common } from "./common";
+import { type CctpLeg, NoCctpLeg } from "./cctp";
 
 type Log = {
   address: string;
@@ -41,12 +42,15 @@ export type Kite_ITransfer = {
   routerAddress: Address;
   poolFeeTier: number;
   implementation: Address;
+  cctp: Omit<CctpLeg, "tokenMessenger"> & { tokenMessenger: Address };
 };
 
 export type SerializedKite_ITransfer = Omit<
   Kite_ITransfer,
-  "amountIn" | "minAmountOut" | "fees" | "expiresAt"
+  "amountIn" | "minAmountOut" | "fees" | "expiresAt" | "cctp"
 > & {
+  // older transfers were created without a leg
+  cctp?: Omit<Kite_ITransfer["cctp"], "maxFee"> & { maxFee: string };
   amountIn: string;
   minAmountOut: string;
   expiresAt: string;
@@ -104,6 +108,7 @@ class KiteContract {
       minAmountOut: t.minAmountOut.toString(),
       expiresAt: t.expiresAt.toString(),
       fees: t.fees.map((f) => ({ ...f, amount: f.amount.toString() })),
+      cctp: { ...t.cctp, maxFee: t.cctp.maxFee.toString() },
     };
   };
 
@@ -114,8 +119,16 @@ class KiteContract {
       minAmountOut: BigInt(t.minAmountOut),
       expiresAt: BigInt(t.expiresAt),
       fees: t.fees.map((f) => ({ ...f, amount: BigInt(f.amount) })),
+      cctp: this.toLeg(
+        t.cctp ? { ...t.cctp, maxFee: BigInt(t.cctp.maxFee) } : NoCctpLeg,
+      ),
     };
   };
+
+  private toLeg = (leg: CctpLeg): Kite_ITransfer["cctp"] => ({
+    ...leg,
+    tokenMessenger: common.normalizeEvmAddress(leg.tokenMessenger),
+  });
 
   buildTransferInput = (input: {
     transferId: string;
@@ -130,7 +143,8 @@ class KiteContract {
     routerAddress: string;
     poolFeeTier: number;
     implementation: string;
-  }) => {
+    cctp?: CctpLeg | null;
+  }): Kite_ITransfer => {
     return {
       id: common.uuidToBytes32(input.transferId),
       payInTokenAddress: common.normalizeEvmAddress(input.payInTokenAddress),
@@ -156,6 +170,7 @@ class KiteContract {
       routerAddress: common.normalizeEvmAddress(input.routerAddress),
       poolFeeTier: input.poolFeeTier,
       implementation: common.normalizeEvmAddress(input.implementation),
+      cctp: this.toLeg(input.cctp ?? NoCctpLeg),
     };
   };
 
@@ -196,6 +211,15 @@ class KiteContract {
       common.isZeroAddress(t.routerAddress)
     ) {
       return "A swap router is required to settle in a different token";
+    }
+
+    if (!common.isZeroAddress(t.cctp.tokenMessenger)) {
+      if (common.isZeroAddress(t.settlementTokenAddress)) {
+        return "A CCTP payout needs an ERC-20 settlement token";
+      }
+      if (t.cctp.maxFee >= t.minAmountOut - totalFees) {
+        return "The CCTP fee would take the whole payout";
+      }
     }
 
     return null;
@@ -434,6 +458,25 @@ class KiteContract {
             tokenAddress: common.normalizeEvmAddress(decoded.args.token),
             amount: decoded.args.amount,
             to: common.normalizeEvmAddress(decoded.args.to),
+          });
+
+          break;
+
+        case "CctpBurned":
+          items.push({
+            ...base,
+            type: "CctpBurned",
+            transferId: decoded.args.transferId,
+            amount: decoded.args.amount,
+          });
+
+          break;
+
+        case "CctpFailed":
+          items.push({
+            ...base,
+            type: "CctpFailed",
+            transferId: decoded.args.transferId,
           });
 
           break;

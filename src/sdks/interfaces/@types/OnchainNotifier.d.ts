@@ -56,6 +56,15 @@ type OnchainNotifierCallbackResultItem =
       tokenAddress: string;
       amount: bigint;
       to: string;
+    }>
+  | OnchainNotifierCallbackResultTemplate<{
+      type: "CctpBurned";
+      transferId: string;
+      amount: bigint;
+    }>
+  | OnchainNotifierCallbackResultTemplate<{
+      type: "CctpFailed";
+      transferId: string;
     }>;
 
 type OnchainNotifierCallbackResult = Array<OnchainNotifierCallbackResultItem>;

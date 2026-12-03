@@ -2,6 +2,7 @@ import {
   getProvider,
   isProviderConfiguredForAction,
 } from "../shared/providers";
+import { cctpRoute, noPayoutReason } from "../shared/cctp";
 import {
   getNearActor,
   getOnchainActor,
@@ -369,7 +370,22 @@ export class ChainService {
 
   withStatus = <T extends Parameters<typeof chainStatusOf>[0] & object>(
     row: T,
-  ) => ({ ...row, status: chainStatusOf(row) });
+  ) => {
+    const caip2Id = row.caip2Id as Caip2Id;
+    const route = cctpRoute(caip2Id);
+    const reason = noPayoutReason(
+      caip2Id,
+      (row.config as { settlementToken?: { address: string } } | null)
+        ?.settlementToken?.address,
+    );
+    return {
+      ...row,
+      status: chainStatusOf(row),
+      cctp: route && omit(route, ["type"]),
+      cctpPayout: !reason,
+      noPayoutReason: reason,
+    };
+  };
 
   deleteChain = async (chainId: string) => {
     const [row] = await new ChainEventsService().track(chainId, () =>

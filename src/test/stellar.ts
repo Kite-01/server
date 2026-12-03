@@ -94,6 +94,21 @@ export const setupStellarChain = async () => {
   return { appId, chainId, usdcId: usdc.id, xlmId: xlm.id };
 };
 
+const cctpOf = (value?: [string, Record<string, any>?]) => {
+  const [variant, leg] = value ?? ["None"];
+  if (variant !== "Some" || !leg) return null;
+  const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
+  return {
+    token_messenger: leg.token_messenger,
+    destination_domain: Number(leg.destination_domain),
+    mint_recipient: hex(leg.mint_recipient),
+    destination_caller: hex(leg.destination_caller),
+    hook_data: hex(leg.hook_data),
+    max_fee: String(leg.max_fee),
+    min_finality_threshold: Number(leg.min_finality_threshold),
+  };
+};
+
 const fromScVal = (value: xdr.ScVal): StellarKiteTransfer => {
   const t = scValToNative(value) as Record<string, any>;
   const [variant, swap] = t.swap as [
@@ -115,6 +130,7 @@ const fromScVal = (value: xdr.ScVal): StellarKiteTransfer => {
     expires_at: String(t.expires_at),
     swap: variant === "Some" ? swap! : null,
     implementation: Buffer.from(t.implementation).toString("hex"),
+    cctp: cctpOf(t.cctp),
   };
 };
 

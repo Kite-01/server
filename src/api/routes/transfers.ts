@@ -1,4 +1,5 @@
 import { ChainAddress, UuidIdParams, PageQuery, Uuid } from "../schema";
+import { PayoutService } from "../../services/Payout.service";
 import { ApiKeyScope, TransferStatus } from "../../shared/constants";
 import { TransferService } from "../../services/Transfer.service";
 import { HttpError } from "../../shared/errors";
@@ -110,6 +111,23 @@ export const transferRoutes = new Elysia({ name: "TransfersRoute" })
         operationId: "transfers.get",
         tags: ["Transfers"],
         summary: "Get a transfer",
+      },
+    },
+  )
+  .post(
+    "/transfers/:id/payout/retry",
+    async ({ params }) => new PayoutService().retry(params.id),
+    {
+      params: UuidIdParams,
+      response: {
+        200: "Payout",
+      },
+      beforeHandle: Auth.access({ root: true }),
+      detail: {
+        operationId: "transfers.retryPayout",
+        security: [{ rootKey: [] }],
+        tags: ["Transfers"],
+        summary: "Retry a failed payout's attestation or mint",
       },
     },
   )

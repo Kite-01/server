@@ -7,6 +7,8 @@ import {
   transfer,
   transferTimeline,
   deposit,
+  app,
+  payout,
 } from "../db/schema";
 import {
   AppError,
@@ -20,7 +22,10 @@ import {
   ChainType,
   OneMinute,
   Provider,
+  PayoutStatus,
   QuoteChannel,
+  Settlement,
+  SettlementReason,
   SettleableTransferStatuses,
   TerminalTransferStatuses,
   TransferStatus,
@@ -83,6 +88,7 @@ import {
 } from "../shared/kiteNearContract";
 import { AppService } from "./App.service";
 import { ChainService } from "./Chain.service";
+import { PayoutService } from "./Payout.service";
 import { TokenService } from "./Token.service";
 import { QuoteService } from "./Quote.service";
 import { KvService } from "./Kv.service";
@@ -97,6 +103,7 @@ import {
 import { common } from "../shared/common";
 import { kite } from "../shared/kiteContract";
 import { omit } from "lodash";
+import { buildCctpLeg, noPayoutReason, type CctpLeg } from "../shared/cctp";
 
 type PrepareTransferInput = {
   transferId: string;
@@ -115,6 +122,7 @@ type PrepareTransferInput = {
   refundAddress: string;
   minAmountOut: bigint;
   track: boolean;
+  cctp: CctpLeg | null;
 };
 
 type PreparedTransfer = {
@@ -709,6 +717,7 @@ export class TransferService {
         client,
         config.kiteFactoryAddress,
       ),
+      cctp: input.cctp,
     });
 
     const error = kite.validateTransferInput(struct);
@@ -1426,6 +1435,7 @@ export class TransferService {
           ? null
           : { router, path: quote_.swapPool.split(",") },
       implementation: Buffer.from(implementation).toString("hex"),
+      cctp: input.cctp,
     });
 
     const muxed = [
@@ -2156,7 +2166,6 @@ export class TransferService {
       if (reason) throw new AppError(`Can't refund to this address: ${reason}`);
     }
 
-    // a payment settles to the app's own address on the chain it was paid on
     const settlementAddress = await new AppService().getChainAddress(
       appId,
       quote_.chain.id,
@@ -2164,6 +2173,7 @@ export class TransferService {
     if (!settlementAddress) {
       throw new AppError(`App doesn't accept payments on ${chain.name}`);
     }
+    const plan = await this.planSettlement(appId, quote_, settlementAddress);
 
     const minAmountOut =
       (quote_.targetAmount * (10000n - BigInt(config.slippageBps))) / 10000n;
@@ -2181,11 +2191,12 @@ export class TransferService {
       config,
       settlementRecipient: common.normalizeAddressFor(
         chain.type,
-        settlementAddress,
+        plan.recipient,
       ),
       refundAddress: common.normalizeAddressFor(chain.type, refundAddress),
       minAmountOut,
       track,
+      cctp: plan.leg,
     });
 
     const { payinAddress, trackedBy, settlementRecipient } = prepared;
@@ -2206,6 +2217,8 @@ export class TransferService {
           appId,
           quoteId,
           settlementRecipient,
+          settlement: plan.settlement,
+          settlementReason: plan.reason,
           minAmountOut,
           refundAddress: prepared.refundAddress,
           payinAddress,
@@ -2251,6 +2264,23 @@ export class TransferService {
         description: "Transfer created; awaiting deposit",
       });
 
+      if (plan.note) {
+        await transaction
+          .insert(transferTimeline)
+          .values({ transferId: created.id, description: plan.note });
+      }
+
+      if (plan.leg && plan.payout) {
+        await transaction.insert(payout).values({
+          transferId: created.id,
+          destinationChainId: plan.payout.chainId,
+          recipient: plan.payout.address,
+          mintRecipient: plan.leg.mintRecipient,
+          maxFee: plan.leg.maxFee,
+          status: PayoutStatus.Pending,
+        });
+      }
+
       if (createdEvent) {
         await Scheduler.enqueueEvent(
           appId,
@@ -2265,6 +2295,68 @@ export class TransferService {
     return {
       ...saved,
       paymentInstructions,
+    };
+  };
+
+  // the table in the CCTP payouts spec: where the net amount goes, and why
+  private planSettlement = async (
+    appId: string,
+    quote_: {
+      chain: { id: string; caip2Id: Caip2Id };
+      targetToken: { address: string };
+    },
+    appAddress: string,
+  ) => {
+    const row = await db.query.app.findFirst({
+      where: eq(app.id, appId),
+      columns: { payoutChainId: true, payoutAddress: true },
+      with: { payoutChain: { columns: { caip2Id: true } } },
+    });
+    const source = quote_.chain.caip2Id;
+    const local = (reason: SettlementReason, note?: string) => ({
+      recipient: appAddress,
+      settlement: Settlement.Local,
+      reason,
+      leg: null,
+      payout: null,
+      note,
+    });
+
+    if (!row?.payoutChainId || !row.payoutAddress || !row.payoutChain) {
+      return local(SettlementReason.NoPayoutSet);
+    }
+
+    if (row.payoutChainId === quote_.chain.id) {
+      return {
+        recipient: row.payoutAddress,
+        settlement: Settlement.Payout,
+        reason: null,
+        leg: null,
+        payout: null,
+        note: undefined,
+      };
+    }
+
+    const name = getChain(source).name;
+    const reason = noPayoutReason(source, quote_.targetToken.address);
+    if (reason) {
+      return local(
+        reason,
+        `Kite can't pay out from ${name}, so it settles to ${appAddress}`,
+      );
+    }
+
+    const destination = {
+      caip2Id: row.payoutChain.caip2Id,
+      address: row.payoutAddress,
+    };
+    return {
+      recipient: appAddress,
+      settlement: Settlement.Payout,
+      reason: null,
+      leg: buildCctpLeg({ source, payout: destination }),
+      payout: { chainId: row.payoutChainId, address: row.payoutAddress },
+      note: `Pays out to ${row.payoutAddress} on ${getChain(destination.caip2Id).name} through CCTP`,
     };
   };
 
@@ -2871,6 +2963,18 @@ export class TransferService {
           return;
         }
 
+        case "CctpBurned":
+          await new PayoutService().burned(
+            transfer_.id,
+            item.amount,
+            item.blockchainHash,
+          );
+          return;
+
+        case "CctpFailed":
+          await new PayoutService().fellBack(transfer_.id, item.blockchainHash);
+          return;
+
         case "Settled": {
           await this.transitionTransferStatus(
             transfer_.id,
@@ -2905,12 +3009,31 @@ export class TransferService {
     if (errors.length > 1) throw new AggregateError(errors);
   };
 
+  private payoutWith = {
+    with: { destinationChain: { columns: { caip2Id: true } } },
+  } as const;
+
+  private withPayout = <
+    T extends {
+      payout: Parameters<PayoutService["toView"]>[0] | null;
+      quote: { chain: { caip2Id: Caip2Id } };
+    },
+  >(
+    row: T,
+  ) => ({
+    ...row,
+    payout:
+      row.payout &&
+      new PayoutService().toView(row.payout, row.quote.chain.caip2Id),
+  });
+
   getTransfer = async (appId: string, transferId: string) => {
-    return await db.query.transfer.findFirst({
+    const row = await db.query.transfer.findFirst({
       where: and(eq(transfer.appId, appId), eq(transfer.id, transferId)),
       columns: { trackedBy: false },
       with: {
         timeline: true,
+        payout: this.payoutWith,
         quote: {
           with: {
             sourceToken: true,
@@ -2923,10 +3046,11 @@ export class TransferService {
         },
       },
     });
+    return row && this.withPayout(row);
   };
 
   getTransferByPayinAddress = async (appId: string, payinAddress: string) => {
-    return await db.query.transfer.findFirst({
+    const row = await db.query.transfer.findFirst({
       where: and(
         eq(transfer.appId, appId),
         eq(transfer.payinAddress, common.normalizeAddress(payinAddress)),
@@ -2934,6 +3058,7 @@ export class TransferService {
       columns: { trackedBy: false },
       with: {
         timeline: true,
+        payout: this.payoutWith,
         quote: {
           with: {
             sourceToken: true,
@@ -2946,6 +3071,7 @@ export class TransferService {
         },
       },
     });
+    return row && this.withPayout(row);
   };
 
   getTransfers = async (
@@ -2999,8 +3125,8 @@ export class TransferService {
 
     return paginate(
       input,
-      (limit, offset) => {
-        return db.query.transfer.findMany({
+      async (limit, offset) => {
+        const rows = await db.query.transfer.findMany({
           where,
           orderBy: desc(transfer.createdAt),
           limit,
@@ -3015,6 +3141,7 @@ export class TransferService {
               },
             },
             timeline: true,
+            payout: this.payoutWith,
             quote: {
               with: {
                 sourceToken: true,
@@ -3027,6 +3154,7 @@ export class TransferService {
             },
           },
         });
+        return rows.map(this.withPayout);
       },
       async () => {
         const [row] = await db

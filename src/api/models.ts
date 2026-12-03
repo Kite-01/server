@@ -8,7 +8,10 @@ import {
   PaymentLinkUsage,
   Provider,
   ProviderAction,
+  PayoutStatus,
   QuoteChannel,
+  Settlement,
+  SettlementReason,
   TransferStatus,
   WebhookCategory,
 } from "../shared/constants";
@@ -56,6 +59,8 @@ const App = t.Object(
     privacyPolicyUrl: Nullable(t.String()),
     x402Enabled: t.Boolean(),
     x402Chains: t.Array(Uuid),
+    payoutChainId: Nullable(Uuid),
+    payoutAddress: Nullable(t.String()),
     deletedAt: Nullable(Timestamp),
     createdAt: Timestamp,
     updatedAt: Timestamp,
@@ -69,6 +74,7 @@ const AppChain = t.Object(
     address: ChainAddress,
     x402Allowed: t.Boolean(),
     x402Enabled: t.Boolean(),
+    cctpPayout: t.Boolean(),
     createdAt: Timestamp,
     updatedAt: Timestamp,
   },
@@ -152,6 +158,17 @@ const ChainWithConfig = t.Object(
     ...Chain.properties,
     config: Nullable(ref(ChainConfig)),
     status: t.Enum(ChainStatus),
+    cctp: Nullable(
+      t.Object({
+        domain: Int,
+        tokenMessenger: t.String(),
+        messageTransmitter: t.String(),
+        usdc: t.String(),
+        forwarder: t.Optional(t.String()),
+      }),
+    ),
+    cctpPayout: t.Boolean(),
+    noPayoutReason: Nullable(t.Enum(SettlementReason)),
   },
   named("ChainWithConfig"),
 );
@@ -164,6 +181,7 @@ const ConfiguredChain = t.Object(
     icon: t.String(),
     settlementToken: ref(Token),
     usdPeggedToken: ref(Token),
+    cctpPayout: t.Boolean(),
   },
   named("ConfiguredChain"),
 );
@@ -188,6 +206,10 @@ const SupportedChain = t.Object(
       }),
     ),
     confirmations: Int,
+    cctpPayout: t.Boolean({
+      description: "Whether Kite can pay out from the chain through CCTP",
+    }),
+    cctpDomain: Nullable(Int),
   },
   named("SupportedChain"),
 );
@@ -353,6 +375,17 @@ const EvmKiteTransferInput = t.Object(
     routerAddress: ChainAddress,
     poolFeeTier: Int,
     implementation: ChainAddress,
+    cctp: t.Optional(
+      t.Object({
+        tokenMessenger: ChainAddress,
+        destinationDomain: Int,
+        mintRecipient: t.String(),
+        destinationCaller: t.String(),
+        hookData: t.String(),
+        maxFee: Digits,
+        minFinalityThreshold: Int,
+      }),
+    ),
   },
   named("EvmKiteTransferInput"),
 );
@@ -417,6 +450,19 @@ const StellarKiteTransferInput = t.Object(
       }),
     ),
     implementation: t.String(),
+    cctp: t.Optional(
+      Nullable(
+        t.Object({
+          token_messenger: ChainAddress,
+          destination_domain: Int,
+          mint_recipient: t.String(),
+          destination_caller: t.String(),
+          hook_data: t.String(),
+          max_fee: Digits,
+          min_finality_threshold: Int,
+        }),
+      ),
+    ),
   },
   named("StellarKiteTransferInput"),
 );
@@ -448,6 +494,11 @@ const Transfer = t.Object(
     appId: Uuid,
     quoteId: Uuid,
     settlementRecipient: ChainAddress,
+    settlement: t.Enum(Settlement, {
+      description:
+        "Payout: the payment reaches the app's payout address. Local: it settles to the app's address on the chain it was paid on",
+    }),
+    settlementReason: Nullable(t.Enum(SettlementReason)),
     minAmountOut: BigIntString,
     refundAddress: ChainAddress,
     payinAddress: ChainAddress,
@@ -474,6 +525,26 @@ const Transfer = t.Object(
   named("Transfer"),
 );
 
+const Payout = t.Object(
+  {
+    status: t.Enum(PayoutStatus),
+    destinationChainId: Uuid,
+    destinationCaip2Id: t.String(),
+    recipient: ChainAddress,
+    amount: Nullable(BigIntString),
+    maxFee: BigIntString,
+    burnHash: Nullable(t.String()),
+    burnExplorerUrl: Nullable(t.String()),
+    destinationHash: Nullable(t.String()),
+    destinationExplorerUrl: Nullable(t.String()),
+    attempts: Int,
+    error: Nullable(t.String()),
+    createdAt: Timestamp,
+    updatedAt: Timestamp,
+  },
+  named("Payout"),
+);
+
 const TransferTimelineEntry = t.Object(
   {
     id: Uuid,
@@ -490,6 +561,7 @@ const TransferDetails = t.Object(
     ...Transfer.properties,
     timeline: t.Array(ref(TransferTimelineEntry)),
     quote: ref(QuoteDetails),
+    payout: Nullable(ref(Payout)),
   },
   named("TransferDetails"),
 );
@@ -855,6 +927,7 @@ export const models = new Elysia({ name: "Models" }).model({
   QuotePage: Page("QuotePage", QuoteDetails),
   Transfer,
   TransferTimelineEntry,
+  Payout,
   TransferDetails,
   TransferListItem,
   TransferPage: Page("TransferPage", TransferListItem),

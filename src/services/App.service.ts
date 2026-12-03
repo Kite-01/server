@@ -4,8 +4,15 @@ import {
   type WithPageInput,
 } from "../shared/pagination";
 import { app, appChain, appX402Chain, chain as chainTable } from "../db/schema";
-import { x402AccessService, x402Errors, chainName } from "./x402Access.service";
-import { and, asc, eq, isNull, desc, count, ilike } from "drizzle-orm";
+import {
+  x402AccessService,
+  x402Errors,
+  chainName,
+  chainStatusOf,
+} from "./x402Access.service";
+import { ChainStatus } from "../shared/constants";
+import { and, asc, eq, isNull, desc, count, ilike, inArray } from "drizzle-orm";
+import { cctpPayout } from "../shared/cctp";
 import { AppError, NotFoundError } from "../shared/errors";
 import { whyCantReceive } from "../shared/recipients";
 import { ChainService } from "./Chain.service";
@@ -13,6 +20,11 @@ import { HttpError } from "../shared/errors";
 import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
 import { db } from "../db";
+
+type PayoutInput = {
+  payoutChainId?: string | null;
+  payoutAddress?: string | null;
+};
 
 type AppRow = typeof app.$inferSelect & {
   x402Chains: { chainId: string }[];
@@ -53,10 +65,57 @@ export class AppService {
     return row ? this.toApp(row) : undefined;
   };
 
+  // both or neither; the chain must be Live and able to pay out
+  private payoutValues = async (input: PayoutInput) => {
+    const { payoutChainId, payoutAddress } = input;
+    if (payoutChainId === undefined && payoutAddress === undefined) return {};
+    if ((payoutChainId == null) !== (payoutAddress == null)) {
+      throw new AppError("Set payoutChainId and payoutAddress together");
+    }
+    if (payoutChainId == null || payoutAddress == null) {
+      return { payoutChainId: null, payoutAddress: null };
+    }
+
+    const chain = await new ChainService().getChainById(payoutChainId);
+    if (!chain) throw new NotFoundError("chain", payoutChainId);
+
+    const { type: chainType, name } = getChain(chain.caip2Id);
+    if (chainStatusOf(chain) !== ChainStatus.Live || !chain.config) {
+      throw new AppError(`${name} isn't live on Kite`);
+    }
+    if (!cctpPayout(chain.caip2Id, chain.config.settlementToken.address)) {
+      throw new AppError(`Kite can't pay out to ${name}`);
+    }
+    if (!common.isValidAddress(chainType, payoutAddress)) {
+      throw new AppError(`The address is not a valid address on ${name}`);
+    }
+
+    const address = common.normalizeAddressFor(chainType, payoutAddress);
+    const reason = await whyCantReceive({
+      caip2Id: chain.caip2Id,
+      address,
+      token: chain.config.settlementToken,
+      rpcUrls: chain.config.rpcUrls ?? [],
+    });
+    if (reason)
+      throw new AppError(`This address can't receive USDC: ${reason}`);
+
+    return { payoutChainId, payoutAddress: address };
+  };
+
   createApp = async (
-    input: Omit<typeof app.$inferInsert, "x402Enabled" | "deletedAt">,
+    input: Omit<
+      typeof app.$inferInsert,
+      "x402Enabled" | "deletedAt" | "payoutChainId" | "payoutAddress"
+    > &
+      PayoutInput,
   ) => {
-    const [row] = await db.insert(app).values(input).returning();
+    const { payoutChainId, payoutAddress, ...rest } = input;
+    const payout = await this.payoutValues({ payoutChainId, payoutAddress });
+    const [row] = await db
+      .insert(app)
+      .values({ ...rest, ...payout })
+      .returning();
     return { ...row, x402Chains: [] as string[] };
   };
 
@@ -71,11 +130,14 @@ export class AppService {
         | "termsOfServiceUrl"
         | "privacyPolicyUrl"
       >
-    >,
+    > &
+      PayoutInput,
   ) => {
+    const { payoutChainId, payoutAddress, ...rest } = update;
+    const payout = await this.payoutValues({ payoutChainId, payoutAddress });
     const [row] = await db
       .update(app)
-      .set(update)
+      .set({ ...rest, ...payout })
       .where(and(eq(app.id, appId), isNull(app.deletedAt)))
       .returning({ id: app.id });
 
@@ -177,11 +239,30 @@ export class AppService {
     appId: string,
     rows: T[],
   ) => {
-    const levels = await new x402AccessService().getAppLevels(appId);
+    const [levels, payouts] = await Promise.all([
+      new x402AccessService().getAppLevels(appId),
+      this.cctpPayoutOf(rows.map((row) => row.chainId)),
+    ]);
     return rows.map((row) => ({
       ...row,
       x402Allowed: levels.app && levels.allowed.has(row.chainId),
+      cctpPayout: payouts.get(row.chainId) ?? false,
     }));
+  };
+
+  private cctpPayoutOf = async (chainIds: string[]) => {
+    if (!chainIds.length) return new Map<string, boolean>();
+    const rows = await db.query.chain.findMany({
+      where: inArray(chainTable.id, chainIds),
+      columns: { id: true, caip2Id: true },
+      with: { config: { with: { settlementToken: true } } },
+    });
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        cctpPayout(row.caip2Id, row.config?.settlementToken.address),
+      ]),
+    );
   };
 
   getChains = async (appId: string) => {

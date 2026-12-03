@@ -23,6 +23,8 @@ export const schedulerMock = {
   enqueueRecover: vi.fn(async () => undefined),
   enqueueForward: vi.fn(async () => undefined),
   enqueueUntrack: vi.fn(async () => undefined),
+  enqueuePayoutAttest: vi.fn(async () => undefined),
+  enqueuePayoutMint: vi.fn(async () => undefined),
   send: vi.fn(async () => undefined),
 };
 

@@ -34,6 +34,7 @@ bun run lint
   - `Alchemy` and `Thirdweb`: gas sponsors;
   - `Uniswap`, `Rhea`, `Soroswap` and `GnoSwap`: swap quotes on EVM, on NEAR, on Stellar and on Gno.land;
   - `x402GnoFacilitator`: verifies and broadcasts x402 payments on Gno.land.
+  - `Iris`: Circle's attestations for CCTP payouts, which `Payout.service.ts` mints on the payout chain.
 - `src/shared/chains/registry.ts`: every supported chain, with each provider's name for it under `descriptors`.
 - `src/shared/kiteContract.ts`, `src/shared/kiteNearContract.ts`, `src/shared/kiteStellarContract.ts` and `src/shared/kiteGnoContract.ts`: the Kite contracts on EVM, on NEAR, on Stellar and on Gno.land. `predictAddress` on NEAR, on Stellar and on Gno.land must stay byte for byte with the `types` crates of [Kite-01/near-contracts](https://github.com/Kite-01/near-contracts) and [Kite-01/stellar-contracts](https://github.com/Kite-01/stellar-contracts), and with `p/kite` in [Kite-01/gno-contracts](https://github.com/Kite-01/gno-contracts); their tests pin the same vectors.
 - `src/db/schema/`: drizzle tables. The migrations generated from them are in `drizzle/`.

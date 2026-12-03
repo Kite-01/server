@@ -1,4 +1,5 @@
 import { db, dbWithTransaction } from "../db";
+import { cctpPayout } from "../shared/cctp";
 import { chain, event } from "../db/schema";
 import { ChainStatus, WebhookCategory } from "../shared/constants";
 import { chainStatusOf } from "./x402Access.service";
@@ -54,6 +55,10 @@ export class ChainEventsService {
             beta: !!meta?.beta,
             settlementToken: after.config?.settlementToken ?? null,
             x402: !!after.config?.x402Enabled,
+            cctpPayout: cctpPayout(
+              after.caip2Id,
+              after.config?.settlementToken?.address,
+            ),
           },
         })
         .returning({ id: event.id });

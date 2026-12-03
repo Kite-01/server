@@ -13,6 +13,8 @@ export type App = {
   privacyPolicyUrl: string | null;
   x402Enabled: boolean;
   x402Chains: Array<string>;
+  payoutChainId: string | null;
+  payoutAddress: string | null;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -30,6 +32,7 @@ export type AppChain = {
   address: string;
   x402Allowed: boolean;
   x402Enabled: boolean;
+  cctpPayout: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -93,6 +96,15 @@ export type ChainWithConfig = {
   updatedAt: string;
   config: ChainConfig | null;
   status: 'Live' | 'Deactivated' | 'Deleted';
+  cctp: {
+    domain: number;
+    tokenMessenger: string;
+    messageTransmitter: string;
+    usdc: string;
+    forwarder?: string;
+  } | null;
+  cctpPayout: boolean;
+  noPayoutReason: 'NoPayoutSet' | 'NoCctpRoute' | 'SettlementTokenNotUsdc';
 };
 
 export type ChainWithConfigList = Array<ChainWithConfig>;
@@ -104,6 +116,7 @@ export type ConfiguredChain = {
   icon: string;
   settlementToken: Token;
   usdPeggedToken: Token;
+  cctpPayout: boolean;
 };
 
 export type ConfiguredChainList = {
@@ -127,6 +140,11 @@ export type SupportedChain = {
     url: string;
   };
   confirmations: number;
+  /**
+   * Whether Kite can pay out from the chain through CCTP
+   */
+  cctpPayout: boolean;
+  cctpDomain: number | null;
 };
 
 export type SupportedChainList = Array<SupportedChain>;
@@ -366,6 +384,8 @@ export type Transfer = {
   appId: string;
   quoteId: string;
   settlementRecipient: string;
+  settlement: 'Payout' | 'Local';
+  settlementReason: 'NoPayoutSet' | 'NoCctpRoute' | 'SettlementTokenNotUsdc';
   minAmountOut: string;
   refundAddress: string;
   payinAddress: string;
@@ -386,6 +406,15 @@ export type Transfer = {
     routerAddress: string;
     poolFeeTier: number;
     implementation: string;
+    cctp?: {
+      tokenMessenger: string;
+      destinationDomain: number;
+      mintRecipient: string;
+      destinationCaller: string;
+      hookData: string;
+      maxFee: string;
+      minFinalityThreshold: number;
+    };
   } | {
     id: string;
     pay_in: 'Native' | {
@@ -432,6 +461,15 @@ export type Transfer = {
       path: Array<string>;
     } | null;
     implementation: string;
+    cctp?: {
+      token_messenger: string;
+      destination_domain: number;
+      mint_recipient: string;
+      destination_caller: string;
+      hook_data: string;
+      max_fee: string;
+      min_finality_threshold: number;
+    } | null;
   } | {
     id: string;
     token: string;
@@ -470,11 +508,30 @@ export type TransferTimelineEntry = {
   createdAt: string;
 };
 
+export type Payout = {
+  status: 'Pending' | 'Burned' | 'Attested' | 'Delivered' | 'Fallback' | 'Failed';
+  destinationChainId: string;
+  destinationCaip2Id: string;
+  recipient: string;
+  amount: string | null;
+  maxFee: string;
+  burnHash: string | null;
+  burnExplorerUrl: string | null;
+  destinationHash: string | null;
+  destinationExplorerUrl: string | null;
+  attempts: number;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type TransferDetails = {
   id: string;
   appId: string;
   quoteId: string;
   settlementRecipient: string;
+  settlement: 'Payout' | 'Local';
+  settlementReason: 'NoPayoutSet' | 'NoCctpRoute' | 'SettlementTokenNotUsdc';
   minAmountOut: string;
   refundAddress: string;
   payinAddress: string;
@@ -495,6 +552,15 @@ export type TransferDetails = {
     routerAddress: string;
     poolFeeTier: number;
     implementation: string;
+    cctp?: {
+      tokenMessenger: string;
+      destinationDomain: number;
+      mintRecipient: string;
+      destinationCaller: string;
+      hookData: string;
+      maxFee: string;
+      minFinalityThreshold: number;
+    };
   } | {
     id: string;
     pay_in: 'Native' | {
@@ -541,6 +607,15 @@ export type TransferDetails = {
       path: Array<string>;
     } | null;
     implementation: string;
+    cctp?: {
+      token_messenger: string;
+      destination_domain: number;
+      mint_recipient: string;
+      destination_caller: string;
+      hook_data: string;
+      max_fee: string;
+      min_finality_threshold: number;
+    } | null;
   } | {
     id: string;
     token: string;
@@ -571,6 +646,7 @@ export type TransferDetails = {
   updatedAt: string;
   timeline: Array<TransferTimelineEntry>;
   quote: QuoteDetails;
+  payout: Payout | null;
 };
 
 export type TransferListItem = {
@@ -578,6 +654,8 @@ export type TransferListItem = {
   appId: string;
   quoteId: string;
   settlementRecipient: string;
+  settlement: 'Payout' | 'Local';
+  settlementReason: 'NoPayoutSet' | 'NoCctpRoute' | 'SettlementTokenNotUsdc';
   minAmountOut: string;
   refundAddress: string;
   payinAddress: string;
@@ -598,6 +676,15 @@ export type TransferListItem = {
     routerAddress: string;
     poolFeeTier: number;
     implementation: string;
+    cctp?: {
+      tokenMessenger: string;
+      destinationDomain: number;
+      mintRecipient: string;
+      destinationCaller: string;
+      hookData: string;
+      maxFee: string;
+      minFinalityThreshold: number;
+    };
   } | {
     id: string;
     pay_in: 'Native' | {
@@ -644,6 +731,15 @@ export type TransferListItem = {
       path: Array<string>;
     } | null;
     implementation: string;
+    cctp?: {
+      token_messenger: string;
+      destination_domain: number;
+      mint_recipient: string;
+      destination_caller: string;
+      hook_data: string;
+      max_fee: string;
+      min_finality_threshold: number;
+    } | null;
   } | {
     id: string;
     token: string;
@@ -674,6 +770,7 @@ export type TransferListItem = {
   updatedAt: string;
   timeline: Array<TransferTimelineEntry>;
   quote: QuoteDetails;
+  payout: Payout | null;
   app: {
     id: string;
     icon: string | null;
@@ -693,6 +790,8 @@ export type CreatedTransfer = {
   appId: string;
   quoteId: string;
   settlementRecipient: string;
+  settlement: 'Payout' | 'Local';
+  settlementReason: 'NoPayoutSet' | 'NoCctpRoute' | 'SettlementTokenNotUsdc';
   minAmountOut: string;
   refundAddress: string;
   payinAddress: string;
@@ -713,6 +812,15 @@ export type CreatedTransfer = {
     routerAddress: string;
     poolFeeTier: number;
     implementation: string;
+    cctp?: {
+      tokenMessenger: string;
+      destinationDomain: number;
+      mintRecipient: string;
+      destinationCaller: string;
+      hookData: string;
+      maxFee: string;
+      minFinalityThreshold: number;
+    };
   } | {
     id: string;
     pay_in: 'Native' | {
@@ -759,6 +867,15 @@ export type CreatedTransfer = {
       path: Array<string>;
     } | null;
     implementation: string;
+    cctp?: {
+      token_messenger: string;
+      destination_domain: number;
+      mint_recipient: string;
+      destination_caller: string;
+      hook_data: string;
+      max_fee: string;
+      min_finality_threshold: number;
+    } | null;
   } | {
     id: string;
     token: string;
@@ -801,7 +918,7 @@ export type Webhook = {
   appId: string | null;
   url: string;
   label: string;
-  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain'>;
+  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
   signingKeyHint: string;
   maxRetries: number;
   retryIntervalInSeconds: number;
@@ -823,7 +940,7 @@ export type CreatedWebhook = {
   appId: string | null;
   url: string;
   label: string;
-  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain'>;
+  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
   signingKeyHint: string;
   maxRetries: number;
   retryIntervalInSeconds: number;
@@ -863,7 +980,7 @@ export type Event = {
   id: string;
   sourceId: string | null;
   appId: string | null;
-  category: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain';
+  category: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout';
   previousCategoryStatus: string | null;
   currentCategoryStatus: string;
   data: unknown;
@@ -1148,6 +1265,11 @@ export type AppsUpdateData = {
     websiteUrl?: string | null;
     termsOfServiceUrl?: string | null;
     privacyPolicyUrl?: string | null;
+    /**
+     * The chain payments are paid out to through CCTP. Set with payoutAddress; null on both removes the payout
+     */
+    payoutChainId?: string | null;
+    payoutAddress?: string | null;
   };
   path?: never;
   query?: never;
@@ -1170,6 +1292,11 @@ export type AppsCreateData = {
     websiteUrl?: string | null;
     termsOfServiceUrl?: string | null;
     privacyPolicyUrl?: string | null;
+    /**
+     * The chain payments are paid out to through CCTP. Set with payoutAddress; null on both removes the payout
+     */
+    payoutChainId?: string | null;
+    payoutAddress?: string | null;
   };
   path?: never;
   query?: never;
@@ -2123,7 +2250,7 @@ export type OverviewEventsData = {
   body?: never;
   path?: never;
   query?: {
-    category?: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain';
+    category?: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout';
     system?: boolean;
     page?: string | number;
     pageSize?: string | number;
@@ -2535,6 +2662,24 @@ export type TransfersGetResponses = {
 
 export type TransfersGetResponse = TransfersGetResponses[keyof TransfersGetResponses];
 
+export type TransfersRetryPayoutData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/transfers/{id}/payout/retry';
+};
+
+export type TransfersRetryPayoutResponses = {
+  /**
+   * Response for status 200
+   */
+  200: Payout;
+};
+
+export type TransfersRetryPayoutResponse = TransfersRetryPayoutResponses[keyof TransfersRetryPayoutResponses];
+
 export type TransfersRefundData = {
   body: {
     useGasSponsor?: boolean;
@@ -2627,7 +2772,7 @@ export type WebhooksCreateData = {
   body: {
     url: string;
     label: string;
-    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain'>;
+    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
     maxRetries?: string | number;
     retryIntervalInSeconds?: string | number;
     timeoutInSeconds?: string | number;
@@ -2670,7 +2815,7 @@ export type WebhooksCreateSystemData = {
   body: {
     url: string;
     label: string;
-    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain'>;
+    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
     maxRetries?: string | number;
     retryIntervalInSeconds?: string | number;
     timeoutInSeconds?: string | number;
@@ -2711,7 +2856,7 @@ export type WebhooksUpdateSystemData = {
   body: {
     url?: string;
     label?: string;
-    categories?: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain'>;
+    categories?: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
     maxRetries?: string | number;
     retryIntervalInSeconds?: string | number;
     timeoutInSeconds?: string | number;

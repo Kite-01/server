@@ -1,6 +1,7 @@
 import { OperatorForwardService } from "../../services/OperatorForward.service";
 import { OneMinute, Queue } from "../constants";
 import { TransferService } from "../../services/Transfer.service";
+import { PayoutService } from "../../services/Payout.service";
 import { WebhookService } from "../../services/Webhook.service";
 import { SafeHttpClient } from "../safeHttpClient";
 import { ApiKeyService } from "../../services/ApiKey.service";
@@ -24,6 +25,7 @@ export const startWorkers = async (boss: PgBoss) => {
   const transferService = new TransferService();
   const operatorForwardService = new OperatorForwardService();
   const apiKeyService = new ApiKeyService();
+  const payoutService = new PayoutService();
 
   await boss.work(Queue.EventFanout, { localConcurrency: 5 }, async ([job]) => {
     const { appId, eventId } = job.data as {
@@ -207,6 +209,21 @@ export const startWorkers = async (boss: PgBoss) => {
     async ([job]) =>
       transferService.untrackTransfer(forTransfer(job.data.transferId)),
   );
+
+  for (const [queue, step] of [
+    [Queue.PayoutAttest, payoutService.attest],
+    [Queue.PayoutMint, payoutService.mint],
+  ] as const) {
+    await boss.work(
+      queue,
+      { localConcurrency: 5, includeMetadata: true },
+      async ([job]) =>
+        step(
+          forTransfer((job.data as { transferId: string }).transferId),
+          job.retryCount >= job.retryLimit,
+        ),
+    );
+  }
 
   await boss.work(Queue.TransferSweep, async () => transferService.sweep());
 

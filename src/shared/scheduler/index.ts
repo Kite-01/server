@@ -82,6 +82,22 @@ export class Scheduler {
     );
   };
 
+  static enqueuePayoutAttest = (transferId: string, db?: PgBossDb) => {
+    return Scheduler.send(
+      Queue.PayoutAttest,
+      { transferId },
+      { singletonKey: transferId, db },
+    );
+  };
+
+  static enqueuePayoutMint = (transferId: string, db?: PgBossDb) => {
+    return Scheduler.send(
+      Queue.PayoutMint,
+      { transferId },
+      { singletonKey: transferId, db },
+    );
+  };
+
   private static connect = async () => {
     const boss = new PgBoss({
       connectionString: env.KITE_PG_DB_URL,
@@ -120,6 +136,14 @@ export class Scheduler {
     await boss.createQueue(Queue.RecoverTransfer, OnchainJobQueue);
     await boss.createQueue(Queue.OperatorForward, OnchainJobQueue);
     await boss.createQueue(Queue.UntrackTransfer, OnchainJobQueue);
+    await boss.createQueue(Queue.PayoutMint, OnchainJobQueue);
+    // Standard Transfer waits for finality: seconds on some chains, ~20 minutes on others
+    await boss.createQueue(Queue.PayoutAttest, {
+      ...OnchainJobQueue,
+      retryLimit: 60,
+      retryDelay: 15,
+      retryDelayMax: 5 * OneMinute,
+    });
     await boss.createQueue(Queue.TransferSweep, {
       policy: "stately",
       retryLimit: 0,

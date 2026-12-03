@@ -1,4 +1,5 @@
 import { Digits, ChainAddress, t, Uuid, UuidIdParams } from "../schema";
+import { cctpPayout, cctpRoute } from "../../shared/cctp";
 import { getChain, getSupportedChains } from "../../shared/chains";
 import { ChainService } from "../../services/Chain.service";
 import { HttpError } from "../../shared/errors";
@@ -32,6 +33,10 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
                   icon: getChain(chain.caip2Id).icon,
                   settlementToken: chain.config.settlementToken,
                   usdPeggedToken: chain.config.usdPeggedToken,
+                  cctpPayout: cctpPayout(
+                    chain.caip2Id,
+                    chain.config.settlementToken.address,
+                  ),
                 },
               ]
             : [],
@@ -78,6 +83,8 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
         nativeCurrency: chain.nativeCurrency,
         blockExplorer: chain.blockExplorer,
         confirmations: chain.confirmations,
+        cctpPayout: cctpPayout(chain.caip2Id),
+        cctpDomain: cctpRoute(chain.caip2Id)?.domain ?? null,
       }));
     },
     {

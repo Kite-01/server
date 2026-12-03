@@ -12,7 +12,12 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { type SerializedKite_ITransfer } from "../../../shared/kiteContract";
-import { Provider, TransferStatus } from "../../../shared/constants";
+import {
+  Provider,
+  Settlement,
+  SettlementReason,
+  TransferStatus,
+} from "../../../shared/constants";
 import { toEnum, toSqlList } from "../utils";
 import { transferTimeline } from "../transferTimeline";
 import { operatorForward } from "../operatorForward";
@@ -20,6 +25,7 @@ import { sql, relations } from "drizzle-orm";
 import { deposit } from "../deposit";
 import { quote } from "../quote";
 import { app } from "../app";
+import { payout } from "../payout";
 
 export const transfer = pgTable(
   "kite_transfer",
@@ -30,6 +36,12 @@ export const transfer = pgTable(
       .references(() => app.id, { onDelete: "restrict" }),
     quoteId: uuid("quote_id").notNull(),
     settlementRecipient: text("settlement_recipient").notNull(),
+    settlement: text("settlement", { enum: toEnum(Settlement) })
+      .notNull()
+      .default(Settlement.Local),
+    settlementReason: text("settlement_reason", {
+      enum: toEnum(SettlementReason),
+    }),
     minAmountOut: numeric("min_amount_out", {
       precision: 78,
       scale: 0,
@@ -92,4 +104,5 @@ export const transferRelations = relations(transfer, ({ one, many }) => ({
   timeline: many(transferTimeline),
   deposits: many(deposit),
   operatorForwards: many(operatorForward),
+  payout: one(payout),
 }));

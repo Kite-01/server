@@ -15,6 +15,7 @@ export { priceFeed, priceFeedRelations } from "./priceFeed";
 export { quote, quoteRelations } from "./quote";
 export { quoteFee, quoteFeeRelations } from "./quoteFee";
 export { paymentLink, paymentLinksRelations } from "./paymentLink";
+export { payout, payoutRelations } from "./payout";
 export { token, tokenRelations } from "./token";
 export { transfer, transferRelations } from "./transfer";
 export {

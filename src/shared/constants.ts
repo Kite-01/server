@@ -12,6 +12,8 @@ export enum Queue {
   UntrackTransfer = "UntrackTransfer",
   TransferSweep = "TransferSweep",
   ApiNonceCleanup = "ApiNonceCleanup",
+  PayoutAttest = "PayoutAttest",
+  PayoutMint = "PayoutMint",
 }
 
 export enum ChainType {
@@ -53,6 +55,7 @@ export enum WebhookCategory {
   Recovery = "Recovery",
   ExcessRefund = "ExcessRefund",
   Chain = "Chain",
+  Payout = "Payout",
 }
 
 export const SystemWebhookCategories: readonly WebhookCategory[] = [
@@ -105,6 +108,26 @@ export const SettleableTransferStatuses: readonly TransferStatus[] = [
   TransferStatus.x402Settled,
   TransferStatus.Processing,
 ];
+
+export enum PayoutStatus {
+  Pending = "Pending",
+  Burned = "Burned",
+  Attested = "Attested",
+  Delivered = "Delivered",
+  Fallback = "Fallback",
+  Failed = "Failed",
+}
+
+export enum Settlement {
+  Payout = "Payout",
+  Local = "Local",
+}
+
+export enum SettlementReason {
+  NoPayoutSet = "NoPayoutSet",
+  NoCctpRoute = "NoCctpRoute",
+  SettlementTokenNotUsdc = "SettlementTokenNotUsdc",
+}
 
 export enum OperatorForwardStatus {
   Pending = "Pending",
@@ -192,6 +215,8 @@ export const KiteContractEventTopics = (
     "ExcessRefunded",
     "Recovered",
     "Initialized",
+    "CctpBurned",
+    "CctpFailed",
   ] as const
 ).map((name) => common.eventTopicFromAbi(Kite__factory.abi, name)!);
 
