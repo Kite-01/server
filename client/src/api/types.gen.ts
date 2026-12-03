@@ -140,9 +140,6 @@ export type SupportedChain = {
     url: string;
   };
   confirmations: number;
-  /**
-   * Whether Kite can pay out from the chain through CCTP
-   */
   CCTPPayout: boolean;
   cctpDomain: number | null;
 };
@@ -1265,9 +1262,6 @@ export type AppsUpdateData = {
     websiteUrl?: string | null;
     termsOfServiceUrl?: string | null;
     privacyPolicyUrl?: string | null;
-    /**
-     * The chain payments are paid out to through CCTP. Set with payoutAddress; null on both removes the payout
-     */
     payoutChainId?: string | null;
     payoutAddress?: string | null;
   };
@@ -1292,9 +1286,6 @@ export type AppsCreateData = {
     websiteUrl?: string | null;
     termsOfServiceUrl?: string | null;
     privacyPolicyUrl?: string | null;
-    /**
-     * The chain payments are paid out to through CCTP. Set with payoutAddress; null on both removes the payout
-     */
     payoutChainId?: string | null;
     payoutAddress?: string | null;
   };
@@ -1674,9 +1665,6 @@ export type ChainsConfigureData = {
     onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
     gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
     maxGasPrice?: string | null;
-    /**
-     * Whether Kite allows x402 on this chain at all. Off for a new config; left as it is when omitted. Turn it on only on chains cheap enough to carry the gas.
-     */
     x402Enabled?: boolean;
   };
   path: {
