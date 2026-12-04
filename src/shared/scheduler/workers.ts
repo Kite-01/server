@@ -7,16 +7,11 @@ import { ApiKeyService } from "../../services/ApiKey.service";
 import { PayoutService } from "../../services/Payout.service";
 import { EventService } from "../../services/Event.service";
 import { type PgBoss } from "pg-boss";
-import { trace } from "@opentelemetry/api";
 import { createHmac } from "node:crypto";
 import { version } from "../../../package.json";
 import { common } from "../common";
+import { trace } from "@opentelemetry/api";
 import { crypt } from "../crypt";
-
-const forTransfer = (transferId: string) => {
-  trace.getActiveSpan()?.setAttribute("kite.transfer.id", transferId);
-  return transferId;
-};
 
 export const startWorkers = async (boss: PgBoss) => {
   const httpClient = new SafeHttpClient();
@@ -24,12 +19,17 @@ export const startWorkers = async (boss: PgBoss) => {
   const webhookService = new WebhookService();
   const transferService = new TransferService();
   const operatorForwardService = new OperatorForwardService();
-  const payoutService = new PayoutService();
   const apiKeyService = new ApiKeyService();
+  const payoutService = new PayoutService();
+
+  const forTransfer = (transferId: string) => {
+    trace.getActiveSpan()?.setAttribute("kite.transfer.id", transferId);
+    return transferId;
+  };
 
   await boss.work(Queue.EventFanout, { localConcurrency: 5 }, async ([job]) => {
     const { appId, eventId } = job.data as {
-      appId: string;
+      appId: string | null;
       eventId: string;
     };
 
@@ -77,7 +77,7 @@ export const startWorkers = async (boss: PgBoss) => {
       ) => [{ id: job.id, status, output }];
 
       const { appId, eventId, webhookId } = job.data as {
-        appId: string;
+        appId: string | null;
         eventId: string;
         webhookId: string;
       };
@@ -90,7 +90,9 @@ export const startWorkers = async (boss: PgBoss) => {
         eventService.getEvent(appId, eventId),
       ]);
 
-      if (!webhook || !event) return result("completed");
+      if (!webhook || !event) {
+        return result("completed");
+      }
 
       const delivery = await webhookService.createWebhookDelivery({
         eventId,
@@ -99,7 +101,9 @@ export const startWorkers = async (boss: PgBoss) => {
         startedAt: new Date(),
       });
 
-      if (!delivery) return result("completed");
+      if (!delivery) {
+        return result("completed");
+      }
 
       const payload = {
         id: delivery.id,
@@ -147,7 +151,9 @@ export const startWorkers = async (boss: PgBoss) => {
         httpResponseCode = response.status;
         httpResponseBody = await httpClient.readText(response, 64 * 1024);
 
-        if (!ok) error = `HTTP ${httpResponseCode}`;
+        if (!ok) {
+          error = `HTTP ${httpResponseCode}`;
+        }
       } catch (e) {
         error = (e as Error).message;
       }
@@ -165,7 +171,9 @@ export const startWorkers = async (boss: PgBoss) => {
           : null,
       });
 
-      if (ok) return result("completed");
+      if (ok) {
+        return result("completed");
+      }
 
       return result(willRetry ? "failed" : "deadletter", {
         reason: error,
@@ -176,25 +184,28 @@ export const startWorkers = async (boss: PgBoss) => {
   await boss.work<{ transferId: string }>(
     Queue.SettleTransfer,
     { localConcurrency: 5 },
-    async ([job]) =>
-      transferService.settleTransfer(forTransfer(job.data.transferId)),
+    async ([job]) => {
+      return transferService.settleTransfer(forTransfer(job.data.transferId));
+    },
   );
 
   await boss.work<{ transferId: string }>(
     Queue.RefundTransfer,
     { localConcurrency: 5 },
-    async ([job]) =>
-      transferService.refundTransfer(forTransfer(job.data.transferId)),
+    async ([job]) => {
+      return transferService.refundTransfer(forTransfer(job.data.transferId));
+    },
   );
 
   await boss.work<{ transferId: string; tokenAddress: string }>(
     Queue.RecoverTransfer,
     { localConcurrency: 5 },
-    async ([job]) =>
-      transferService.recoverTransferToken(
+    async ([job]) => {
+      return transferService.recoverTransferToken(
         forTransfer(job.data.transferId),
         job.data.tokenAddress,
-      ),
+      );
+    },
   );
 
   await boss.work<{ forwardId: string }>(
@@ -206,19 +217,28 @@ export const startWorkers = async (boss: PgBoss) => {
   await boss.work<{ transferId: string }>(
     Queue.UntrackTransfer,
     { localConcurrency: 5 },
-    async ([job]) =>
-      transferService.untrackTransfer(forTransfer(job.data.transferId)),
+    async ([job]) => {
+      return transferService.untrackTransfer(forTransfer(job.data.transferId));
+    },
   );
 
-  await boss.work<{ transferId: string }>(
-    Queue.CheckPayout,
-    { localConcurrency: 5 },
-    async ([job]) =>
-      payoutService.checkPayout(forTransfer(job.data.transferId)),
-  );
+  for (const [queue, step] of [
+    [Queue.PayoutAttest, payoutService.attest],
+    [Queue.PayoutMint, payoutService.mint],
+  ] as const) {
+    await boss.work(
+      queue,
+      { localConcurrency: 5, includeMetadata: true },
+      async ([job]) => {
+        return step(
+          forTransfer((job.data as { transferId: string }).transferId),
+          job.retryCount >= job.retryLimit,
+        );
+      },
+    );
+  }
 
   await boss.work(Queue.TransferSweep, async () => transferService.sweep());
-
   await boss.work(Queue.ApiNonceCleanup, async () => {
     const olderThan = new Date(Date.now() - common.toMs(10 * OneMinute));
     return apiKeyService.pruneNonces(olderThan);

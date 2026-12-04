@@ -296,7 +296,7 @@ describe("configuration values", () => {
 
   it("answers 404 for a key that isn't stored", async () => {
     const res = await client(rootCredentials()).delete(
-      `/api/kv/${KeyVars.NearIntentsApiKey}`,
+      `/api/kv/${KeyVars.ThirdwebSecretKey}`,
     );
 
     expect(res.status).toBe(404);

@@ -1,3 +1,5 @@
+import { enableX402 } from "../../test/factories";
+import { QuoteChannel } from "../../shared/constants";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import {
@@ -180,10 +182,12 @@ describe("x402 on Stellar", () => {
         .mockResolvedValue({ isValid: true, payer: payer.publicKey() });
       scheme.settle.mockReset();
       ({ appId, chainId, usdcId } = await setupStellarChain());
+      await enableX402(appId, chainId);
     });
 
     const open = async () => {
       const quote = await createStellarQuoteRow({
+        channel: QuoteChannel.x402,
         appId,
         chainId,
         sourceTokenId: usdcId,

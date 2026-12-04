@@ -120,6 +120,27 @@
       "when": 1795763152018,
       "tag": "0016_wugnot_decimals",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796315539249,
+      "tag": "0017_x402_toggles",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796318919062,
+      "tag": "0018_cctp_payouts",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796355360138,
+      "tag": "0019_certain_black_tom",
+      "breakpoints": true
     }
   ]
 }

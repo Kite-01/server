@@ -1,8 +1,8 @@
 import { OnchainActor } from "../sdks/interfaces/OnchainActor";
+import { StellarActor } from "../sdks/StellarActor";
+import { NearActor } from "../sdks/NearActor";
 import { ChainType } from "./constants";
 import { EvmActor } from "../sdks/EvmActor";
-import { NearActor } from "../sdks/NearActor";
-import { StellarActor } from "../sdks/StellarActor";
 import { GnoActor } from "../sdks/GnoActor";
 
 export const OnchainActorMap = {

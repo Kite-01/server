@@ -20,9 +20,7 @@ export const event = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     sourceId: text("source_id"),
-    appId: uuid("app_id")
-      .notNull()
-      .references(() => app.id, { onDelete: "restrict" }),
+    appId: uuid("app_id").references(() => app.id, { onDelete: "restrict" }),
     category: text("category", { enum: toEnum(WebhookCategory) }).notNull(),
     previousCategoryStatus: text("previous_category_status"),
     currentCategoryStatus: text("current_category_status").notNull(),

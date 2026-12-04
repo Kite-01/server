@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import { Label } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { IconInfoCircle } from "@tabler/icons-react";
-import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
+import { InfoTip } from "./info-tip";
 
 export const Field = ({
   label,
@@ -16,16 +15,7 @@ export const Field = ({
   <div className="space-y-1.5">
     <Label className="flex items-center gap-1">
       <span>{label}</span>
-      {hint && (
-        <Tooltip>
-          <TooltipTrigger type="button">
-            <IconInfoCircle className="size-3.5" strokeWidth={1.5} />
-          </TooltipTrigger>
-          <TooltipContent>
-            <p className="text-center">{hint}</p>
-          </TooltipContent>
-        </Tooltip>
-      )}
+      {hint && <InfoTip>{hint}</InfoTip>}
     </Label>
     {children}
   </div>
@@ -36,6 +26,8 @@ export type CheckboxOption<T extends string> = {
   label: string;
   /** Why the option can't be picked; the option is disabled when set. */
   unavailable?: ReactNode;
+  /** Can't be picked, with nothing said about why. */
+  disabled?: boolean;
 };
 
 export const CheckboxGroup = <T extends string>({
@@ -50,7 +42,7 @@ export const CheckboxGroup = <T extends string>({
   <div className="flex flex-wrap gap-2">
     {options.map((option) => {
       const checked = value.includes(option.value);
-      const disabled = !!option.unavailable && !checked;
+      const disabled = (!!option.unavailable || !!option.disabled) && !checked;
 
       return (
         <div key={option.value} className="space-y-1">

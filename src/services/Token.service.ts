@@ -19,8 +19,6 @@ import { getChain, readContracts } from "../shared/chains";
 import { chainConfig, token } from "../db/schema";
 import { isStellarContract } from "../shared/stellarAddress";
 import { ChainService } from "./Chain.service";
-import { NearIntents } from "../sdks/NearIntents";
-import { KvService } from "./Kv.service";
 import { common } from "../shared/common";
 import { Http } from "../sdks/Http";
 import { db } from "../db";
@@ -68,16 +66,9 @@ export class TokenService {
     if (!chain) throw new NotFoundError("chain", chainId);
 
     const saveToken = async (values: typeof token.$inferInsert) => {
-      const nearIntents = new NearIntents();
-      const nearIntentsAssetId = await nearIntents
-        .getAssetId(chain.caip2Id, values.address, {
-          variables: await new KvService().getSdkOptionVariables(),
-        })
-        .catch(() => null);
-
       await db
         .insert(token)
-        .values({ ...values, nearIntentsAssetId })
+        .values(values)
         .onConflictDoNothing({
           target: [token.chainId, token.address],
           where: isNull(token.deletedAt),

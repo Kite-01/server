@@ -1,5 +1,6 @@
 import { Digits, ChainAddress, UuidIdParams, PageQuery, Uuid } from "../schema";
-import { ApiKeyScope, FeeType } from "../../shared/constants";
+import { ApiKeyScope, FeeType, QuoteChannel } from "../../shared/constants";
+import { type TSchema } from "@sinclair/typebox";
 import { FeeService } from "../../services/Fee.service";
 import { HttpError } from "../../shared/errors";
 import { models } from "../models";
@@ -10,9 +11,7 @@ import { t } from "../schema";
 const feeService = new FeeService();
 
 const Scalar = t.Union([t.String(), t.Number(), t.Boolean()]);
-const EqIn = (
-  schema: ReturnType<typeof t.String> | ReturnType<typeof t.Union>,
-) => {
+const EqIn = <T extends TSchema>(schema: T) => {
   return t.Object(
     { _eq: t.Optional(schema), _in: t.Optional(t.Array(schema)) },
     { additionalProperties: false },
@@ -29,6 +28,7 @@ const Condition = t.Object(
     customer: t.Optional(t.Record(t.String(), EqIn(Scalar))),
     sourceCurrency: t.Optional(Currency),
     targetCurrency: t.Optional(Currency),
+    channel: t.Optional(EqIn(t.Enum(QuoteChannel))),
     sourceAmount: t.Optional(
       t.Object(
         {

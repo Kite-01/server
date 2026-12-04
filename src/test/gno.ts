@@ -1,9 +1,10 @@
-import { db } from "../db";
 import { appChain, chain, chainConfig, quote, token } from "../db/schema";
-import { kiteGno } from "../shared/kiteGnoContract";
-import { createApp } from "./factories";
+import { QuoteChannel } from "../shared/constants";
 import { fakeGnoActor } from "./mocks";
+import { createApp } from "./factories";
+import { kiteGno } from "../shared/kiteGnoContract";
 import { env } from "../shared/env";
+import { db } from "../db";
 
 export const GNO_CAIP2 = "gno:onyx-1" as Caip2Id;
 export const GNO_NS = "g1dd5hgetyv4m97h6lta047h6lta047h6lcxye47";
@@ -96,6 +97,7 @@ export const createGnoQuoteRow = async (input: {
   sourceAmount?: bigint;
   targetAmount?: bigint;
   swapPool?: string;
+  channel?: QuoteChannel;
 }) => {
   const [row] = await db
     .insert(quote)
@@ -110,6 +112,7 @@ export const createGnoQuoteRow = async (input: {
       sourceUsdAmount: "1",
       targetUsdAmount: "1",
       rate: "1",
+      channel: input.channel,
       expiresAt: new Date(Date.now() + 5 * 60 * 1000),
     })
     .returning();

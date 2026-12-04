@@ -1,8 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  IconAlertCircle,
   IconBlocks,
   IconCoins,
+  IconDiscountCheck,
+  IconLocationBroken,
   IconPencil,
+  IconPlus,
   IconTrash,
 } from "@tabler/icons-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -32,9 +36,14 @@ import { RowActions } from "@/components/row-actions";
 import { SimpleTable } from "@/components/simple-table";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
-import { Input, Select, Textarea } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { Picker } from "@/components/ui/picker";
+import { InfoTip } from "@/components/info-tip";
+import { Section } from "@/components/section";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { NearNativeToken, shortAddress } from "@/lib/format";
 import { useMutate } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -65,6 +74,28 @@ const configuredProviders = (
     .filter((status) => status.action === action && status.configured)
     .map((status) => status.provider);
 
+const ProviderRow = ({
+  label,
+  hint,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  options: CheckboxOption<Provider>[];
+  value: Provider[];
+  onChange: (value: Provider[]) => void;
+}) => (
+  <div className="flex flex-wrap items-center justify-between gap-2">
+    <span className="flex items-center gap-1 text-xs font-medium text-muted">
+      {label}
+      <InfoTip>{hint}</InfoTip>
+    </span>
+    <CheckboxGroup options={options} value={value} onChange={onChange} />
+  </div>
+);
+
 const ConfigurationForm = ({
   chain,
   tokens,
@@ -80,12 +111,13 @@ const ConfigurationForm = ({
   const gno = chain.caip2Id.startsWith("gno:");
   const evm = !near && !stellar && !gno;
   const [values, setValues] = useState({
-    rpcUrls: (config?.rpcUrls ?? []).join("\n"),
+    rpcUrls: config?.rpcUrls?.length ? config.rpcUrls : [""],
     slippageBps: String(config?.slippageBps ?? 100),
     kiteFactoryAddress: config?.kiteFactoryAddress ?? "",
     settlementTokenId: config?.settlementTokenId ?? "",
     usdPeggedTokenId: config?.usdPeggedTokenId ?? "",
     maxGasPrice: config?.maxGasPrice ?? "",
+    x402Enabled: config?.x402Enabled ?? false,
     // A new configuration starts with every provider that is ready.
     onchainNotifierProviders: !evm
       ? []
@@ -112,15 +144,21 @@ const ConfigurationForm = ({
   });
 
   const set =
-    (key: keyof typeof values) => (event: { target: { value: string } }) =>
+    (
+      key: Exclude<
+        keyof typeof values,
+        | "x402Enabled"
+        | "rpcUrls"
+        | "onchainNotifierProviders"
+        | "gasSponsorProviders"
+      >,
+    ) =>
+    (event: { target: { value: string } }) =>
       setValues({ ...values, [key]: event.target.value });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const urls = values.rpcUrls
-      .split("\n")
-      .map((url) => url.trim())
-      .filter(Boolean);
+    const urls = values.rpcUrls.map((url) => url.trim()).filter(Boolean);
 
     save.mutate({
       path: { id: chain.id },
@@ -133,15 +171,21 @@ const ConfigurationForm = ({
         maxGasPrice: values.maxGasPrice.trim() || null,
         onchainNotifierProviders: values.onchainNotifierProviders,
         gasSponsorProviders: values.gasSponsorProviders,
+        x402Enabled: values.x402Enabled,
       },
     });
   };
 
-  const tokenOptions = tokens.map((token) => (
-    <option key={token.id} value={token.id}>
-      {token.symbol}
-    </option>
-  ));
+  const tokenOptions = tokens.map((token) => ({
+    value: token.id,
+    label: token.symbol,
+    icon: token.icon,
+  }));
+  const setUrl = (index: number, url: string) =>
+    setValues({
+      ...values,
+      rpcUrls: values.rpcUrls.map((item, i) => (i === index ? url : item)),
+    });
 
   return (
     <Card className="max-w-2xl p-6">
@@ -176,28 +220,26 @@ const ConfigurationForm = ({
             label="Settlement token"
             hint="What payments are settled in. Add tokens in the Tokens tab first."
           >
-            <Select
+            <Picker
               required
+              placeholder="Select a token"
               value={values.settlementTokenId}
-              onChange={set("settlementTokenId")}
-            >
-              <option value="" disabled>
-                Select a token
-              </option>
-              {tokenOptions}
-            </Select>
+              onChange={(settlementTokenId) =>
+                setValues({ ...values, settlementTokenId })
+              }
+              options={tokenOptions}
+            />
           </Field>
           <Field label="USD-pegged token" hint="Used to value payments in USD.">
-            <Select
+            <Picker
               required
+              placeholder="Select a token"
               value={values.usdPeggedTokenId}
-              onChange={set("usdPeggedTokenId")}
-            >
-              <option value="" disabled>
-                Select a token
-              </option>
-              {tokenOptions}
-            </Select>
+              onChange={(usdPeggedTokenId) =>
+                setValues({ ...values, usdPeggedTokenId })
+              }
+              options={tokenOptions}
+            />
           </Field>
         </div>
 
@@ -226,42 +268,105 @@ const ConfigurationForm = ({
           )}
         </div>
 
-        <Field
-          label="RPC URLs"
-          hint="One per line. Optional; public RPCs are used as a fallback."
-        >
-          <Textarea value={values.rpcUrls} onChange={set("rpcUrls")} />
-        </Field>
+        <div className="flex w-full items-center gap-2.5 justify-between text-sm text-ink mb-10">
+          <label
+            className="flex items-center gap-1.5 cursor-pointer"
+            htmlFor="support-x402-payment"
+          >
+            Support x402 payments?
+            <InfoTip>
+              Kite pays the gas of every x402 payment, so turn it on only on
+              chains you are willing to support.
+            </InfoTip>
+          </label>
+          <Switch
+            id="support-x402-payment"
+            checked={values.x402Enabled}
+            onCheckedChange={(x402Enabled) =>
+              setValues({ ...values, x402Enabled })
+            }
+          />
+        </div>
 
-        {evm && (
-          <>
-            <Field
-              label="Deposit notifier providers"
-              hint="Watch pay-in addresses and tell the server when deposits land."
-            >
-              <CheckboxGroup
+        <Section title="Additional Configuration">
+          {evm && (
+            <>
+              <ProviderRow
+                label="Deposit notifier"
+                hint="Watch pay-in addresses and tell the server when deposits land."
                 options={providerOptions(providers, "OnchainNotifier")}
                 value={values.onchainNotifierProviders}
                 onChange={(next) =>
                   setValues({ ...values, onchainNotifierProviders: next })
                 }
               />
-            </Field>
 
-            <Field
-              label="Gas sponsor providers"
-              hint="Pay gas for the operator's settlement transactions."
-            >
-              <CheckboxGroup
+              <ProviderRow
+                label="Gas sponsor"
+                hint="Pay gas for the operator's settlement transactions."
                 options={providerOptions(providers, "GasSponsor")}
                 value={values.gasSponsorProviders}
                 onChange={(next) =>
                   setValues({ ...values, gasSponsorProviders: next })
                 }
               />
-            </Field>
-          </>
-        )}
+
+              <hr className="mb-6 border-line" />
+            </>
+          )}
+
+          <Field
+            label="RPC URLs"
+            hint="Optional; public RPCs are used as a fallback."
+          >
+            <div className="space-y-2">
+              {values.rpcUrls.map((url, index) => (
+                <div key={index} className="flex gap-2">
+                  <Input
+                    type="url"
+                    placeholder="https://"
+                    value={url}
+                    onChange={(event) => setUrl(index, event.target.value)}
+                    aria-label={`RPC URL ${index + 1}`}
+                  />
+                  {index === values.rpcUrls.length - 1 ? (
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      className="size-9.5 shrink-0"
+                      aria-label="Add RPC URL"
+                      onClick={() => {
+                        if (values.rpcUrls[values.rpcUrls.length - 1].trim()) {
+                          setValues({
+                            ...values,
+                            rpcUrls: [...values.rpcUrls, ""],
+                          });
+                        }
+                      }}
+                    >
+                      <IconPlus className="size-4" />
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      className="size-9.5 shrink-0"
+                      aria-label="Remove RPC URL"
+                      onClick={() =>
+                        setValues({
+                          ...values,
+                          rpcUrls: values.rpcUrls.filter((_, i) => i !== index),
+                        })
+                      }
+                    >
+                      <IconTrash className="size-4" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Field>
+        </Section>
 
         <div className="flex justify-end">
           <Button type="submit" disabled={save.isPending}>
@@ -474,6 +579,64 @@ const TokensTab = ({
   );
 };
 
+const noPayoutText = {
+  NoPayoutSet: "",
+  NoCctpRoute:
+    "CCTP doesn't run on this chain, so payments here settle locally.",
+  SettlementTokenNotUsdc:
+    "The settlement token isn't this chain's native USDC, so payments here settle locally.",
+};
+
+const CctpCard = ({ chain }: { chain: ChainWithConfig }) => {
+  const reason = chain.cctp ? chain.noPayoutReason : "NoCctpRoute";
+
+  return (
+    <Card className="max-w-2xl space-y-3 p-6 py-4 text-sm">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-1.5 font-medium">
+          CCTP payout status
+          <InfoTip>
+            Whether apps can be paid out in USDC on this chain, moved from other
+            chains through Circle's Cross-Chain Transfer Protocol.{" "}
+            <a
+              href="https://developers.circle.com/cctp"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              Learn more
+            </a>
+          </InfoTip>
+        </span>
+
+        <Badge
+          variant={chain.CCTPPayout ? "success" : "danger"}
+          className="pr-1.5 gap-0.75"
+        >
+          {chain.CCTPPayout ? (
+            <>
+              <span>Supported</span>
+              <IconDiscountCheck strokeWidth={1.5} className="size-4" />
+            </>
+          ) : (
+            <>
+              <span>Not supported</span>
+              <IconAlertCircle strokeWidth={1.5} className="size-4" />
+            </>
+          )}
+        </Badge>
+      </div>
+
+      {reason && (
+        <p className="text-red-500 flex items-center gap-1.5">
+          <IconLocationBroken className="size-4.25" strokeWidth={1.5} />
+          <span>{noPayoutText[reason]}</span>
+        </p>
+      )}
+    </Card>
+  );
+};
+
 export const ChainDetail = () => {
   const { chainId } = useParams();
   const navigate = useNavigate();
@@ -493,6 +656,7 @@ export const ChainDetail = () => {
   });
 
   const chain = chains.data?.find((row) => row.id === chainId);
+
   // Right after a chain is added, the cached list predates it until the
   // refetch lands.
   if (
@@ -570,16 +734,19 @@ export const ChainDetail = () => {
       </div>
 
       {tab === "configuration" ? (
-        <ConfigurationForm
-          key={
-            chain.id +
-            (chain.config ? "configured" : "new") +
-            (tokens.data?.total ?? 0)
-          }
-          chain={chain}
-          tokens={tokens.data?.data ?? []}
-          providers={providers.data ?? []}
-        />
+        <div className="space-y-6">
+          <CctpCard chain={chain} />
+          <ConfigurationForm
+            key={
+              chain.id +
+              (chain.config ? "configured" : "new") +
+              (tokens.data?.total ?? 0)
+            }
+            chain={chain}
+            tokens={tokens.data?.data ?? []}
+            providers={providers.data ?? []}
+          />
+        </div>
       ) : (
         <TokensTab
           chainId={chain.id}

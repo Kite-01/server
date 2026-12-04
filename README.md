@@ -11,7 +11,7 @@ Agents can now spend money, and plenty of tools govern what they're allowed to s
 
 Kite is an open-source crypto payment processor that a business runs itself. The business creates a payment link, the customer pays it in any token on one of the business's chains, a Kite contract settles the payment on-chain, and a signed webhook tells the business's systems.
 
-A business taking crypto on several chains ends up with balances spread across all of them. With [NEAR Intents](https://docs.near-intents.org/), it can receive every payment as one token at one address, for example USDC on NEAR at `shop.near`, whichever chain and token the customer paid with. NEAR and Aurora are payment chains too.
+Each payment settles to the business's own address on the chain it was paid on, or, where the business sets a payout chain, is carried there as USDC through Circle's CCTP.
 
 This repository is the server: the API, the dashboard the business runs it from, and the checkout page customers pay on. The contracts ([EVM](https://github.com/Kite-01/contracts), [NEAR](https://github.com/Kite-01/near-contracts), [Stellar](https://github.com/Kite-01/stellar-contracts), [Gno.land](https://github.com/Kite-01/gno-contracts)) and the [SDK](https://github.com/Kite-01/monorepo) live in their own repositories.
 
@@ -32,40 +32,20 @@ To see what an agent sees, request a link as JSON:
 curl -i -H "Accept: application/json" https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd
 ```
 
-It answers `402` with an x402 `accepts` list: one offer for each network the agent can pay on, `near:testnet` among them. An x402 client signs one and pays by repeating the request. Kite is its own facilitator: it verifies the signature and settles on-chain itself, paying the gas, so the agent only needs the token.
+It answers `402` with an x402 `accepts` list: one offer for each network the agent can pay on. An x402 client signs one and pays by repeating the request. Kite is its own facilitator: it verifies the signature and settles on-chain itself, paying the gas, so the agent only needs the token.
 
 The hosted dashboards are [testnet.usekite.tech](https://testnet.usekite.tech) and [mainnet.usekite.tech](https://mainnet.usekite.tech). Sign in with the demo key `KiteIsDope!!@001`, which can view everything but change nothing. To take payments yourself, create a store at [usekite.tech](https://usekite.tech).
-
-The testnet server takes payments on NEAR and Aurora. NEAR Intents has no testnet, so payouts through it only run on the mainnet server, which takes payments on NEAR too.
-
-### What NEAR Intents does in Kite
-
-A business sets a **payout token** and **payout address** on its app, for example USDC on NEAR at `shop.near`. Then, for each payment:
-
-1. **The transfer opens**: Kite asks NEAR Intents' 1Click API for a `FLEX_INPUT` quote that converts the paying chain's settlement token into the payout token and delivers it to the payout address. Refunds go to the app's own address on the paying chain.
-2. **The customer pays**: the Kite contract settles the payment straight into the quote's deposit address. Kite never holds the business's money: the contract pays Intents directly, and Intents pays the business.
-3. **The payout is tracked**: Kite polls 1Click until the payout is delivered (with the delivery transaction), refunded or failed. Each outcome is written to the transfer's timeline and shown in the dashboard.
-
-Destinations are checked when they're set. Kite asks for a dry quote, which moves no money, and 1Click rejects an address it can't deliver to.
-
-A payment settles to the app's address on the paying chain instead when Intents can't take it:
-
-- Intents has no route for the chain or its settlement token.
-- 1Click can't quote the payment.
-
-A payment that would settle within 30 minutes of the deposit address's deadline isn't sent there: the transfer fails and the customer is refunded.
 
 ### Limitations
 
 What Kite can do on a chain depends on the providers that support it. [`src/shared/chains/registry.ts`](src/shared/chains/registry.ts) lists every supported chain, with the providers that support it under `descriptors`.
 
 - **Agents only pay through payment links**: a store that keeps its own checkout still can't take payments from agents.
-- **On chains NEAR Intents doesn't support**, payments settle to the app's address on the paying chain, even when the app has a payout set.
 - **On chains without an onchain notifier**, deposits are found by a balance check every minute, and deposit webhooks aren't sent.
-- **On chains without a gas sponsor**, the operator wallet pays the gas.
+- **On chains without a gas sponsor**, the operator wallet pays the gas. The dashboard warns when it runs low.
+- **x402 is off** until it's turned on for the chain and for the app.
 - **x402 needs EIP-3009** on EVM chains: where the settlement token doesn't support it, agents can't pay. On NEAR, agents pay any NEP-141 token with a delegated `ft_transfer`, not native NEAR.
-- **NEAR Intents has no testnet**, so payouts only happen on mainnet.
-- **NEAR is in beta**, on mainnet and testnet.
+- **NEAR, Stellar and Gno.land are in beta.**
 - **On NEAR**:
   - Deposits are found by the balance check, as on chains without a notifier.
   - Swap quotes come from Rhea's spot price rather than a time-weighted average, though the deposit contract still enforces the minimum it settles for.
@@ -75,12 +55,11 @@ What Kite can do on a chain depends on the providers that support it. [`src/shar
   - The pay-in address is a contract (`C…`). Customers pay with the token's own `transfer`, from a wallet that can send to a contract address, or from the checkout's wallet button (Stellar Wallets Kit: Freighter, xBull, Lobstr, Albedo, Rabet, Hana and others). Classic payments, and most exchanges, can't send to it.
   - A refund can't carry a memo, so a refund to an exchange needs the exchange's `M…` (muxed) address. `M…` addresses are only accepted for Stellar Asset Contract tokens, as a custom SEP-41 token may not support them.
   - Swap quotes come from Soroswap's spot price, as its pairs keep no time-weighted average; the deposit contract still enforces the minimum it settles for. Without a Soroswap router configured for the network, customers can only pay in the settlement token.
-  - A payout to a `G…` account that has no trustline for the settlement token fails the settlement, and the payment is refunded.
+  - Settling to a `G…` account that has no trustline for the settlement token fails the settlement, and the payment is refunded; Kite refuses such an address when it's set.
 - **On Gno.land:**
   - Deposits are found by the balance check, as on chains without a notifier.
   - Only GRC20s are swapped. A realm can't wrap or unwrap GNOT (`wugnot` only does so in a user's own transaction), so a link that settles in GNOT is paid in GNOT, and GNOT can't pay a link that settles in a GRC20.
   - The customer pays the gas of the payment, in GNOT. The operator pays for settling and refunding.
-  - NEAR Intents has no Gno.land, so payments settle to the app's Gno.land address even when the app has a payout set, and Gno.land can't be a payout destination.
   - x402 takes GNOT only, as [gnolang/x402](https://github.com/gnolang/x402) does, and the agent pays its own gas. An agent can pay with a session key its account registered, within the session's spend limit, expiry and allowed messages.
   - As gnolang/x402 documents, a signed payment doesn't expire: until the payer spends its sequence on another transaction, whoever holds it can broadcast it. And a payer can spend that sequence between verification and settlement, so the settlement fails.
 
@@ -88,7 +67,7 @@ What Kite can do on a chain depends on the providers that support it. [`src/shar
 
 - **Payment links**: priced in a fiat currency, with optional line items, your own `reference` and `meta`. A link can be one-time or reusable.
 - **Checkout**: customers pay by connecting a wallet or by sending tokens to an address, shown as a QR code or text.
-- **Agent payments**: a payment link is also an [x402](https://www.x402.org) resource. An agent that requests `/pay/<id>` with GET or POST gets a `402` offering every network that takes x402, signs one and pays by repeating the request.
+- **Agent payments**: a payment link is also an [x402](https://www.x402.org) resource. An agent that requests `/pay/<id>` with GET or POST gets a `402` offering every network where the app and the chain take x402, signs one and pays by repeating the request.
 - **Its own x402 facilitator**: Kite verifies and settles x402 payments itself, with no third-party facilitator. The agent only signs, and never needs gas:
   - on EVM chains it signs an EIP-3009 authorization, which the operator wallet submits, through the gas sponsor where one is set;
   - on NEAR it signs a delegated `ft_transfer`, which the operator relays as a meta transaction;
@@ -99,11 +78,10 @@ What Kite can do on a chain depends on the providers that support it. [`src/shar
 - **Settlement on-chain**: each payment runs through its own [Kite contract](https://github.com/Kite-01/contracts), which settles, pays fees or refunds.
 - **Stellar as a chain**: each payment gets its own Soroban contract, at a `C…` address derived from the transfer before anything is deployed, as on the other chains.
   - The address comes from the [factory](https://github.com/Kite-01/stellar-contracts) and a salt, the `sha256` of the transfer's XDR. The customer pays USDC or XLM to it with the token's `transfer`; the factory deploys the contract only once it's paid, and settles in the same transaction.
-  - Refunds, fees and payouts can go to `G…`, `C…` or `M…` addresses.
+  - Refunds, fees and settlements can go to `G…`, `C…` or `M…` addresses.
   - Swaps go through Soroswap where a router is configured. Testnet has one, with an XLM/USDC pair.
   - Agents pay with x402: they sign a Soroban authorization for one token transfer, which Kite's facilitator account submits and the operator fee-bumps, so the agent pays no fees.
   - The operator pays every fee itself; there's no gas sponsor.
-  - NEAR Intents knows Stellar as `stellar`, with USDC and XLM, so other chains can pay out to Stellar. Stellar payments will pay out through it once Stellar mainnet is added; Intents has no testnet.
 - **Gno.land as a chain**: each payment gets its own address, a sub-realm of the [Kite realm](https://github.com/Kite-01/gno-contracts), derived from the transfer before anything happens on-chain.
   - The address is `chain.DerivePkgSubAddr(realm, "t/" + sha256(transfer))`. The customer sends GNOT, or a GRC20, to it with Adena or any wallet; the operator calls the realm's `Settle`, which mints that sub-realm identity, pays the fees and the merchant, and returns any excess. After expiry anyone can call `Refund`.
   - A customer can pay in another GRC20 than the settlement token: `Settle` swaps it on GnoSwap as the deposit address, with a minimum output, before paying anyone.
@@ -113,8 +91,8 @@ What Kite can do on a chain depends on the providers that support it. [`src/shar
   - The account's id is derived from the transfer, before it exists (a [NEP-616](https://github.com/near/NEPs/pull/616) `0s…` account running the `kite-deposit` global contract).
   - Swaps go through Rhea Finance.
   - Agents pay with x402.
-- **Payouts through NEAR Intents**: every payment delivered as one token on one chain
-- **Webhooks** for every transfer status change, signed so you can verify them.
+- **CCTP payouts**: an app can set a payout chain and address. A payment on another CCTP chain settles by burning its USDC through Circle's CCTP, and Kite mints it on the payout chain once Circle attests the burn. Where that can't happen, the payment settles locally to the app's address on the paying chain.
+- **Webhooks** for transfers, deposits, recoveries, excess refunds and payouts, signed so you can verify them. System webhooks, made with the root key and no app, get chain events.
 - **Apps and API keys**: separate businesses or projects, each with the chains it accepts and an address on each, and scoped API keys.
 - **OpenAPI** spec and interactive docs at `/openapi`.
 - Fees, chains, tokens and price feeds, all managed from the dashboard.
@@ -214,7 +192,7 @@ The checkout routes under `/api/checkout` need no credentials: anyone with a pay
 
 ### Webhooks
 
-Add a webhook URL to an app in the dashboard and Kite POSTs to it on every transfer, deposit, recovery and excess-refund event:
+Add a webhook URL to an app in the dashboard and Kite POSTs to it on every transfer, deposit, recovery, excess-refund and payout event:
 
 ```json
 {
@@ -230,9 +208,9 @@ Add a webhook URL to an app in the dashboard and Kite POSTs to it on every trans
 
 Each delivery carries `X-Kite-Timestamp` and `X-Kite-Signature`, the hex HMAC-SHA256 of `t=<timestamp>&<raw body>` keyed with the webhook's signing secret. `verifyWebhook` in `@kite-01/sdk` checks both. Failed deliveries are retried; use `eventId` to ignore repeats.
 
-### Getting paid on one chain
+### Where payments settle
 
-By default a payment settles to the app's address on the chain it was paid on. To receive every payment in one place, set a payout token and payout address on the app; [NEAR Intents](#what-near-intents-does-in-kite) converts and delivers each payment. Payout tokens are listed at `GET /api/tokens/payouts`. A 1Click API key, set under **Providers**, avoids the extra fee 1Click charges without one ([register here](https://partners.near-intents.org)).
+A payment settles to the app's address on the chain it was paid on, set per chain under the app's **Chains**. With a payout chain and address set on the app, payments go to that address instead: directly when paid on the payout chain, and as USDC through CCTP from the other CCTP chains.
 
 ### API reference
 
@@ -256,6 +234,7 @@ All settings come from environment variables, checked at startup:
 | `KITE_ENABLE_OPENAPI_UI_SPECS`    |          | Serve `/openapi`. Default `true`                                                                                                                   |
 | `KITE_ENABLE_OPENAPI_UI_PROVIDER` |          | `scalar` (default) or `swagger`                                                                                                                    |
 | `KITE_IS_TESTNET`                 |          | Run on testnets instead of mainnets. Default `false`                                                                                               |
+| `KITE_CCTP_IRIS_URL`              |          | Circle's attestation API for payouts. Default `https://iris-api-sandbox.circle.com` on testnet, `https://iris-api.circle.com` otherwise            |
 | `KITE_PG_POOL_MAX`                |          | Most connections the app's queries hold. Default `10`                                                                                              |
 | `KITE_PG_BOSS_POOL_MAX`           |          | Most connections the job queue holds, plus one it keeps for listening. Default `20`                                                                |
 
@@ -265,7 +244,7 @@ On Stellar the operator is the `m/44'/148'/0'` key of `KITE_OPERATOR_MNEMONIC` (
 
 On Gno.land the operator is the `m/44'/118'/0'/0/0` key of `KITE_OPERATOR_MNEMONIC`, as gnokey derives it: fund it on testnet from [faucet.gno.land](https://faucet.gno.land).
 
-Provider keys (QuickNode, Alchemy, thirdweb, NEAR Intents, etc) aren't environment variables: set them from the dashboard's **Providers** page, where they're stored encrypted.
+Provider keys (QuickNode, Alchemy, thirdweb, etc) aren't environment variables: set them from the dashboard's **Providers** page, where they're stored encrypted.
 
 ### Tracing
 
@@ -273,7 +252,7 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces over OTLP/HTTP to a collector, 
 
 ### Testnets
 
-Run a separate server with `KITE_IS_TESTNET=true` and its own database. A server without the flag only offers mainnets, so test tokens can never pay a real payment link. Switching the flag on an existing database hides the other kind of chains rather than deleting them. NEAR Intents has no testnet, so a testnet server settles every payment on the chain it was paid on.
+Run a separate server with `KITE_IS_TESTNET=true` and its own database. A server without the flag only offers mainnets, so test tokens can never pay a real payment link. Switching the flag on an existing database hides the other kind of chains rather than deleting them.
 
 ## Running in production
 
@@ -324,20 +303,6 @@ The code lives in `src/`: routes in `api/`, business logic in `services/`, chain
 - **Can't connect to Postgres**: check `KITE_PG_DB_URL`, then run `bun run migrate`.
 - **Deposits aren't detected**: deposits are noticed by the deposit notifier set on the chain, or else by a balance check every minute. A notifier needs its keys under **Providers**, and `KITE_PUBLIC_BASE_URL` must be reachable from the internet so it can call back.
 - **`Invalid signature`**: sign the exact body you send, and the path with its query string. Clocks must be within five minutes, and each nonce works once.
-
-## NEAR HACKATHON
-
-Kite took part in [NEAR HACKATHON](https://nearhackathon.com), in the Real-World Money and Agent Economy tracks. Kite was already running before the hackathon. What's judged is the NEAR work we added during the hackathon, which you can try from [Try it](#try-it):
-
-- payouts through NEAR Intents ([how they work](#what-near-intents-does-in-kite)), with the apps' payout settings and accepted chains, and payout tracking in the dashboard;
-- support for Aurora, NEAR's EVM, with a [Kite factory on its testnet](https://github.com/Kite-01/contracts/blob/main/ignition/deployments/chain-1313161555/deployed_addresses.json);
-- NEAR itself as a chain Kite runs on, matching the EVM design, in beta on testnet:
-  - `factory` and the per-transfer `kite` contracts ([Kite-01/near-contracts](https://github.com/Kite-01/near-contracts)), each transfer at an account derived from it before it exists (NEP-616 with NEP-591 global contracts);
-  - settlement through Rhea;
-  - NEAR wallets at checkout;
-  - x402 on NEAR, with Kite relaying the agent's delegated `ft_transfer`.
-
-Tag `pre-hackathon` (commit `84d0343`, the import of the existing code) marks Kite before the hackathon, and `hackathon-submission` the submitted state: [see the diff](https://github.com/Kite-01/server/compare/pre-hackathon...hackathon-submission). Thirdweb gas sponsorship, the Uniswap V2 fallback and the upgradeable factory are in that diff too, but they aren't NEAR work.
 
 ## Related repositories
 

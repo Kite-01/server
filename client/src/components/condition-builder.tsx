@@ -3,13 +3,24 @@ import type { FeesCreateData, TokenWithChain } from "@/api/types.gen";
 import { CheckboxGroup } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
+import { MultiPicker, Picker } from "@/components/ui/picker";
 import { shortAddress } from "@/lib/format";
 import { nextRowId } from "@/lib/utils";
 
 export type Condition = FeesCreateData["body"]["condition"];
 
 type Subject =
-  "customerId" | "trait" | "sourceToken" | "targetToken" | "sourceAmount";
+  | "customerId"
+  | "trait"
+  | "sourceToken"
+  | "targetToken"
+  | "sourceAmount"
+  | "channel";
+
+export const channels = [
+  { value: "checkout", label: "Checkout" },
+  { value: "x402", label: "x402" },
+] as const;
 type Op = "_eq" | "_in" | "_gt" | "_gte" | "_lt" | "_lte";
 type ValueType = "string" | "number" | "boolean";
 
@@ -33,6 +44,7 @@ const subjects: Record<Subject, { label: string; ops: Op[] }> = {
     label: "Source amount",
     ops: ["_gte", "_gt", "_lte", "_lt", "_eq"],
   },
+  channel: { label: "Channel", ops: ["_eq", "_in"] },
 };
 
 const opLabels: Record<Op, string> = {
@@ -55,7 +67,7 @@ const newRule = (subject: Subject, id: number): Rule => ({
   subject,
   path: "",
   op: subjects[subject].ops[0],
-  value: "",
+  value: subject === "channel" ? "x402" : "",
   type: "string",
 });
 
@@ -147,6 +159,9 @@ export const toRules = (condition: Record<string, unknown>): Rule[] | null => {
         );
       }
 
+      case "channel":
+        return eqIn(filter, "channel", "", ["string"]);
+
       case "sourceAmount":
         return Object.entries(filter).every(([op, value]) => {
           if (
@@ -213,6 +228,7 @@ export const fromRules = (
   const sourceToken: Record<string, unknown> = {};
   const targetToken: Record<string, unknown> = {};
   const sourceAmount: Record<string, unknown> = {};
+  const channel: Record<string, unknown> = {};
 
   for (const rule of rules) {
     const path = rule.path.trim();
@@ -229,7 +245,9 @@ export const fromRules = (
             ? sourceToken
             : rule.subject === "targetToken"
               ? targetToken
-              : sourceAmount;
+              : rule.subject === "channel"
+                ? channel
+                : sourceAmount;
 
     if (rule.op in filter) {
       const name =
@@ -253,6 +271,9 @@ export const fromRules = (
     condition.targetCurrency = { contractAddress: targetToken };
   }
   if (Object.keys(sourceAmount).length) condition.sourceAmount = sourceAmount;
+  if (Object.keys(channel).length) {
+    condition.channel = channel as Condition["channel"];
+  }
 
   return { condition };
 };
@@ -272,18 +293,26 @@ const TokenValue = ({
     ...tokens.map((token) => ({
       value: token.address.toLowerCase(),
       label: token.symbol,
+      icon: token.icon,
     })),
     ...selected
       .filter(
         (address) =>
           !tokens.some((token) => token.address.toLowerCase() === address),
       )
-      .map((address) => ({ value: address, label: shortAddress(address) })),
+      .map((address) => ({
+        value: address,
+        label: shortAddress(address),
+        icon: null,
+      })),
   ];
 
   if (rule.op === "_in") {
     return options.length ? (
-      <CheckboxGroup
+      <MultiPicker
+        aria-label="Tokens"
+        noun="tokens"
+        placeholder="Choose tokens"
         options={options}
         value={selected}
         onChange={(value) => onChange(value.join(","))}
@@ -294,21 +323,16 @@ const TokenValue = ({
   }
 
   return (
-    <Select
+    <Picker
       required
       aria-label="Token"
+      placeholder={
+        options.length ? "Choose a token" : "This chain has no tokens yet"
+      }
       value={rule.value}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      <option value="" disabled>
-        {options.length ? "Choose a token" : "This chain has no tokens yet"}
-      </option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </Select>
+      onChange={onChange}
+      options={options}
+    />
   );
 };
 
@@ -333,6 +357,32 @@ const RuleValue = ({
           onChange={(value) => onChange({ value })}
         />
       );
+
+    case "channel": {
+      if (list) {
+        return (
+          <CheckboxGroup
+            options={[...channels]}
+            value={splitList(rule.value)}
+            onChange={(value) => onChange({ value: value.join(",") })}
+          />
+        );
+      }
+
+      return (
+        <Select
+          aria-label="Channel"
+          value={rule.value}
+          onChange={(event) => onChange({ value: event.target.value })}
+        >
+          {channels.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+      );
+    }
 
     case "sourceAmount":
       return (
@@ -462,7 +512,8 @@ export const ConditionBuilder = ({
                     update(rule.id, {
                       op: event.target.value as Op,
                       ...(rule.subject === "sourceToken" ||
-                      rule.subject === "targetToken"
+                      rule.subject === "targetToken" ||
+                      rule.subject === "channel"
                         ? { value: splitList(rule.value)[0] ?? "" }
                         : {}),
                     })

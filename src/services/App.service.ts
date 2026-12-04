@@ -3,53 +3,135 @@ import {
   searchPattern,
   type WithPageInput,
 } from "../shared/pagination";
-import { and, asc, eq, isNull, desc, count, ilike } from "drizzle-orm";
-import { app, appChain, chain as chainTable } from "../db/schema";
+import {
+  x402AccessService,
+  x402Errors,
+  chainName,
+  chainStatusOf,
+} from "./x402Access.service";
+import { and, asc, eq, isNull, desc, count, ilike, inArray } from "drizzle-orm";
+import { app, appChain, appX402Chain, chain as chainTable } from "../db/schema";
 import { AppError, NotFoundError } from "../shared/errors";
 import { whyCantReceive } from "../shared/recipients";
-import { PayoutService } from "./Payout.service";
 import { ChainService } from "./Chain.service";
+import { ChainStatus } from "../shared/constants";
+import { CCTPPayout } from "../shared/cctp";
+import { HttpError } from "../shared/errors";
 import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
 import { db } from "../db";
 
-type PayoutFields = Partial<
-  Pick<typeof app.$inferInsert, "payoutAsset" | "payoutAddress">
->;
+type PayoutInput = {
+  payoutChainId?: string | null;
+  payoutAddress?: string | null;
+};
+
+type AppRow = typeof app.$inferSelect & {
+  x402Chains: { chainId: string }[];
+};
+
+const appChainColumns = {
+  chainId: appChain.chainId,
+  address: appChain.address,
+  x402Enabled: appChain.x402Enabled,
+  createdAt: appChain.createdAt,
+  updatedAt: appChain.updatedAt,
+};
 
 export class AppService {
-  private assertPayout = async (
-    input: PayoutFields,
-    current?: PayoutFields,
-  ) => {
-    if (input.payoutAsset === undefined && input.payoutAddress === undefined) {
-      return;
-    }
-
-    const payoutAsset =
-      input.payoutAsset !== undefined
-        ? input.payoutAsset
-        : (current?.payoutAsset ?? null);
-    const payoutAddress =
-      input.payoutAddress !== undefined
-        ? input.payoutAddress
-        : (current?.payoutAddress ?? null);
-
-    if (!payoutAsset && !payoutAddress) return;
-    if (!payoutAsset || !payoutAddress) {
-      throw new AppError(
-        "Set both the payout token and the payout address, or neither",
-      );
-    }
-
-    await new PayoutService().validateDestination(payoutAsset, payoutAddress);
+  private toApp = (row: AppRow) => {
+    return {
+      ...row,
+      x402Chains: row.x402Chains.map((item) => item.chainId),
+    };
   };
 
-  createApp = async (input: typeof app.$inferInsert) => {
-    await this.assertPayout(input);
+  private withX402Chains = {
+    x402Chains: {
+      columns: {
+        chainId: true,
+      },
+    },
+  } as const;
 
-    const [row] = await db.insert(app).values(input).returning();
-    return row;
+  private reload = async (appId: string, includeDeleted = false) => {
+    const row = await db.query.app.findFirst({
+      where: includeDeleted
+        ? eq(app.id, appId)
+        : and(eq(app.id, appId), isNull(app.deletedAt)),
+      with: this.withX402Chains,
+    });
+
+    return row ? this.toApp(row) : undefined;
+  };
+
+  private payoutValues = async (input: PayoutInput) => {
+    const { payoutChainId, payoutAddress } = input;
+
+    if (payoutChainId === undefined && payoutAddress === undefined) {
+      return {};
+    }
+
+    if ((payoutChainId == null) !== (payoutAddress == null)) {
+      throw new AppError("Set payoutChainId and payoutAddress together");
+    }
+
+    if (payoutChainId == null || payoutAddress == null) {
+      return {
+        payoutChainId: null,
+        payoutAddress: null,
+      };
+    }
+
+    const chain = await new ChainService().getChainById(payoutChainId);
+    if (!chain) throw new NotFoundError("chain", payoutChainId);
+
+    const { type: chainType, name } = getChain(chain.caip2Id);
+
+    if (chainStatusOf(chain) !== ChainStatus.Live || !chain.config) {
+      throw new AppError(`${name} isn't live on Kite`);
+    }
+
+    if (!CCTPPayout(chain.caip2Id, chain.config.settlementToken.address)) {
+      throw new AppError(`Kite can't pay out to ${name}`);
+    }
+
+    if (!common.isValidAddress(chainType, payoutAddress)) {
+      throw new AppError(`The address is not a valid address on ${name}`);
+    }
+
+    const address = common.normalizeAddressFor(chainType, payoutAddress);
+    const reason = await whyCantReceive({
+      caip2Id: chain.caip2Id,
+      address,
+      token: chain.config.settlementToken,
+      rpcUrls: chain.config.rpcUrls ?? [],
+    });
+    if (reason)
+      throw new AppError(`This address can't receive USDC: ${reason}`);
+
+    return { payoutChainId, payoutAddress: address };
+  };
+
+  createApp = async (
+    input: Omit<
+      typeof app.$inferInsert,
+      "x402Enabled" | "deletedAt" | "payoutChainId" | "payoutAddress"
+    > &
+      PayoutInput,
+  ) => {
+    const { payoutChainId, payoutAddress, ...rest } = input;
+
+    const payout = await this.payoutValues({ payoutChainId, payoutAddress });
+    const [row] = await db
+      .insert(app)
+      .values({ ...rest, ...payout })
+      .returning();
+
+    return {
+      ...row,
+      x402Chains: [] as string[],
+    };
   };
 
   updateApp = async (
@@ -62,23 +144,56 @@ export class AppService {
         | "websiteUrl"
         | "termsOfServiceUrl"
         | "privacyPolicyUrl"
-        | "payoutAsset"
-        | "payoutAddress"
       >
-    >,
+    > &
+      PayoutInput,
   ) => {
-    const current = await this.getApp(appId);
-    if (!current) return undefined;
+    const { payoutChainId, payoutAddress, ...rest } = update;
 
-    await this.assertPayout(update, current);
-
+    const payout = await this.payoutValues({ payoutChainId, payoutAddress });
     const [row] = await db
       .update(app)
-      .set(update)
+      .set({ ...rest, ...payout })
       .where(and(eq(app.id, appId), isNull(app.deletedAt)))
-      .returning();
+      .returning({ id: app.id });
 
-    return row;
+    return row ? this.reload(row.id) : undefined;
+  };
+
+  setX402 = async (appId: string, enabled: boolean) => {
+    const [row] = await db
+      .update(app)
+      .set({ x402Enabled: enabled })
+      .where(and(eq(app.id, appId), isNull(app.deletedAt)))
+      .returning({ id: app.id });
+
+    return row ? this.reload(row.id) : undefined;
+  };
+
+  allowX402Chain = async (appId: string, chainId: string) => {
+    if (!(await this.getApp(appId))) throw new NotFoundError("app", appId);
+
+    const chain = await new ChainService().getChainById(chainId);
+    if (!chain) throw new NotFoundError("chain", chainId);
+
+    await db
+      .insert(appX402Chain)
+      .values({ appId, chainId })
+      .onConflictDoNothing();
+
+    return (await this.reload(appId))!;
+  };
+
+  disallowX402Chain = async (appId: string, chainId: string) => {
+    if (!(await this.getApp(appId))) throw new NotFoundError("app", appId);
+
+    await db
+      .delete(appX402Chain)
+      .where(
+        and(eq(appX402Chain.appId, appId), eq(appX402Chain.chainId, chainId)),
+      );
+
+    return (await this.reload(appId))!;
   };
 
   deleteApp = async (appId: string) => {
@@ -86,9 +201,9 @@ export class AppService {
       .update(app)
       .set({ deletedAt: new Date() })
       .where(and(eq(app.id, appId), isNull(app.deletedAt)))
-      .returning();
+      .returning({ id: app.id });
 
-    return row;
+    return row ? this.reload(row.id, true) : undefined;
   };
 
   doesAppExist = async (appId: string) => {
@@ -100,11 +215,7 @@ export class AppService {
     return result[0].count > 0;
   };
 
-  getApp = async (appId: string) => {
-    return db.query.app.findFirst({
-      where: and(eq(app.id, appId), isNull(app.deletedAt)),
-    });
-  };
+  getApp = async (appId: string) => this.reload(appId);
 
   getApps = async (
     input: WithPageInput<{
@@ -118,13 +229,16 @@ export class AppService {
 
     return paginate(
       input,
-      (limit, offset) => {
-        return db.query.app.findMany({
+      async (limit, offset) => {
+        const rows = await db.query.app.findMany({
           where,
           orderBy: desc(app.createdAt),
           limit,
           offset,
+          with: this.withX402Chains,
         });
+
+        return rows.map(this.toApp);
       },
 
       async () => {
@@ -132,23 +246,93 @@ export class AppService {
           .select({ value: count() })
           .from(app)
           .where(where);
+
         return row.value;
       },
     );
   };
 
+  private withAllowed = async <T extends { chainId: string }>(
+    appId: string,
+    rows: T[],
+  ) => {
+    const [levels, payouts] = await Promise.all([
+      new x402AccessService().getAppLevels(appId),
+      this.CCTPPayoutOf(rows.map((row) => row.chainId)),
+    ]);
+
+    return rows.map((row) => ({
+      ...row,
+      x402Allowed: levels.app && levels.allowed.has(row.chainId),
+      CCTPPayout: payouts.get(row.chainId) ?? false,
+    }));
+  };
+
+  private CCTPPayoutOf = async (chainIds: string[]) => {
+    if (!chainIds.length) {
+      return new Map<string, boolean>();
+    }
+
+    const rows = await db.query.chain.findMany({
+      where: inArray(chainTable.id, chainIds),
+      columns: {
+        id: true,
+        caip2Id: true,
+      },
+      with: {
+        config: {
+          with: {
+            settlementToken: true,
+          },
+        },
+      },
+    });
+
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        CCTPPayout(row.caip2Id, row.config?.settlementToken.address),
+      ]),
+    );
+  };
+
   getChains = async (appId: string) => {
-    return db
-      .select({
-        chainId: appChain.chainId,
-        address: appChain.address,
-        createdAt: appChain.createdAt,
-        updatedAt: appChain.updatedAt,
-      })
+    const rows = await db
+      .select(appChainColumns)
       .from(appChain)
       .innerJoin(chainTable, eq(chainTable.id, appChain.chainId))
       .where(and(eq(appChain.appId, appId), isNull(chainTable.deletedAt)))
       .orderBy(asc(appChain.createdAt));
+
+    return this.withAllowed(appId, rows);
+  };
+
+  setChainX402 = async (appId: string, chainId: string, enabled: boolean) => {
+    const existing = await db.query.appChain.findFirst({
+      where: and(eq(appChain.appId, appId), eq(appChain.chainId, chainId)),
+      with: { chain: { columns: { caip2Id: true } } },
+    });
+
+    if (!existing) return undefined;
+
+    if (enabled) {
+      const levels = await new x402AccessService().getAppLevels(appId);
+      const name = chainName(existing.chain.caip2Id);
+
+      if (!levels.app) throw new HttpError(403, "Forbidden", x402Errors.app());
+      if (!levels.allowed.has(chainId)) {
+        throw new HttpError(403, "Forbidden", x402Errors.allowed(name));
+      }
+    }
+
+    const [row] = await db
+      .update(appChain)
+      .set({ x402Enabled: enabled })
+      .where(and(eq(appChain.appId, appId), eq(appChain.chainId, chainId)))
+      .returning(appChainColumns);
+
+    const [view] = await this.withAllowed(appId, [row]);
+    return view;
   };
 
   getChainIds = async (appId: string) => {
@@ -193,27 +377,20 @@ export class AppService {
         target: [appChain.appId, appChain.chainId],
         set: { address: normalized, updatedAt: new Date() },
       })
-      .returning({
-        chainId: appChain.chainId,
-        address: appChain.address,
-        createdAt: appChain.createdAt,
-        updatedAt: appChain.updatedAt,
-      });
+      .returning(appChainColumns);
 
-    return row;
+    const [view] = await this.withAllowed(appId, [row]);
+    return view;
   };
 
   removeChain = async (appId: string, chainId: string) => {
     const [row] = await db
       .delete(appChain)
       .where(and(eq(appChain.appId, appId), eq(appChain.chainId, chainId)))
-      .returning({
-        chainId: appChain.chainId,
-        address: appChain.address,
-        createdAt: appChain.createdAt,
-        updatedAt: appChain.updatedAt,
-      });
+      .returning(appChainColumns);
 
-    return row;
+    if (!row) return undefined;
+    const [view] = await this.withAllowed(appId, [row]);
+    return view;
   };
 }

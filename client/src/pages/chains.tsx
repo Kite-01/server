@@ -24,11 +24,12 @@ import { SimpleTable } from "@/components/simple-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Select } from "@/components/ui/input";
+import { Picker } from "@/components/ui/picker";
 import { Switch } from "@/components/ui/switch";
 import { useMutate } from "@/lib/queries";
 import None from "@/components/none";
 import SmartImage from "@/components/smart-image";
+import { LowGasBadge, useLowGas } from "@/components/low-gas";
 
 export const useSupportedChains = () => useQuery(chainsListSupportedOptions());
 
@@ -73,6 +74,7 @@ export const Chains = () => {
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState("");
   const [deleting, setDeleting] = useState<ChainWithConfig | null>(null);
+  const lowGas = useLowGas();
 
   const create = useMutate(chainsCreateMutation(), {
     success: "Chain added",
@@ -136,12 +138,30 @@ export const Chains = () => {
           },
           {
             header: "Status",
-            cell: (row) =>
-              row.config ? (
-                <Badge variant="success">Configured</Badge>
-              ) : (
+            exportValue: (row) => (row.config ? row.status : "Unconfigured"),
+            cell: (row) => {
+              const gas = lowGas.find((item) => item.chainId === row.id);
+              return !row.config ? (
                 <Badge variant="warning">Needs configuration</Badge>
-              ),
+              ) : (
+                <span className="flex w-max items-center gap-1.5">
+                  <Badge variant={row.status === "Live" ? "success" : "danger"}>
+                    {row.status === "Live" ? "Active" : "Inactive"}
+                  </Badge>
+                  {gas && <LowGasBadge gas={gas} />}
+                </span>
+              );
+            },
+          },
+          {
+            header: "CCTP payout",
+            exportValue: (row) => (row.CCTPPayout ? "Yes" : "No"),
+            cell: (row) => (row.CCTPPayout ? "Yes" : "No"),
+          },
+          {
+            header: "Supports x402",
+            exportValue: (row) => (row.config?.x402Enabled ? "Yes" : "No"),
+            cell: (row) => (row.config?.x402Enabled ? "Yes" : "No"),
           },
           {
             header: "Settlement token",
@@ -188,16 +208,21 @@ export const Chains = () => {
       <Dialog open={adding} onOpenChange={setAdding} title="Add chain">
         <div className="space-y-4">
           <Field label="Network">
-            <Select
+            <Picker
+              placeholder="Select a network"
               value={selected}
-              onChange={(event) => setSelected(event.target.value)}
-            >
-              {available?.map((chain) => (
-                <option key={chain.caip2Id} value={chain.caip2Id}>
-                  {chain.beta ? `${chain.name} (Beta)` : chain.name}
-                </option>
-              ))}
-            </Select>
+              onChange={setSelected}
+              options={(available ?? []).map((chain) => ({
+                value: chain.caip2Id,
+                label: chain.name,
+                icon: chain.icon,
+                extra: chain.beta && (
+                  <Badge variant="pending" className="text-[10px] px-2 py-0.5">
+                    Beta
+                  </Badge>
+                ),
+              }))}
+            />
           </Field>
 
           {available?.length === 0 && (

@@ -12,7 +12,9 @@ import {
   uniqueIndex,
   foreignKey,
 } from "drizzle-orm/pg-core";
+import { toEnum, toSqlList } from "../utils";
 import { sql, relations } from "drizzle-orm";
+import { QuoteChannel } from "../../../shared/constants";
 import { paymentLink } from "../paymentLink";
 import { customer } from "../customer";
 import { quoteFee } from "../quoteFee";
@@ -66,6 +68,9 @@ export const quote = pgTable(
     swapPool: text("swap_pool"),
     reference: text("reference"),
     meta: jsonb("meta"),
+    channel: text("channel", { enum: toEnum(QuoteChannel) })
+      .notNull()
+      .default(QuoteChannel.Checkout),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -87,6 +92,10 @@ export const quote = pgTable(
     uniqueIndex("kite_quote_app_id_reference_key").on(
       table.appId,
       table.reference,
+    ),
+    check(
+      "kite_quote_channel_check",
+      sql`${table.channel} IN (${toSqlList(toEnum(QuoteChannel))})`,
     ),
     check(
       "kite_quote_amounts_check",

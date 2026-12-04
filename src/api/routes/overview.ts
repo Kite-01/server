@@ -37,6 +37,17 @@ export const overviewRoutes = new Elysia({
       },
     },
   )
+  .get("/gas", () => systemService.getGas(), {
+    response: {
+      200: "OperatorGasList",
+    },
+    detail: {
+      operationId: "overview.gas",
+      security: [{ rootKey: [] }],
+      tags: ["Overview"],
+      summary: "The operator's gas on each chain",
+    },
+  })
   .get(
     "/stats",
     ({ actor, query }) => {
@@ -80,11 +91,13 @@ export const overviewRoutes = new Elysia({
       return eventService.getEvents({
         ...query,
         appId: actor.appId,
+        system: query.system && actor.kind === "root" && !actor.appId,
       });
     },
     {
       query: t.Object({
         category: t.Optional(t.Enum(WebhookCategory)),
+        system: t.Optional(t.Boolean()),
         ...PageQuery,
       }),
       response: {
