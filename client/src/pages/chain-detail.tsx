@@ -47,8 +47,7 @@ import { Switch } from "@/components/ui/switch";
 import { NearNativeToken, shortAddress } from "@/lib/format";
 import { useMutate } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import { ChainName, chainName, useSupportedChains } from "./chains";
-import { LowGasNotice, useLowGas } from "@/components/low-gas";
+import { ChainName, useSupportedChains } from "./chains";
 import SmartImage from "@/components/smart-image";
 
 type Provider = ChainConfig["gasSponsorProviders"][number];
@@ -656,7 +655,7 @@ export const ChainDetail = () => {
   });
 
   const chain = chains.data?.find((row) => row.id === chainId);
-  const gas = useLowGas().find((item) => item.chainId === chainId);
+
   // Right after a chain is added, the cached list predates it until the
   // refetch lands.
   if (
@@ -735,12 +734,6 @@ export const ChainDetail = () => {
 
       {tab === "configuration" ? (
         <div className="space-y-6">
-          {gas && (
-            <LowGasNotice
-              gas={gas}
-              name={chainName(chain.caip2Id, supported.data)}
-            />
-          )}
           <CctpCard chain={chain} />
           <ConfigurationForm
             key={

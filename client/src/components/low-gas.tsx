@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { IconGasStation } from "@tabler/icons-react";
+import { IconGasStation, IconGasStationOff } from "@tabler/icons-react";
 import { Link } from "react-router-dom";
 import { overviewGasOptions } from "@/api/@tanstack/react-query.gen";
 import type { OperatorGas } from "@/api/types.gen";
 import { CopyButton } from "@/components/copy-button";
-import { InfoTip } from "@/components/info-tip";
-import { Badge } from "@/components/ui/badge";
 import { formatTokenAmount, shortAddress } from "@/lib/format";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 export const useLowGas = () => {
   const { data } = useQuery({
@@ -20,13 +19,19 @@ const amount = (gas: OperatorGas) =>
   `${formatTokenAmount(gas.balance ?? "0", gas.decimals)} ${gas.symbol}`;
 
 export const LowGasBadge = ({ gas }: { gas: OperatorGas }) => (
-  <Badge variant="warning">
-    <IconGasStation className="size-3.5" />
-    Low gas
-    <InfoTip>
-      The operator has {amount(gas)} here, too little to settle more payments.
-    </InfoTip>
-  </Badge>
+  <div className="flex items-center gap-1.25">
+    <Tooltip>
+      <TooltipTrigger type="button">
+        <IconGasStationOff
+          className="size-5 text-blue-500 animate-pulse"
+          strokeWidth={1.5}
+        />
+      </TooltipTrigger>
+      <TooltipContent>
+        The operator has {amount(gas)} here, too little to settle more payments.
+      </TooltipContent>
+    </Tooltip>
+  </div>
 );
 
 export const LowGasNotice = ({
@@ -59,29 +64,21 @@ export const LowGasNotice = ({
   </div>
 );
 
-export const LowGasSummary = ({
-  names,
-}: {
-  names: (caip2Id: string) => string;
-}) => {
+export const LowGasSummary = () => {
   const low = useLowGas();
   if (!low.length) return null;
 
   return (
-    <div className="flex gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm">
-      <IconGasStation className="mt-0.5 size-4.5 shrink-0 text-warning" />
+    <div className="flex gap-2 items-center rounded-xl border border-blue-300 bg-blue-50 p-4 text-sm">
+      <div className="flex items-center shrink-0 text-blue-500 relative">
+        <IconGasStationOff className="size-5.25" strokeWidth={1.5} />
+      </div>
+
       <p className="text-muted">
-        <span className="font-medium text-ink">The operator is low on gas</span>{" "}
-        on{" "}
-        {low.map((gas, i) => (
-          <span key={gas.chainId}>
-            {i > 0 && (i === low.length - 1 ? " and " : ", ")}
-            <Link to={`/chains/${gas.chainId}`} className="text-ink underline">
-              {names(gas.caip2Id)}
-            </Link>
-          </span>
-        ))}
-        . Payments there won't settle until it's topped up.
+        <span className="text-ink">Operator is low on gas</span> on{" "}
+        <Link to="/chains/" className="text-ink underline underline-offset-2">
+          {low.length.toLocaleString()} {low.length === 1 ? "chain" : "chains"}
+        </Link>
       </p>
     </div>
   );
