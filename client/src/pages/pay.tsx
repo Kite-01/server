@@ -1986,9 +1986,7 @@ const PayFlow = () => {
             <Row label="Wallet">
               {"icon" in wallet && wallet.icon ? (
                 <img src={wallet.icon} alt="" className="size-5 rounded-md" />
-              ) : (
-                <IconWallet className="size-4 text-muted" />
-              )}
+              ) : null}
 
               <span className="text-[13px]">{shortAddress(account)}</span>
             </Row>

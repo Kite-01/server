@@ -226,7 +226,9 @@ const PayoutPanel = ({
 
   return (
     <Section title="Payout" defaultOpen={true}>
-      <PayoutSteps payout={payout} />
+      <div className="py-4">
+        <PayoutSteps payout={payout} />
+      </div>
       <dl className="space-y-3.5 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-center justify-between gap-4">

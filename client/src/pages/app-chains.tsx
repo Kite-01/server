@@ -157,8 +157,9 @@ export const AppChains = () => {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <IconAlertCircle
-                        className="size-4.5 text-blue-500"
-                        strokeWidth={2}
+                        role="button"
+                        className="size-4.5 text-blue-500 cursor-pointer"
+                        strokeWidth={1.5}
                       />
                     </TooltipTrigger>
                     <TooltipContent>

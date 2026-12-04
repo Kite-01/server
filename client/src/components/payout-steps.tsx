@@ -52,16 +52,19 @@ const tone: Record<State, string> = {
   upcoming: "border-ink/30 text-muted",
 };
 
-const Arrow = ({ dashed, compact }: { dashed: boolean; compact?: boolean }) => {
+const Arrow = ({ dashed }: { dashed: boolean }) => {
   const id = `arrow${useId().replace(/[^\w-]/g, "")}`;
+  const lineProps = {
+    stroke: "currentColor",
+    strokeWidth: 1,
+    strokeDasharray: dashed ? "3 3" : undefined,
+    markerEnd: `url(#${id})`,
+  };
+
   return (
     <svg
       aria-hidden
-      className={cn(
-        "h-px shrink-0 overflow-visible",
-        compact ? "w-5" : "min-w-4 flex-1",
-        dashed ? "text-ink/25" : "text-ink/25",
-      )}
+      className="h-5 w-px shrink-0 overflow-visible text-ink/25 md:h-px md:w-auto md:min-w-4 md:flex-1"
     >
       <defs>
         <marker
@@ -85,14 +88,20 @@ const Arrow = ({ dashed, compact }: { dashed: boolean; compact?: boolean }) => {
         </marker>
       </defs>
       <line
+        className="md:hidden"
+        x1="50%"
+        y1="0"
+        x2="50%"
+        y2="100%"
+        {...lineProps}
+      />
+      <line
+        className="hidden md:inline"
         x1="0"
         y1="50%"
         x2="100%"
         y2="50%"
-        stroke="currentColor"
-        strokeWidth="1"
-        strokeDasharray={dashed ? "3 3" : undefined}
-        markerEnd={`url(#${id})`}
+        {...lineProps}
       />
     </svg>
   );
@@ -100,16 +109,14 @@ const Arrow = ({ dashed, compact }: { dashed: boolean; compact?: boolean }) => {
 
 export const PayoutSteps = ({
   payout,
-  compact,
 }: {
   payout: Pick<Payout, "status" | "attested">;
-  compact?: boolean;
 }) => {
   const { done, failed } = reachedFor(payout);
 
   return (
     <ol
-      className={cn("flex items-center", compact ? "gap-1" : "gap-4")}
+      className="flex flex-col items-center gap-4 md:flex-row"
       aria-label={`Payout ${payout.status}`}
     >
       {steps.map(([label, StepIcon], i) => {
@@ -117,23 +124,17 @@ export const PayoutSteps = ({
         const ShownIcon = state === "failed" ? IconX : StepIcon;
         return (
           <Fragment key={label}>
-            {i > 0 && <Arrow compact={compact} dashed={state === "upcoming"} />}
+            {i > 0 && <Arrow dashed={state === "upcoming"} />}
             <li
               title={label}
               className={cn(
-                "flex shrink-0 items-center rounded-full border",
-                compact
-                  ? "size-6 justify-center"
-                  : "gap-1 px-2.5 py-1 text-xs pr-1.5",
+                "flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 pr-1.5 text-xs",
                 tone[state],
               )}
             >
-              {!compact && label}
+              {label}
               <ShownIcon
-                className={cn(
-                  compact ? "size-3.5" : "size-4",
-                  state === "current" && "animate-pulse",
-                )}
+                className={cn("size-4", state === "current" && "animate-pulse")}
                 strokeWidth={1.75}
               />
             </li>

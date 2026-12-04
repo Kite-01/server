@@ -4,7 +4,6 @@ import {
   IconBlocks,
   IconCoins,
   IconDiscountCheck,
-  IconLocationBroken,
   IconPencil,
   IconPlus,
   IconTrash,
@@ -87,7 +86,7 @@ const ProviderRow = ({
   value: Provider[];
   onChange: (value: Provider[]) => void;
 }) => (
-  <div className="flex flex-wrap items-center justify-between gap-2">
+  <div className="flex flex-col md:flex-row flex-wrap md:items-center justify-between gap-2">
     <span className="flex items-center gap-1 text-xs font-medium text-muted">
       {label}
       <InfoTip>{hint}</InfoTip>
@@ -594,7 +593,7 @@ const CctpCard = ({ chain }: { chain: ChainWithConfig }) => {
     <Card className="max-w-2xl space-y-3 p-6 py-4 text-sm">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-1.5 font-medium">
-          CCTP payout status
+          CCTP status
           <InfoTip>
             Whether apps can be paid out in USDC on this chain, moved from other
             chains through Circle's Cross-Chain Transfer Protocol.{" "}
@@ -627,12 +626,7 @@ const CctpCard = ({ chain }: { chain: ChainWithConfig }) => {
         </Badge>
       </div>
 
-      {reason && (
-        <p className="text-red-500 flex items-center gap-1.5">
-          <IconLocationBroken className="size-4.25" strokeWidth={1.5} />
-          <span>{noPayoutText[reason]}</span>
-        </p>
-      )}
+      {reason && <p className="text-red-500">{noPayoutText[reason]}</p>}
     </Card>
   );
 };
