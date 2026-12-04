@@ -40,7 +40,7 @@ import {
 import { useAppHeaders, useMutate } from "@/lib/queries";
 import { ChainName, useSupportedChains } from "./chains";
 import { Section } from "@/components/section";
-import { PayoutSteps } from "@/components/payout-steps";
+import { PayoutInProgress, PayoutSteps } from "@/components/payout-steps";
 import None from "@/components/none";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -520,7 +520,14 @@ export const Transfers = () => {
           {
             header: "Status",
             exportValue: (row) => row.status,
-            cell: (row) => <StatusBadge status={row.status} />,
+            cell: (row) => (
+              <span className="relative inline-flex">
+                <StatusBadge status={row.status} />
+                {row.status === "Settled" && row.payout && (
+                  <PayoutInProgress payout={row.payout} />
+                )}
+              </span>
+            ),
           },
           {
             header: "Chain",

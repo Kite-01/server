@@ -8,6 +8,7 @@ import {
 import { Fragment, useId } from "react";
 import type { Payout } from "@/api/types.gen";
 import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 type State = "done" | "current" | "upcoming" | "failed";
 
@@ -139,5 +140,34 @@ export const PayoutSteps = ({
         );
       })}
     </ol>
+  );
+};
+
+const working = [
+  "Burning through CCTP",
+  "Waiting for Circle's attestation",
+  "Minting on the payout chain",
+];
+
+export const PayoutInProgress = ({
+  payout,
+}: {
+  payout: Pick<Payout, "status" | "attested">;
+}) => {
+  const { done, failed } = reachedFor(payout);
+  if (failed || done >= steps.length) return null;
+  const StepIcon = steps[done][1];
+
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        type="button"
+        aria-label={`Payout: ${working[done]}`}
+        className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-surface text-ink ring-1 ring-pending/40"
+      >
+        <StepIcon className="size-3 animate-pulse" strokeWidth={2} />
+      </TooltipTrigger>
+      <TooltipContent>Payout: {working[done]}</TooltipContent>
+    </Tooltip>
   );
 };
