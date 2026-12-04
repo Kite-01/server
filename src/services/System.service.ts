@@ -13,7 +13,6 @@ const lowGas = {
   [ChainType.Gno]: 5n * 10n ** 6n,
   [ChainType.Evm]: 1_500_000n,
 };
-const EvmSettlementsGas = 1_500_000n;
 
 const addressUrl = (explorer: string, address: string) => {
   const [base, query] = explorer.split("?");
