@@ -1,7 +1,7 @@
 import {
-  IconCircleCheck,
+  IconDiscountCheck,
+  IconFileCheck,
   IconFlame,
-  IconShieldCheck,
   IconX,
   type Icon,
 } from "@tabler/icons-react";
@@ -13,8 +13,8 @@ type State = "done" | "current" | "upcoming" | "failed";
 
 const steps: [string, Icon][] = [
   ["Burned", IconFlame],
-  ["Attested", IconShieldCheck],
-  ["Delivered", IconCircleCheck],
+  ["Attested", IconFileCheck],
+  ["Delivered", IconDiscountCheck],
 ];
 
 const reachedFor = (payout: Pick<Payout, "status" | "attested">) => {
@@ -45,9 +45,9 @@ const stateOf = (index: number, done: number, failed?: boolean): State =>
 
 const tone: Record<State, string> = {
   done: "border-success/20 bg-success/10 text-success",
-  current: "border-ink/20 bg-soft text-ink",
+  current: "border-pending/20 bg-pending/10 text-ink",
   failed: "border-danger/20 bg-danger/10 text-danger",
-  upcoming: "border-line border-dashed text-muted",
+  upcoming: "border-ink/30 text-muted",
 };
 
 const Arrow = ({ dashed, compact }: { dashed: boolean; compact?: boolean }) => {
@@ -56,9 +56,9 @@ const Arrow = ({ dashed, compact }: { dashed: boolean; compact?: boolean }) => {
     <svg
       aria-hidden
       className={cn(
-        "h-2.5 shrink-0 overflow-visible",
+        "h-px shrink-0 overflow-visible",
         compact ? "w-5" : "min-w-4 flex-1",
-        dashed ? "text-line" : "text-ink/40",
+        dashed ? "text-ink/25" : "text-ink/25",
       )}
     >
       <defs>
@@ -76,7 +76,7 @@ const Arrow = ({ dashed, compact }: { dashed: boolean; compact?: boolean }) => {
             d="M2 1.5 9 5 2 8.5"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.5"
+            strokeWidth="1"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -88,7 +88,7 @@ const Arrow = ({ dashed, compact }: { dashed: boolean; compact?: boolean }) => {
         x2="100%"
         y2="50%"
         stroke="currentColor"
-        strokeWidth="1.5"
+        strokeWidth="1"
         strokeDasharray={dashed ? "3 3" : undefined}
         markerEnd={`url(#${id})`}
       />
@@ -107,7 +107,7 @@ export const PayoutSteps = ({
 
   return (
     <ol
-      className={cn("flex items-center", compact ? "gap-1" : "gap-1.5")}
+      className={cn("flex items-center", compact ? "gap-1" : "gap-4")}
       aria-label={`Payout ${payout.status}`}
     >
       {steps.map(([label, StepIcon], i) => {
@@ -122,10 +122,11 @@ export const PayoutSteps = ({
                 "flex shrink-0 items-center rounded-full border",
                 compact
                   ? "size-6 justify-center"
-                  : "gap-1.5 px-2.5 py-1 text-xs",
-                tone[state],
+                  : "gap-1 px-2.5 py-1 text-xs pr-1.5",
+                 tone[state]
               )}
             >
+              {!compact && label}
               <ShownIcon
                 className={cn(
                   compact ? "size-3.5" : "size-4",
@@ -133,7 +134,6 @@ export const PayoutSteps = ({
                 )}
                 strokeWidth={1.75}
               />
-              {!compact && label}
             </li>
           </Fragment>
         );

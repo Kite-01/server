@@ -7,12 +7,11 @@ import { NearNativeToken } from "../shared/nearAccount";
 import { GnoNativeToken } from "../shared/gnoAddress";
 import { zeroAddress } from "viem";
 
-// Below these, a chain's operator can't be counted on to pay for a few more
-// settlements. An EVM chain is measured against its gas price instead.
 const lowGas = {
   [ChainType.Near]: 10n ** 24n,
   [ChainType.Stellar]: 5n * 10n ** 7n,
   [ChainType.Gno]: 5n * 10n ** 6n,
+  [ChainType.Evm]: 1_500_000n,
 };
 const EvmSettlementsGas = 1_500_000n;
 
@@ -37,6 +36,7 @@ export class SystemService {
           const sponsored =
             registry.type === ChainType.Evm &&
             !!chain.config?.gasSponsorProviders.length;
+
           const native =
             registry.type === ChainType.Evm
               ? zeroAddress
@@ -44,21 +44,31 @@ export class SystemService {
                 ? NearNativeToken
                 : registry.type === ChainType.Stellar
                   ? registry.contracts.nativeToken
-                  : GnoNativeToken;
+                  : registry.type === ChainType.Gno
+                    ? GnoNativeToken
+                    : null;
 
-          let balance: bigint | null = null;
           let low = false;
-          try {
-            balance = await actor.getBalance(chain.caip2Id, native, address);
-            const floor =
-              registry.type === ChainType.Evm
-                ? (await getOnchainActor(ChainType.Evm)
-                    .publicClient(chain.caip2Id)
-                    .then((client) => client.getGasPrice())) * EvmSettlementsGas
-                : lowGas[registry.type];
-            low = !sponsored && balance < floor;
-          } catch {
-            // an unreachable RPC says nothing about the balance
+          let balance: bigint | null = null;
+
+          if (native) {
+            let floor = lowGas[registry.type];
+
+            try {
+              balance = await actor.getBalance(chain.caip2Id, native, address);
+
+              if (registry.type === ChainType.Evm) {
+                const gasPrice = await getOnchainActor(ChainType.Evm)
+                  .publicClient(chain.caip2Id)
+                  .then((client) => client.getGasPrice());
+
+                floor *= gasPrice;
+              }
+
+              low = !sponsored && balance < floor;
+            } catch {
+              // an unreachable RPC says nothing about the balance
+            }
           }
 
           return {

@@ -3,7 +3,9 @@ import {
   IconArrowsExchange,
   IconCoins,
   IconExternalLink,
+  IconInfoCircle,
   IconPlus,
+  IconRefresh,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -223,11 +225,7 @@ const PayoutPanel = ({
   /* oxlint-enable react/jsx-key */
 
   return (
-    <Section
-      title="Payout"
-      defaultOpen={false}
-      closedAside={<PayoutSteps payout={payout} compact />}
-    >
+    <Section title="Payout" defaultOpen={true}>
       <PayoutSteps payout={payout} />
       <dl className="space-y-3.5 text-sm">
         {rows.map(([label, value]) => (
@@ -238,20 +236,26 @@ const PayoutPanel = ({
         ))}
       </dl>
       {payout.status === "Fallback" && (
-        <p className="text-sm text-warning">
-          The CCTP burn failed, so the payment settled to{" "}
-          {transfer.settlementRecipient}.
+        <p className="text-sm text-orange-500 flex items-center gap-1 w-full">
+          <IconInfoCircle className="shrink-0 size-4" strokeWidth={1.5} />
+          <span>
+            The CCTP burn failed, so the payment settled to{" "}
+            {shortAddress(transfer.settlementRecipient)}
+          </span>
         </p>
       )}
       {payout.status === "Failed" && (
         <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-danger">{payout.error}</p>
+          <p className="text-sm text-danger">
+            {payout.error ?? "Oops! This should not happen"}
+          </p>
           <Button
             variant="secondary"
             disabled={retry.isPending}
             onClick={() => retry.mutate({ path: { id: transfer.id } })}
           >
-            Retry
+            <span>Try again</span>
+            <IconRefresh className="size-4 text-muted" strokeWidth={1.5} />
           </Button>
         </div>
       )}

@@ -46,8 +46,6 @@ export const overviewRoutes = new Elysia({
       security: [{ rootKey: [] }],
       tags: ["Overview"],
       summary: "The operator's gas on each chain",
-      description:
-        "`low` is true when the operator pays its own gas on a chain (no gas sponsor, or not EVM) and has too little left for a few more settlements.",
     },
   })
   .get(
