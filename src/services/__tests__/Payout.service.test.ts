@@ -368,6 +368,7 @@ describe("CCTP payouts", () => {
       expect(view!.payout).toMatchObject({
         status: PayoutStatus.Delivered,
         destinationCaip2Id: ARC_TESTNET,
+        attested: true,
         burnExplorerUrl: `https://sepolia.basescan.org/tx/${burnHash}`,
       });
     });

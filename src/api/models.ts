@@ -532,6 +532,7 @@ const Payout = t.Object(
     burnExplorerUrl: Nullable(t.String()),
     destinationHash: Nullable(t.String()),
     destinationExplorerUrl: Nullable(t.String()),
+    attested: t.Boolean(),
     attempts: Int,
     error: Nullable(t.String()),
     createdAt: Timestamp,

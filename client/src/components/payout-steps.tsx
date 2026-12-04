@@ -17,10 +17,7 @@ const steps: [string, Icon][] = [
   ["Delivered", IconCircleCheck],
 ];
 
-// The attest job fails with only this message; any other failure is the mint.
-export const NotAttested = "Circle hasn't attested the burn";
-
-const reachedFor = (payout: Pick<Payout, "status" | "error">) => {
+const reachedFor = (payout: Pick<Payout, "status" | "attested">) => {
   switch (payout.status) {
     case "Pending":
       return { done: 0 };
@@ -33,7 +30,7 @@ const reachedFor = (payout: Pick<Payout, "status" | "error">) => {
     case "Fallback":
       return { done: 0, failed: true };
     case "Failed":
-      return { done: payout.error === NotAttested ? 1 : 2, failed: true };
+      return { done: payout.attested ? 2 : 1, failed: true };
   }
 };
 
@@ -103,7 +100,7 @@ export const PayoutSteps = ({
   payout,
   compact,
 }: {
-  payout: Pick<Payout, "status" | "error">;
+  payout: Pick<Payout, "status" | "attested">;
   compact?: boolean;
 }) => {
   const { done, failed } = reachedFor(payout);

@@ -41,6 +41,7 @@ export class PayoutService {
         row.destinationChain.caip2Id,
         row.destinationHash,
       ),
+      attested: row.attestation !== null,
       attempts: row.attempts,
       error: row.error,
       createdAt: row.createdAt,
