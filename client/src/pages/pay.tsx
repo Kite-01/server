@@ -270,11 +270,17 @@ const ChainLogo = ({
   />
 );
 
+const BetaTag = () => (
+  <Badge variant="pending" className="shrink-0 px-2 py-0.5 text-[10px]">
+    Beta
+  </Badge>
+);
+
 const ChainLabel = ({ chain }: { chain: CheckoutChain }) => (
   <span className="inline-flex min-w-0 items-center gap-2">
     <ChainLogo chain={chain} />
     <span className="truncate">{chain.name}</span>
-    {chain.testnet}
+    {chain.beta && <BetaTag />}
   </span>
 );
 
@@ -537,14 +543,7 @@ const ChainSwitcher = ({
               <ChainLogo chain={chain} className="size-6" />
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 <span className="truncate">{chain.name}</span>
-                {chain.beta && (
-                  <Badge
-                    variant={"pending"}
-                    className="shrink-0 px-2 py-0.5 text-[10px]"
-                  >
-                    Beta
-                  </Badge>
-                )}
+                {chain.beta && <BetaTag />}
               </span>
               <IconCheck
                 className={cn("size-4", chain.id !== value && "invisible")}

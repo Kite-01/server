@@ -42,6 +42,7 @@ import { ChainName, useSupportedChains } from "./chains";
 import { Section } from "@/components/section";
 import { PayoutSteps, TransferStatusBadge } from "@/components/payout-steps";
 import None from "@/components/none";
+import { InfoTip } from "@/components/info-tip";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -154,10 +155,30 @@ const Hash = ({
   </span>
 );
 
-export const settlementReasons = {
-  NoPayoutSet: "the app has no payout set.",
-  NoCctpRoute: "Kite can't pay out from this chain.",
-  SettlementTokenNotUsdc: "this chain doesn't settle in USDC.",
+const settlementNote = (
+  transfer: TransferListItem,
+  supportedChains?: SupportedChain[],
+) => {
+  const name = (caip2Id: string) =>
+    supportedChains?.find((c) => c.caip2Id === caip2Id)?.name ?? caip2Id;
+  const chain = name(transfer.quote.chain.caip2Id);
+
+  if (transfer.settlement === "Payout") {
+    return transfer.payout
+      ? `Kite burns the USDC on ${chain} through Circle's CCTP and mints it to the app's payout address on ${name(transfer.payout.destinationCaip2Id)}.`
+      : `Paid on the app's payout chain, so it settles straight to the payout address.`;
+  }
+
+  switch (transfer.settlementReason) {
+    case "NoPayoutSet":
+      return `The app has no payout chain, so it settles to the app's address on ${chain}.`;
+    case "NoCctpRoute":
+      return `Circle's CCTP doesn't reach ${chain}, so it settles to the app's address there instead of the payout chain.`;
+    case "SettlementTokenNotUsdc":
+      return `${chain} doesn't settle in native USDC, which CCTP needs, so it settles to the app's address there instead of the payout chain.`;
+    default:
+      return `Settles to the app's address on ${chain}.`;
+  }
 };
 
 const PayoutPanel = ({
@@ -324,22 +345,10 @@ const Detail = ({
     ["Settles to", <Hash value={transfer.settlementRecipient} />],
     [
       "Settlement",
-      transfer.settlement === "Payout" ? (
-        "Payout"
-      ) : (
-        <span>
-          Local
-          {transfer.settlementReason && (
-            <span className="block text-xs text-muted">
-              Settled on{" "}
-              {supportedChains?.find(
-                (c) => c.caip2Id === transfer.quote.chain.caip2Id,
-              )?.name ?? transfer.quote.chain.caip2Id}
-              : {settlementReasons[transfer.settlementReason]}
-            </span>
-          )}
-        </span>
-      ),
+      <span className="inline-flex items-center gap-1.5">
+        {transfer.settlement}
+        <InfoTip>{settlementNote(transfer, supportedChains)}</InfoTip>
+      </span>,
     ],
     ...(transfer.settlementBlockchainHash
       ? ([

@@ -19,7 +19,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatDate, shortAddress } from "@/lib/format";
 import { useMutate } from "@/lib/queries";
-import { chainIcon, chainName, useSupportedChains } from "./chains";
+import { chainOption, useSupportedChains } from "./chains";
 import { Picker } from "@/components/ui/picker";
 import None from "@/components/none";
 
@@ -141,11 +141,9 @@ export const PriceFeeds = () => {
               placeholder="Select a chain"
               value={chainId}
               onChange={setChainId}
-              options={configuredChains.map((chain) => ({
-                value: chain.id,
-                label: chainName(chain.caip2Id, supported.data),
-                icon: chainIcon(chain.caip2Id, supported.data),
-              }))}
+              options={configuredChains.map((chain) =>
+                chainOption(chain.id, chain.caip2Id, supported.data),
+              )}
             />
           </Field>
           <Field

@@ -24,7 +24,7 @@ import {
 } from "@/api/sdk.gen";
 import type { App } from "@/api/types.gen";
 import { useQueryClient } from "@tanstack/react-query";
-import { chainIcon, chainName, useSupportedChains } from "./chains";
+import { chainOption, useSupportedChains } from "./chains";
 import { MultiPicker, Picker } from "@/components/ui/picker";
 import { Section } from "@/components/section";
 import { toast } from "sonner";
@@ -63,9 +63,7 @@ const X402Chains = ({
         options={(chains.data ?? [])
           .filter((chain) => chain.config && chain.status === "Live")
           .map((chain) => ({
-            value: chain.id,
-            label: chainName(chain.caip2Id, supported.data),
-            icon: chainIcon(chain.caip2Id, supported.data),
+            ...chainOption(chain.id, chain.caip2Id, supported.data),
             disabled: !chain.config?.x402Enabled,
           }))}
         value={allowed}
@@ -98,11 +96,9 @@ const PayoutFields = ({
           placeholder="Select a chain"
           value={chainId}
           onChange={(value) => onChange({ chainId: value, address })}
-          options={payoutChains.map((chain) => ({
-            value: chain.id,
-            label: chainName(chain.caip2Id, supported.data),
-            icon: chainIcon(chain.caip2Id, supported.data),
-          }))}
+          options={payoutChains.map((chain) =>
+            chainOption(chain.id, chain.caip2Id, supported.data),
+          )}
         />
       </Field>
       <Field label="Address">

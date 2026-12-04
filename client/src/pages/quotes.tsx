@@ -35,11 +35,12 @@ import { useAppHeaders, useAppScope, useMutate } from "@/lib/queries";
 import { toast } from "sonner";
 import { NewTransferDialog } from "./transfers";
 import None from "@/components/none";
-import { ChainName, useSupportedChains } from "./chains";
+import { ChainName, chainOption, useSupportedChains } from "./chains";
 
 const NewQuoteForm = ({ onClose }: { onClose: () => void }) => {
   const headers = useAppHeaders();
   const chains = useQuery(chainsListOptions({ headers }));
+  const supported = useSupportedChains();
   const [chainId, setChainId] = useState("");
   const [address, setAddress] = useState("");
   const [amount, setAmount] = useState("");
@@ -90,11 +91,9 @@ const NewQuoteForm = ({ onClose }: { onClose: () => void }) => {
           placeholder="Select a chain"
           value={chainId}
           onChange={setChainId}
-          options={(chains.data?.data ?? []).map((chain) => ({
-            value: chain.id,
-            label: chain.name,
-            icon: chain.icon,
-          }))}
+          options={(chains.data?.data ?? []).map((chain) =>
+            chainOption(chain.id, chain.caip2Id, supported.data),
+          )}
         />
       </Field>
       <Field
