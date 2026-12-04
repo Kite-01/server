@@ -1033,6 +1033,19 @@ export type SystemInfo = {
   }>;
 };
 
+export type OperatorGas = {
+  chainId: string;
+  caip2Id: string;
+  address: string;
+  balance: string | null;
+  symbol: string;
+  decimals: number;
+  sponsored: boolean;
+  low: boolean;
+};
+
+export type OperatorGasList = Array<OperatorGas>;
+
 export type Stats = {
   from: string;
   to: string;
@@ -2212,6 +2225,22 @@ export type OverviewInfoResponses = {
 };
 
 export type OverviewInfoResponse = OverviewInfoResponses[keyof OverviewInfoResponses];
+
+export type OverviewGasData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/overview/gas';
+};
+
+export type OverviewGasResponses = {
+  /**
+   * Response for status 200
+   */
+  200: OperatorGasList;
+};
+
+export type OverviewGasResponse = OverviewGasResponses[keyof OverviewGasResponses];
 
 export type OverviewStatsData = {
   body?: never;

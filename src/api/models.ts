@@ -701,6 +701,20 @@ const SystemInfo = t.Object(
   named("SystemInfo"),
 );
 
+const OperatorGas = t.Object(
+  {
+    chainId: Uuid,
+    caip2Id: t.String(),
+    address: ChainAddress,
+    balance: Nullable(t.String()),
+    symbol: t.String(),
+    decimals: Int,
+    sponsored: t.Boolean(),
+    low: t.Boolean(),
+  },
+  named("OperatorGas"),
+);
+
 const Stats = t.Object(
   {
     from: t.String({
@@ -939,6 +953,8 @@ export const models = new Elysia({ name: "Models" }).model({
   ProviderStatus,
   ProviderStatusList: List("ProviderStatusList", ProviderStatus),
   SystemInfo,
+  OperatorGas,
+  OperatorGasList: List("OperatorGasList", OperatorGas),
   Stats,
   x402Supported,
   x402PaymentRequirements,

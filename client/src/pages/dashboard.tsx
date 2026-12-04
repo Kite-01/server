@@ -57,7 +57,8 @@ import { isTestnet } from "@/components/testnet-banner";
 import { docs } from "@/lib/docs";
 import { cn } from "@/lib/utils";
 import SmartImage from "@/components/smart-image";
-import { ChainName, useSupportedChains } from "./chains";
+import { ChainName, chainName, useSupportedChains } from "./chains";
+import { LowGasSummary } from "@/components/low-gas";
 
 type Preset = "today" | "3d" | "7d" | "1m" | "custom";
 
@@ -726,6 +727,12 @@ export const Dashboard = () => {
           />
         }
       />
+
+      {!appId && (
+        <LowGasSummary
+          names={(caip2Id) => chainName(caip2Id, supportedChains.data)}
+        />
+      )}
 
       <Card className="grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 p-6 sm:p-8">

@@ -29,6 +29,7 @@ import { Switch } from "@/components/ui/switch";
 import { useMutate } from "@/lib/queries";
 import None from "@/components/none";
 import SmartImage from "@/components/smart-image";
+import { LowGasBadge, useLowGas } from "@/components/low-gas";
 
 export const useSupportedChains = () => useQuery(chainsListSupportedOptions());
 
@@ -73,6 +74,7 @@ export const Chains = () => {
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState("");
   const [deleting, setDeleting] = useState<ChainWithConfig | null>(null);
+  const lowGas = useLowGas();
 
   const create = useMutate(chainsCreateMutation(), {
     success: "Chain added",
@@ -137,14 +139,19 @@ export const Chains = () => {
           {
             header: "Status",
             exportValue: (row) => (row.config ? row.status : "Unconfigured"),
-            cell: (row) =>
-              !row.config ? (
+            cell: (row) => {
+              const gas = lowGas.find((item) => item.chainId === row.id);
+              return !row.config ? (
                 <Badge variant="warning">Needs configuration</Badge>
               ) : (
-                <Badge variant={row.status === "Live" ? "success" : "danger"}>
-                  {row.status === "Live" ? "Active" : "Inactive"}
-                </Badge>
-              ),
+                <span className="flex w-max items-center gap-1.5">
+                  <Badge variant={row.status === "Live" ? "success" : "danger"}>
+                    {row.status === "Live" ? "Active" : "Inactive"}
+                  </Badge>
+                  {gas && <LowGasBadge gas={gas} />}
+                </span>
+              );
+            },
           },
           {
             header: "CCTP payout",

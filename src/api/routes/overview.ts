@@ -37,6 +37,19 @@ export const overviewRoutes = new Elysia({
       },
     },
   )
+  .get("/gas", () => systemService.getGas(), {
+    response: {
+      200: "OperatorGasList",
+    },
+    detail: {
+      operationId: "overview.gas",
+      security: [{ rootKey: [] }],
+      tags: ["Overview"],
+      summary: "The operator's gas on each chain",
+      description:
+        "`low` is true when the operator pays its own gas on a chain (no gas sponsor, or not EVM) and has too little left for a few more settlements.",
+    },
+  })
   .get(
     "/stats",
     ({ actor, query }) => {

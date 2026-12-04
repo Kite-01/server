@@ -3,6 +3,18 @@ import { ChainService } from "./Chain.service";
 import { ChainType } from "../shared/constants";
 import { getChain } from "../shared/chains";
 import { version } from "../../package.json";
+import { NearNativeToken } from "../shared/nearAccount";
+import { GnoNativeToken } from "../shared/gnoAddress";
+import { zeroAddress } from "viem";
+
+// Below these, a chain's operator can't be counted on to pay for a few more
+// settlements. An EVM chain is measured against its gas price instead.
+const lowGas = {
+  [ChainType.Near]: 10n ** 24n,
+  [ChainType.Stellar]: 5n * 10n ** 7n,
+  [ChainType.Gno]: 5n * 10n ** 6n,
+};
+const EvmSettlementsGas = 1_500_000n;
 
 const addressUrl = (explorer: string, address: string) => {
   const [base, query] = explorer.split("?");
@@ -12,6 +24,57 @@ const addressUrl = (explorer: string, address: string) => {
 };
 
 export class SystemService {
+  getGas = async () => {
+    const chains = await new ChainService().getChains();
+
+    return Promise.all(
+      chains
+        .filter((chain) => chain.isActive && chain.config)
+        .map(async (chain) => {
+          const registry = getChain(chain.caip2Id);
+          const actor = getOnchainActor(registry.type);
+          const address = actor.getAddress();
+          const sponsored =
+            registry.type === ChainType.Evm &&
+            !!chain.config?.gasSponsorProviders.length;
+          const native =
+            registry.type === ChainType.Evm
+              ? zeroAddress
+              : registry.type === ChainType.Near
+                ? NearNativeToken
+                : registry.type === ChainType.Stellar
+                  ? registry.contracts.nativeToken
+                  : GnoNativeToken;
+
+          let balance: bigint | null = null;
+          let low = false;
+          try {
+            balance = await actor.getBalance(chain.caip2Id, native, address);
+            const floor =
+              registry.type === ChainType.Evm
+                ? (await getOnchainActor(ChainType.Evm)
+                    .publicClient(chain.caip2Id)
+                    .then((client) => client.getGasPrice())) * EvmSettlementsGas
+                : lowGas[registry.type];
+            low = !sponsored && balance < floor;
+          } catch {
+            // an unreachable RPC says nothing about the balance
+          }
+
+          return {
+            chainId: chain.id,
+            caip2Id: chain.caip2Id,
+            address,
+            balance: balance?.toString() ?? null,
+            symbol: registry.nativeCurrency.symbol,
+            decimals: registry.nativeCurrency.decimals,
+            sponsored,
+            low,
+          };
+        }),
+    );
+  };
+
   getInfo = async () => {
     const chains = await new ChainService().getChains();
 
