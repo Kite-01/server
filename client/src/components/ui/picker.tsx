@@ -132,8 +132,10 @@ export const MultiPicker = ({
   onChange,
   options,
   placeholder = "Select",
+  noun,
   "aria-label": ariaLabel,
 }: {
+  noun?: string;
   value: string[];
   onChange: (value: string[]) => void;
   options: PickerOption[];
@@ -146,7 +148,22 @@ export const MultiPicker = ({
     <Menu
       ariaLabel={ariaLabel}
       trigger={
-        selected.length ? (
+        selected.length && noun ? (
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="flex -space-x-1.5">
+              {selected.map((option) => (
+                <SmartImage
+                  key={option.value}
+                  url={option.icon}
+                  className="size-5 ring-2 ring-surface"
+                />
+              ))}
+            </span>
+            {selected.length === 1
+              ? selected[0].label
+              : `${selected.length} ${noun}`}
+          </span>
+        ) : selected.length ? (
           <span className="flex min-w-0 items-center gap-3 overflow-hidden">
             {selected.map((option) => (
               <OptionLabel key={option.value} option={option} />

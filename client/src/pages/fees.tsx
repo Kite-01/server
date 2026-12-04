@@ -33,7 +33,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { formatDate, parseUnits, shortAddress } from "@/lib/format";
 import { useAppHeaders, useAppScope, useMutate } from "@/lib/queries";
-import { chainName, useSupportedChains } from "./chains";
+import { ChainName, chainIcon, chainName, useSupportedChains } from "./chains";
+import { Picker } from "@/components/ui/picker";
 import { CopyButton } from "@/components/copy-button";
 import None from "@/components/none";
 
@@ -161,15 +162,19 @@ const FeeForm = ({
     <form className="space-y-4" onSubmit={submit}>
       {!fee && (
         <Field label="Chain">
-          <Select required value={values.chainId} onChange={set("chainId")}>
-            {chains
+          <Picker
+            required
+            placeholder="Select a chain"
+            value={values.chainId}
+            onChange={(chainId) => setValues({ ...values, chainId })}
+            options={chains
               .filter((chain) => chain.config)
-              .map((chain) => (
-                <option key={chain.id} value={chain.id}>
-                  {chainName(chain.caip2Id, supported.data)}
-                </option>
-              ))}
-          </Select>
+              .map((chain) => ({
+                value: chain.id,
+                label: chainName(chain.caip2Id, supported.data),
+                icon: chainIcon(chain.caip2Id, supported.data),
+              }))}
+          />
         </Field>
       )}
       <Field label="Label">
@@ -308,7 +313,10 @@ export const Fees = () => {
           {
             header: "Chain",
             cell: (row) => (
-              <p>{chainName(row.chain.caip2Id, supported.data)}</p>
+              <ChainName
+                caip2Id={row.chain.caip2Id}
+                supported={supported.data}
+              />
             ),
           },
           {

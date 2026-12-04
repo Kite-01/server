@@ -311,6 +311,7 @@ const TokenValue = ({
     return options.length ? (
       <MultiPicker
         aria-label="Tokens"
+        noun="tokens"
         placeholder="Choose tokens"
         options={options}
         value={selected}

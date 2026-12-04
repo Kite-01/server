@@ -21,7 +21,7 @@ import {
   appsDisallowX402Chain,
   appsSetX402,
 } from "@/api/sdk.gen";
-import type { App, ChainWithConfig } from "@/api/types.gen";
+import type { App } from "@/api/types.gen";
 import { useQueryClient } from "@tanstack/react-query";
 import { chainIcon, chainName, useSupportedChains } from "./chains";
 import { MultiPicker, Picker } from "@/components/ui/picker";
@@ -41,10 +41,6 @@ import SmartImage from "@/components/smart-image";
 import None from "@/components/none";
 import { Badge } from "@/components/ui/badge";
 
-// x402 can't run on a chain that isn't Live with x402 on, whatever the app's settings
-const takesX402 = (chain: ChainWithConfig) =>
-  chain.status === "Live" && !!chain.config?.x402Enabled;
-
 const X402Chains = ({
   allowed,
   onChange,
@@ -62,12 +58,15 @@ const X402Chains = ({
     >
       <MultiPicker
         placeholder="Select chains"
-        options={(chains.data ?? []).map((chain) => ({
-          value: chain.id,
-          label: chainName(chain.caip2Id, supported.data),
-          icon: chainIcon(chain.caip2Id, supported.data),
-          disabled: !takesX402(chain),
-        }))}
+        noun="chains"
+        options={(chains.data ?? [])
+          .filter((chain) => chain.config && chain.status === "Live")
+          .map((chain) => ({
+            value: chain.id,
+            label: chainName(chain.caip2Id, supported.data),
+            icon: chainIcon(chain.caip2Id, supported.data),
+            disabled: !chain.config?.x402Enabled,
+          }))}
         value={allowed}
         onChange={onChange}
       />

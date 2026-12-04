@@ -37,6 +37,7 @@ import {
 } from "@/lib/format";
 import { useAppHeaders, useMutate } from "@/lib/queries";
 import { ChainName, useSupportedChains } from "./chains";
+import { Section } from "@/components/section";
 import None from "@/components/none";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -178,7 +179,12 @@ const PayoutPanel = ({
 
   /* oxlint-disable react/jsx-key */
   const rows: [string, React.ReactNode][] = [
-    ["Status", <StatusBadge status={payout.status} />],
+    ...(reached < 0
+      ? ([["Status", <StatusBadge status={payout.status} />]] as [
+          string,
+          React.ReactNode,
+        ][])
+      : []),
     [
       "Destination chain",
       <ChainName
@@ -227,8 +233,7 @@ const PayoutPanel = ({
   /* oxlint-enable react/jsx-key */
 
   return (
-    <div className="space-y-3.5">
-      <p className="text-base font-medium font-display">Payout</p>
+    <Section title="Payout" defaultOpen={false}>
       {reached >= 0 && (
         <ol className="flex gap-2 text-xs">
           {payoutSteps.map((step, i) => (
@@ -272,7 +277,7 @@ const PayoutPanel = ({
           </Button>
         </div>
       )}
-    </div>
+    </Section>
   );
 };
 
