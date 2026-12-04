@@ -47,6 +47,24 @@ export const chainName = (caip2Id: string, supported?: CustomSupportedChains) =>
 const isBeta = (caip2Id: string, supported?: CustomSupportedChains) =>
   !!supported?.find((chain) => chain.caip2Id === caip2Id)?.beta;
 
+export const BetaBadge = () => (
+  <Badge variant="pending" className="text-[10px] px-2 py-0.5">
+    Beta
+  </Badge>
+);
+
+/** A chain as a picker option, with its icon and Beta badge. */
+export const chainOption = (
+  value: string,
+  caip2Id: string,
+  supported?: CustomSupportedChains,
+) => ({
+  value,
+  label: chainName(caip2Id, supported),
+  icon: chainIcon(caip2Id, supported),
+  extra: isBeta(caip2Id, supported) && <BetaBadge />,
+});
+
 export const ChainName = ({
   caip2Id,
   supported,
@@ -58,11 +76,7 @@ export const ChainName = ({
     <SmartImage src={chainIcon(caip2Id, supported)} className="size-7" />
     <span className="inline-flex items-center gap-1.5">
       {chainName(caip2Id, supported)}
-      {isBeta(caip2Id, supported) && (
-        <Badge variant={"pending"} className="text-[10px] px-2 py-0.5">
-          Beta
-        </Badge>
-      )}
+      {isBeta(caip2Id, supported) && <BetaBadge />}
     </span>
   </span>
 );
@@ -216,11 +230,7 @@ export const Chains = () => {
                 value: chain.caip2Id,
                 label: chain.name,
                 icon: chain.icon,
-                extra: chain.beta && (
-                  <Badge variant="pending" className="text-[10px] px-2 py-0.5">
-                    Beta
-                  </Badge>
-                ),
+                extra: chain.beta && <BetaBadge />,
               }))}
             />
           </Field>

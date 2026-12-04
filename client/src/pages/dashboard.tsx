@@ -237,6 +237,61 @@ const RangePicker = ({
   );
 };
 
+const TransfersHead = ({ withApp }: { withApp: boolean }) => (
+  <thead>
+    <tr>
+      <Th>Transfer</Th>
+      {withApp ? <Th>App</Th> : null}
+      <Th>Status</Th>
+      <Th>Chain</Th>
+      <Th>Customer pays</Th>
+      <Th className="text-right">Amount</Th>
+      <Th className="text-right">Created</Th>
+    </tr>
+  </thead>
+);
+
+const TransfersSkeleton = ({ withApp }: { withApp: boolean }) => (
+  <Table aria-busy="true" aria-label="Loading">
+    <TransfersHead withApp={withApp} />
+    <tbody>
+      {Array.from({ length: 6 }, (_, row) => (
+        <tr key={row}>
+          <Td>
+            <Skeleton className="h-3 w-14" />
+          </Td>
+          {withApp ? (
+            <Td>
+              <span className="flex items-center gap-2">
+                <Skeleton className="size-6 rounded-full" />
+                <Skeleton className="h-3 w-20" />
+              </span>
+            </Td>
+          ) : null}
+          <Td>
+            <Skeleton className="h-6 w-18 rounded-full" />
+          </Td>
+          <Td>
+            <span className="flex items-center gap-2">
+              <Skeleton className="size-7 rounded-full" />
+              <Skeleton className="h-3 w-24" />
+            </span>
+          </Td>
+          <Td>
+            <Skeleton className="h-3 w-20" />
+          </Td>
+          <Td>
+            <Skeleton className="ml-auto h-3 w-12" />
+          </Td>
+          <Td>
+            <Skeleton className="ml-auto h-3 w-28" />
+          </Td>
+        </tr>
+      ))}
+    </tbody>
+  </Table>
+);
+
 const LoadingList = ({ rows, avatar }: { rows: number; avatar?: boolean }) => (
   <div className="divide-y divide-line" aria-busy="true" aria-label="Loading">
     {Array.from({ length: rows }, (_, row) => (
@@ -932,7 +987,7 @@ export const Dashboard = () => {
         }
       >
         {transfers.isLoading ? (
-          <LoadingList rows={6} />
+          <TransfersSkeleton withApp={!appId} />
         ) : transfers.data?.data.length === 0 ? (
           <EmptyState
             icon={IconArrowsExchange}
@@ -955,17 +1010,7 @@ export const Dashboard = () => {
           />
         ) : (
           <Table>
-            <thead>
-              <tr>
-                <Th>Transfer</Th>
-                {!appId ? <Th>App</Th> : null}
-                <Th>Status</Th>
-                <Th>Chain</Th>
-                <Th>Customer pays</Th>
-                <Th className="text-right">Amount</Th>
-                <Th className="text-right">Created</Th>
-              </tr>
-            </thead>
+            <TransfersHead withApp={!appId} />
             <tbody>
               {transfers.data?.data.map((transfer) => (
                 <tr
