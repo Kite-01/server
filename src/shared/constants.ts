@@ -10,9 +10,10 @@ export enum Queue {
   RecoverTransfer = "RecoverTransfer",
   OperatorForward = "OperatorForward",
   UntrackTransfer = "UntrackTransfer",
-  CheckPayout = "CheckPayout",
   TransferSweep = "TransferSweep",
   ApiNonceCleanup = "ApiNonceCleanup",
+  PayoutAttest = "PayoutAttest",
+  PayoutMint = "PayoutMint",
 }
 
 export enum ChainType {
@@ -53,6 +54,23 @@ export enum WebhookCategory {
   Deposit = "Deposit",
   Recovery = "Recovery",
   ExcessRefund = "ExcessRefund",
+  Chain = "Chain",
+  Payout = "Payout",
+}
+
+export const SystemWebhookCategories: readonly WebhookCategory[] = [
+  WebhookCategory.Chain,
+];
+
+export enum ChainStatus {
+  Live = "Live",
+  Deactivated = "Deactivated",
+  Deleted = "Deleted",
+}
+
+export enum QuoteChannel {
+  Checkout = "checkout",
+  x402 = "x402",
 }
 
 export enum FeeType {
@@ -91,6 +109,26 @@ export const SettleableTransferStatuses: readonly TransferStatus[] = [
   TransferStatus.Processing,
 ];
 
+export enum PayoutStatus {
+  Pending = "Pending",
+  Burned = "Burned",
+  Attested = "Attested",
+  Delivered = "Delivered",
+  Fallback = "Fallback",
+  Failed = "Failed",
+}
+
+export enum Settlement {
+  Payout = "Payout",
+  Local = "Local",
+}
+
+export enum SettlementReason {
+  NoPayoutSet = "NoPayoutSet",
+  NoCctpRoute = "NoCctpRoute",
+  SettlementTokenNotUsdc = "SettlementTokenNotUsdc",
+}
+
 export enum OperatorForwardStatus {
   Pending = "Pending",
   Submitted = "Submitted",
@@ -110,21 +148,11 @@ export enum Provider {
   QuickNode = "QuickNode",
   Thirdweb = "Thirdweb",
   TrustWallet = "TrustWallet",
-  NearIntents = "NearIntents",
 }
 
 export enum ProviderAction {
   GasSponsor = "GasSponsor",
   OnchainNotifier = "OnchainNotifier",
-  Payout = "Payout",
-}
-
-export enum PayoutStatus {
-  Pending = "Pending",
-  Processing = "Processing",
-  Delivered = "Delivered",
-  Refunded = "Refunded",
-  Failed = "Failed",
 }
 
 export enum KeyType {
@@ -142,7 +170,6 @@ export enum KeyVars {
   QuickNodeEvmContractEvents_EventHashesListName = "QuickNodeEvmContractEvents_EventHashesListName",
   QuickNodeWebhookSecurityToken = "QuickNodeWebhookSecurityToken",
   ThirdwebSecretKey = "ThirdwebSecretKey",
-  NearIntentsApiKey = "NearIntentsApiKey",
 }
 
 export enum KeyVarPrefix {
@@ -163,9 +190,6 @@ export const OneDay = 24 * OneHour;
 
 export const QuoteTTLSeconds = 5 * OneMinute;
 export const CancelledTransferWatchSeconds = 12 * OneHour;
-export const PayoutDeadlineSeconds = OneDay;
-export const PayoutDeadlineMarginSeconds = 30 * OneMinute; // a payment is never settled into a deposit address this close to its deadline
-export const PayoutSlippageBufferBps = 50;
 export const UniswapFeeTiers = [100, 500, 3000, 10000] as const;
 export const UniswapTwapWindowsSeconds = [
   10 * OneMinute,
@@ -180,8 +204,7 @@ export const x402_MaxTimeoutSeconds = 120;
 export const x402_MinTimeoutSeconds = 15;
 export const x402_SettlementReserveSeconds = 30;
 export const x402_SettlementLeaseSeconds = 3 * OneMinute;
-// paying a fresh deposit address creates its token balance entry: ~443k stroops on mainnet
-export const x402_StellarMaxFeeStroops = 1_000_000;
+export const x402_StellarMaxFeeStroops = 1_000_000; // paying a fresh deposit address creates its token balance entry: ~443k stroops on mainnet
 
 export const KiteContractEventTopics = (
   [
@@ -191,6 +214,8 @@ export const KiteContractEventTopics = (
     "ExcessRefunded",
     "Recovered",
     "Initialized",
+    "CCTPBurned",
+    "CCtpFailed",
   ] as const
 ).map((name) => common.eventTopicFromAbi(Kite__factory.abi, name)!);
 

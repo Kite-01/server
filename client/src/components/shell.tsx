@@ -22,7 +22,7 @@ import {
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { overviewInfoOptions } from "@/api/@tanstack/react-query.gen";
 import { Logo } from "@/components/logo";
@@ -247,7 +247,7 @@ export const Shell = () => {
         .filter((group) => group.items.length);
 
   return (
-    <div className="mx-auto flex min-h-full max-w-[1600px]">
+    <div className="flex min-h-full">
       <div className="hidden w-68 shrink-0 border-e border-line bg-surface lg:block">
         <aside className="sticky top-0 h-dvh overflow-y-auto px-4 py-6">
           <Sidebar groups={groups} />
@@ -277,7 +277,9 @@ export const Shell = () => {
               <span>View only</span>
             </p>
           )}
-          <Outlet />
+          <Suspense fallback={null}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
     </div>

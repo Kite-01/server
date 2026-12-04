@@ -26,7 +26,11 @@ export class Scheduler {
     return scheduler.boss.send(name, data, options);
   };
 
-  static enqueueEvent = (appId: string, eventId: string, db?: PgBossDb) => {
+  static enqueueEvent = (
+    appId: string | null,
+    eventId: string,
+    db?: PgBossDb,
+  ) => {
     return Scheduler.send(Queue.EventFanout, { appId, eventId }, { db });
   };
 
@@ -70,19 +74,27 @@ export class Scheduler {
     );
   };
 
-  static enqueueCheckPayout = (transferId: string, db?: PgBossDb) => {
-    return Scheduler.send(
-      Queue.CheckPayout,
-      { transferId },
-      { singletonKey: transferId, db },
-    );
-  };
-
   static enqueueForward = (forwardId: string, db?: PgBossDb) => {
     return Scheduler.send(
       Queue.OperatorForward,
       { forwardId },
       { singletonKey: forwardId, db },
+    );
+  };
+
+  static enqueuePayoutAttest = (transferId: string, db?: PgBossDb) => {
+    return Scheduler.send(
+      Queue.PayoutAttest,
+      { transferId },
+      { singletonKey: transferId, db },
+    );
+  };
+
+  static enqueuePayoutMint = (transferId: string, db?: PgBossDb) => {
+    return Scheduler.send(
+      Queue.PayoutMint,
+      { transferId },
+      { singletonKey: transferId, db },
     );
   };
 
@@ -124,7 +136,14 @@ export class Scheduler {
     await boss.createQueue(Queue.RecoverTransfer, OnchainJobQueue);
     await boss.createQueue(Queue.OperatorForward, OnchainJobQueue);
     await boss.createQueue(Queue.UntrackTransfer, OnchainJobQueue);
-    await boss.createQueue(Queue.CheckPayout, OnchainJobQueue);
+    await boss.createQueue(Queue.PayoutMint, OnchainJobQueue);
+    await boss.createQueue(Queue.PayoutAttest, {
+      ...OnchainJobQueue,
+      retryLimit: 60,
+      retryDelay: 15,
+      retryDelayMax: 5 * OneMinute,
+    });
+
     await boss.createQueue(Queue.TransferSweep, {
       policy: "stately",
       retryLimit: 0,

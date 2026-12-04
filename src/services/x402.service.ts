@@ -16,6 +16,7 @@ import {
 } from "@x402/core/types";
 import {
   ChainType,
+  QuoteChannel,
   TransferStatus,
   x402_MaxTimeoutSeconds,
   x402_SettlementReserveSeconds,
@@ -23,12 +24,6 @@ import {
   x402_SettlementLeaseSeconds,
   x402_StellarMaxFeeStroops,
 } from "../shared/constants";
-import { getAddress, keccak256, parseAbiItem, toHex, type Hex } from "viem";
-import { x402EvmFacilitatorSigner } from "../sdks/x402EvmFacilitatorSigner";
-import { deposit, quote, token, transfer } from "../db/schema";
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { withX402Observer } from "../shared/context/x402";
-import { x402Facilitator } from "@x402/core/facilitator";
 import {
   getNearActor,
   getOnchainActor,
@@ -39,18 +34,12 @@ import {
   ExactGnoFacilitator,
   decodeGnoPayment,
 } from "../sdks/x402GnoFacilitator";
-import { GnoNativeToken } from "../shared/gnoAddress";
-import { TransferService } from "./Transfer.service";
-import { ExactEvmScheme } from "@x402/evm/exact/facilitator";
-import { ExactNearScheme } from "@x402/near/exact/facilitator";
 import {
   ESTIMATED_BLOCK_SECONDS,
   decodeSignedDelegateB64,
   fromBase64,
   parseFtTransferArgs,
 } from "@x402/near";
-import { x402NearFacilitatorSigner } from "../sdks/x402NearFacilitatorSigner";
-import { ExactStellarScheme } from "@x402/stellar/exact/facilitator";
 import {
   getAddressCredentials,
   getEstimatedLedgerCloseTimeSeconds,
@@ -64,13 +53,25 @@ import {
   scValToNative,
   Transaction as StellarTransaction,
 } from "@stellar/stellar-sdk";
-import { getChain } from "../shared/chains";
+import { getAddress, keccak256, parseAbiItem, toHex, type Hex } from "viem";
+import { deposit, quote, token, transfer } from "../db/schema";
+import { x402NearFacilitatorSigner } from "../sdks/x402NearFacilitatorSigner";
+import { x402EvmFacilitatorSigner } from "../sdks/x402EvmFacilitatorSigner";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { ExactStellarScheme } from "@x402/stellar/exact/facilitator";
+import { x402AccessService } from "./x402Access.service";
+import { withX402Observer } from "../shared/context/x402";
+import { ExactNearScheme } from "@x402/near/exact/facilitator";
 import { NearNativeToken } from "../shared/kiteNearContract";
+import { TransferService } from "./Transfer.service";
+import { x402Facilitator } from "@x402/core/facilitator";
+import { ExactEvmScheme } from "@x402/evm/exact/facilitator";
+import { GnoNativeToken } from "../shared/gnoAddress";
 import { TokenService } from "./Token.service";
 import { ChainService } from "./Chain.service";
-import { AppService } from "./App.service";
-import { KvService } from "./Kv.service";
 import { Scheduler } from "../shared/scheduler";
+import { KvService } from "./Kv.service";
+import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
 import { kite } from "../shared/kiteContract";
 import { db } from "../db";
@@ -93,6 +94,7 @@ export class x402Service {
         caip2Id,
         getStellarActor(),
       );
+
       const url =
         chain.config.rpcUrls?.[0] ?? getChain(caip2Id).publicRpcUrls[0];
 
@@ -391,6 +393,9 @@ export class x402Service {
     if (!transfer_) {
       throw new NotFoundError("transfer", requirements.payTo);
     }
+
+    // the flags can change after the transfer was opened: never pay gas for an app no longer on x402
+    await new x402AccessService().assert(appId, transfer_.quote.chainId);
 
     const accepted = payment.accepted;
 
@@ -1012,10 +1017,18 @@ export class x402Service {
     }> = [];
 
     const chains = await new ChainService().getActiveChains();
-    const accepted = appId ? await new AppService().getChainIds(appId) : null;
+    const levels = appId
+      ? await new x402AccessService().getAppLevels(appId)
+      : null;
 
     for (const chain of chains) {
-      if (!chain.config || (accepted && !accepted.has(chain.id))) {
+      if (!chain.config?.x402Enabled) continue;
+      if (
+        levels &&
+        (!levels.app ||
+          !levels.allowed.has(chain.id) ||
+          !levels.enabled.has(chain.id))
+      ) {
         continue;
       }
 
@@ -1098,9 +1111,10 @@ export class x402Service {
     const quote_ = await db.query.quote.findFirst({
       where: eq(quote.id, quoteId),
       with: { chain: { columns: { caip2Id: true } } },
-      columns: { id: true },
+      columns: { id: true, chainId: true },
     });
     if (!quote_) throw new NotFoundError("quote", quoteId);
+    await new x402AccessService().assert(appId, quote_.chainId);
 
     const operatorAddress = getOnchainActor(
       getChain(quote_.chain.caip2Id).type,
@@ -1109,7 +1123,7 @@ export class x402Service {
       appId,
       quoteId,
       operatorAddress,
-      options,
+      { ...options, channel: QuoteChannel.x402 },
     );
   };
 

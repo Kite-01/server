@@ -9,28 +9,27 @@ import {
   NotFoundError,
   OperatorTransactionFailedError,
 } from "../shared/errors";
-import { encodeFunctionData, erc20Abi, type Address } from "viem";
-import { db, dbWithTransaction, type Transaction } from "../db";
-import { chain, deposit, operatorForward, token } from "../db/schema";
-import { and, eq, inArray, lt } from "drizzle-orm";
 import {
   getNearActor,
   getOnchainActor,
   getStellarActor,
   getGnoActor,
 } from "../shared/onchainActor";
+import { encodeFunctionData, erc20Abi, type Address } from "viem";
 import { Address as StellarAddress, nativeToScVal } from "@stellar/stellar-sdk";
+import { db, dbWithTransaction, type Transaction } from "../db";
+import { chain, deposit, operatorForward, token } from "../db/schema";
 import { StellarSimulationError } from "../sdks/StellarActor";
-import { GnoCallError } from "../sdks/GnoActor";
-import { NearNativeToken } from "../shared/nearAccount";
 import { type NearFunctionCall } from "../sdks/NearActor";
-
-const NearFtGas = 30_000_000_000_000n;
-
+import { and, eq, inArray, lt } from "drizzle-orm";
+import { NearNativeToken } from "../shared/nearAccount";
+import { GnoCallError } from "../sdks/GnoActor";
 import { Scheduler } from "../shared/scheduler";
 import { KvService } from "./Kv.service";
 import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
+
+const NearFtGas = 30_000_000_000_000n;
 
 export class OperatorForwardService {
   private markSent = async (forwardId: string, blockchainHash: string) => {

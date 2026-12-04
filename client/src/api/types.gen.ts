@@ -11,7 +11,9 @@ export type App = {
   websiteUrl: string | null;
   termsOfServiceUrl: string | null;
   privacyPolicyUrl: string | null;
-  payoutAsset: string | null;
+  x402Enabled: boolean;
+  x402Chains: Array<string>;
+  payoutChainId: string | null;
   payoutAddress: string | null;
   deletedAt: string | null;
   createdAt: string;
@@ -28,6 +30,9 @@ export type AppPage = {
 export type AppChain = {
   chainId: string;
   address: string;
+  x402Allowed: boolean;
+  x402Enabled: boolean;
+  CCTPPayout: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -72,9 +77,10 @@ export type ChainConfig = {
   kiteFactoryAddress: string;
   usdPeggedTokenId: string;
   settlementTokenId: string;
-  onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
-  gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
+  onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
+  gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
   maxGasPrice: string | null;
+  x402Enabled: boolean;
   createdAt: string;
   updatedAt: string;
   settlementToken: Token;
@@ -89,6 +95,16 @@ export type ChainWithConfig = {
   createdAt: string;
   updatedAt: string;
   config: ChainConfig | null;
+  status: 'Live' | 'Deactivated' | 'Deleted';
+  cctp: {
+    domain: number;
+    tokenMessenger: string;
+    messageTransmitter: string;
+    usdc: string;
+    forwarder?: string;
+  } | null;
+  CCTPPayout: boolean;
+  noPayoutReason: 'NoPayoutSet' | 'NoCctpRoute' | 'SettlementTokenNotUsdc';
 };
 
 export type ChainWithConfigList = Array<ChainWithConfig>;
@@ -100,6 +116,7 @@ export type ConfiguredChain = {
   icon: string;
   settlementToken: Token;
   usdPeggedToken: Token;
+  CCTPPayout: boolean;
 };
 
 export type ConfiguredChainList = {
@@ -123,6 +140,8 @@ export type SupportedChain = {
     url: string;
   };
   confirmations: number;
+  CCTPPayout: boolean;
+  cctpDomain: number | null;
 };
 
 export type SupportedChainList = Array<SupportedChain>;
@@ -137,7 +156,6 @@ export type Token = {
   version: string | null;
   icon: string | null;
   supportsEIP3009: boolean;
-  nearIntentsAssetId: string | null;
   listed: boolean;
   deletedAt: string | null;
   createdAt: string;
@@ -154,7 +172,6 @@ export type TokenWithChain = {
   version: string | null;
   icon: string | null;
   supportsEIP3009: boolean;
-  nearIntentsAssetId: string | null;
   listed: boolean;
   deletedAt: string | null;
   createdAt: string;
@@ -304,6 +321,7 @@ export type Quote = {
   meta: {
     [key: string]: unknown;
   } | null;
+  channel: 'checkout' | 'x402';
   expiresAt: string;
   createdAt: string;
   updatedAt: string;
@@ -339,6 +357,7 @@ export type QuoteDetails = {
   meta: {
     [key: string]: unknown;
   } | null;
+  channel: 'checkout' | 'x402';
   expiresAt: string;
   createdAt: string;
   updatedAt: string;
@@ -362,6 +381,8 @@ export type Transfer = {
   appId: string;
   quoteId: string;
   settlementRecipient: string;
+  settlement: 'Payout' | 'Local';
+  settlementReason: 'NoPayoutSet' | 'NoCctpRoute' | 'SettlementTokenNotUsdc';
   minAmountOut: string;
   refundAddress: string;
   payinAddress: string;
@@ -382,6 +403,15 @@ export type Transfer = {
     routerAddress: string;
     poolFeeTier: number;
     implementation: string;
+    cctp?: {
+      tokenMessenger: string;
+      destinationDomain: number;
+      mintRecipient: string;
+      destinationCaller: string;
+      hookData: string;
+      maxFee: string;
+      minFinalityThreshold: number;
+    };
   } | {
     id: string;
     pay_in: 'Native' | {
@@ -428,6 +458,15 @@ export type Transfer = {
       path: Array<string>;
     } | null;
     implementation: string;
+    cctp?: {
+      token_messenger: string;
+      destination_domain: number;
+      mint_recipient: string;
+      destination_caller: string;
+      hook_data: string;
+      max_fee: string;
+      min_finality_threshold: number;
+    } | null;
   } | {
     id: string;
     token: string;
@@ -449,6 +488,7 @@ export type Transfer = {
   x402Payer: string | null;
   x402AuthorizationNonce: string | null;
   x402AuthorizationHash: string | null;
+  settlementCallId: string | null;
   x402SettlementCallId: string | null;
   x402BlockchainHash: string | null;
   x402LeaseExpiresAt: string | null;
@@ -467,34 +507,21 @@ export type TransferTimelineEntry = {
 };
 
 export type Payout = {
-  transferId: string;
-  depositAddress: string;
-  destinationAsset: string;
-  destinationSymbol: string;
-  destinationChain: string;
+  status: 'Pending' | 'Burned' | 'Attested' | 'Delivered' | 'Fallback' | 'Failed';
+  destinationChainId: string;
+  destinationCaip2Id: string;
   recipient: string;
-  refundTo: string;
-  deadline: string;
-  status: 'Pending' | 'Processing' | 'Delivered' | 'Refunded' | 'Failed';
-  amountOut: string | null;
-  refundedAmount: string | null;
-  blockchainHash: string | null;
-  explorerUrl: string | null;
-  reason: string | null;
+  amount: string | null;
+  maxFee: string;
+  burnHash: string | null;
+  burnExplorerUrl: string | null;
+  destinationHash: string | null;
+  destinationExplorerUrl: string | null;
+  attested: boolean;
+  attempts: number;
+  error: string | null;
   createdAt: string;
   updatedAt: string;
-};
-
-export type PayoutToken = {
-  assetId: string;
-  blockchain: string;
-  symbol: string;
-  decimals: number;
-  contractAddress: string | null;
-};
-
-export type PayoutTokenList = {
-  data: Array<PayoutToken>;
 };
 
 export type TransferDetails = {
@@ -502,6 +529,8 @@ export type TransferDetails = {
   appId: string;
   quoteId: string;
   settlementRecipient: string;
+  settlement: 'Payout' | 'Local';
+  settlementReason: 'NoPayoutSet' | 'NoCctpRoute' | 'SettlementTokenNotUsdc';
   minAmountOut: string;
   refundAddress: string;
   payinAddress: string;
@@ -522,6 +551,15 @@ export type TransferDetails = {
     routerAddress: string;
     poolFeeTier: number;
     implementation: string;
+    cctp?: {
+      tokenMessenger: string;
+      destinationDomain: number;
+      mintRecipient: string;
+      destinationCaller: string;
+      hookData: string;
+      maxFee: string;
+      minFinalityThreshold: number;
+    };
   } | {
     id: string;
     pay_in: 'Native' | {
@@ -568,6 +606,15 @@ export type TransferDetails = {
       path: Array<string>;
     } | null;
     implementation: string;
+    cctp?: {
+      token_messenger: string;
+      destination_domain: number;
+      mint_recipient: string;
+      destination_caller: string;
+      hook_data: string;
+      max_fee: string;
+      min_finality_threshold: number;
+    } | null;
   } | {
     id: string;
     token: string;
@@ -589,6 +636,7 @@ export type TransferDetails = {
   x402Payer: string | null;
   x402AuthorizationNonce: string | null;
   x402AuthorizationHash: string | null;
+  settlementCallId: string | null;
   x402SettlementCallId: string | null;
   x402BlockchainHash: string | null;
   x402LeaseExpiresAt: string | null;
@@ -597,8 +645,8 @@ export type TransferDetails = {
   createdAt: string;
   updatedAt: string;
   timeline: Array<TransferTimelineEntry>;
-  payout: Payout | null;
   quote: QuoteDetails;
+  payout: Payout | null;
 };
 
 export type TransferListItem = {
@@ -606,6 +654,8 @@ export type TransferListItem = {
   appId: string;
   quoteId: string;
   settlementRecipient: string;
+  settlement: 'Payout' | 'Local';
+  settlementReason: 'NoPayoutSet' | 'NoCctpRoute' | 'SettlementTokenNotUsdc';
   minAmountOut: string;
   refundAddress: string;
   payinAddress: string;
@@ -626,6 +676,15 @@ export type TransferListItem = {
     routerAddress: string;
     poolFeeTier: number;
     implementation: string;
+    cctp?: {
+      tokenMessenger: string;
+      destinationDomain: number;
+      mintRecipient: string;
+      destinationCaller: string;
+      hookData: string;
+      maxFee: string;
+      minFinalityThreshold: number;
+    };
   } | {
     id: string;
     pay_in: 'Native' | {
@@ -672,6 +731,15 @@ export type TransferListItem = {
       path: Array<string>;
     } | null;
     implementation: string;
+    cctp?: {
+      token_messenger: string;
+      destination_domain: number;
+      mint_recipient: string;
+      destination_caller: string;
+      hook_data: string;
+      max_fee: string;
+      min_finality_threshold: number;
+    } | null;
   } | {
     id: string;
     token: string;
@@ -693,6 +761,7 @@ export type TransferListItem = {
   x402Payer: string | null;
   x402AuthorizationNonce: string | null;
   x402AuthorizationHash: string | null;
+  settlementCallId: string | null;
   x402SettlementCallId: string | null;
   x402BlockchainHash: string | null;
   x402LeaseExpiresAt: string | null;
@@ -701,8 +770,8 @@ export type TransferListItem = {
   createdAt: string;
   updatedAt: string;
   timeline: Array<TransferTimelineEntry>;
-  payout: Payout | null;
   quote: QuoteDetails;
+  payout: Payout | null;
   app: {
     id: string;
     icon: string | null;
@@ -722,6 +791,8 @@ export type CreatedTransfer = {
   appId: string;
   quoteId: string;
   settlementRecipient: string;
+  settlement: 'Payout' | 'Local';
+  settlementReason: 'NoPayoutSet' | 'NoCctpRoute' | 'SettlementTokenNotUsdc';
   minAmountOut: string;
   refundAddress: string;
   payinAddress: string;
@@ -742,6 +813,15 @@ export type CreatedTransfer = {
     routerAddress: string;
     poolFeeTier: number;
     implementation: string;
+    cctp?: {
+      tokenMessenger: string;
+      destinationDomain: number;
+      mintRecipient: string;
+      destinationCaller: string;
+      hookData: string;
+      maxFee: string;
+      minFinalityThreshold: number;
+    };
   } | {
     id: string;
     pay_in: 'Native' | {
@@ -788,6 +868,15 @@ export type CreatedTransfer = {
       path: Array<string>;
     } | null;
     implementation: string;
+    cctp?: {
+      token_messenger: string;
+      destination_domain: number;
+      mint_recipient: string;
+      destination_caller: string;
+      hook_data: string;
+      max_fee: string;
+      min_finality_threshold: number;
+    } | null;
   } | {
     id: string;
     token: string;
@@ -809,6 +898,7 @@ export type CreatedTransfer = {
   x402Payer: string | null;
   x402AuthorizationNonce: string | null;
   x402AuthorizationHash: string | null;
+  settlementCallId: string | null;
   x402SettlementCallId: string | null;
   x402BlockchainHash: string | null;
   x402LeaseExpiresAt: string | null;
@@ -827,10 +917,10 @@ export type CreatedTransfer = {
 
 export type Webhook = {
   id: string;
-  appId: string;
+  appId: string | null;
   url: string;
   label: string;
-  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund'>;
+  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
   signingKeyHint: string;
   maxRetries: number;
   retryIntervalInSeconds: number;
@@ -849,10 +939,10 @@ export type WebhookPage = {
 
 export type CreatedWebhook = {
   id: string;
-  appId: string;
+  appId: string | null;
   url: string;
   label: string;
-  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund'>;
+  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
   signingKeyHint: string;
   maxRetries: number;
   retryIntervalInSeconds: number;
@@ -891,8 +981,8 @@ export type WebhookDeliveryPage = {
 export type Event = {
   id: string;
   sourceId: string | null;
-  appId: string;
-  category: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund';
+  appId: string | null;
+  category: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout';
   previousCategoryStatus: string | null;
   currentCategoryStatus: string;
   data: unknown;
@@ -917,11 +1007,11 @@ export type KvEntry = {
 export type KvEntryList = Array<KvEntry>;
 
 export type ProviderStatus = {
-  provider: 'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents';
-  action: 'GasSponsor' | 'OnchainNotifier' | 'Payout';
+  provider: 'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet';
+  action: 'GasSponsor' | 'OnchainNotifier';
   configured: boolean;
   keys: Array<{
-    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | 'NearIntentsApiKey';
+    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey';
     type: 'String' | 'SecureString';
     required: boolean;
     set: boolean;
@@ -947,6 +1037,19 @@ export type SystemInfo = {
     explorerUrl: string | null;
   }>;
 };
+
+export type OperatorGas = {
+  chainId: string;
+  caip2Id: string;
+  address: string;
+  balance: string | null;
+  symbol: string;
+  decimals: number;
+  sponsored: boolean;
+  low: boolean;
+};
+
+export type OperatorGasList = Array<OperatorGas>;
 
 export type Stats = {
   from: string;
@@ -1177,7 +1280,7 @@ export type AppsUpdateData = {
     websiteUrl?: string | null;
     termsOfServiceUrl?: string | null;
     privacyPolicyUrl?: string | null;
-    payoutAsset?: string | null;
+    payoutChainId?: string | null;
     payoutAddress?: string | null;
   };
   path?: never;
@@ -1201,7 +1304,7 @@ export type AppsCreateData = {
     websiteUrl?: string | null;
     termsOfServiceUrl?: string | null;
     privacyPolicyUrl?: string | null;
-    payoutAsset?: string | null;
+    payoutChainId?: string | null;
     payoutAddress?: string | null;
   };
   path?: never;
@@ -1252,6 +1355,26 @@ export type AppsRemoveChainResponses = {
 
 export type AppsRemoveChainResponse = AppsRemoveChainResponses[keyof AppsRemoveChainResponses];
 
+export type AppsUpdateChainData = {
+  body: {
+    x402Enabled: boolean;
+  };
+  path: {
+    chainId: string;
+  };
+  query?: never;
+  url: '/api/apps/chains/{chainId}';
+};
+
+export type AppsUpdateChainResponses = {
+  /**
+   * Response for status 200
+   */
+  200: AppChain;
+};
+
+export type AppsUpdateChainResponse = AppsUpdateChainResponses[keyof AppsUpdateChainResponses];
+
 export type AppsSetChainData = {
   body: {
     address: string;
@@ -1271,6 +1394,64 @@ export type AppsSetChainResponses = {
 };
 
 export type AppsSetChainResponse = AppsSetChainResponses[keyof AppsSetChainResponses];
+
+export type AppsSetX402Data = {
+  body: {
+    enabled: boolean;
+  };
+  path: {
+    appId: string;
+  };
+  query?: never;
+  url: '/api/apps/{appId}/x402';
+};
+
+export type AppsSetX402Responses = {
+  /**
+   * Response for status 200
+   */
+  200: App;
+};
+
+export type AppsSetX402Response = AppsSetX402Responses[keyof AppsSetX402Responses];
+
+export type AppsDisallowX402ChainData = {
+  body?: never;
+  path: {
+    appId: string;
+    chainId: string;
+  };
+  query?: never;
+  url: '/api/apps/{appId}/x402/chains/{chainId}';
+};
+
+export type AppsDisallowX402ChainResponses = {
+  /**
+   * Response for status 200
+   */
+  200: App;
+};
+
+export type AppsDisallowX402ChainResponse = AppsDisallowX402ChainResponses[keyof AppsDisallowX402ChainResponses];
+
+export type AppsAllowX402ChainData = {
+  body?: never;
+  path: {
+    appId: string;
+    chainId: string;
+  };
+  query?: never;
+  url: '/api/apps/{appId}/x402/chains/{chainId}';
+};
+
+export type AppsAllowX402ChainResponses = {
+  /**
+   * Response for status 200
+   */
+  200: App;
+};
+
+export type AppsAllowX402ChainResponse = AppsAllowX402ChainResponses[keyof AppsAllowX402ChainResponses];
 
 export type ApiKeysListData = {
   body?: never;
@@ -1473,7 +1654,8 @@ export type ChainsDeleteResponse = ChainsDeleteResponses[keyof ChainsDeleteRespo
 
 export type ChainsUpdateData = {
   body: {
-    isActive: boolean;
+    isActive?: boolean;
+    x402Enabled?: boolean;
   };
   path: {
     id: string;
@@ -1498,9 +1680,10 @@ export type ChainsConfigureData = {
     kiteFactoryAddress: string;
     usdPeggedTokenId: string;
     settlementTokenId: string;
-    onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
-    gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
+    onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
+    gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
     maxGasPrice?: string | null;
+    x402Enabled?: boolean;
   };
   path: {
     id: string;
@@ -1536,22 +1719,6 @@ export type TokensGetByAddressResponses = {
 };
 
 export type TokensGetByAddressResponse = TokensGetByAddressResponses[keyof TokensGetByAddressResponses];
-
-export type TokensListPayoutsData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/api/tokens/payouts';
-};
-
-export type TokensListPayoutsResponses = {
-  /**
-   * Response for status 200
-   */
-  200: PayoutTokenList;
-};
-
-export type TokensListPayoutsResponse = TokensListPayoutsResponses[keyof TokensListPayoutsResponses];
 
 export type TokensListData = {
   body?: never;
@@ -1856,6 +2023,10 @@ export type FeesCreateData = {
           _in?: Array<string>;
         };
       };
+      channel?: {
+        _eq?: 'checkout' | 'x402';
+        _in?: Array<'checkout' | 'x402'>;
+      };
       sourceAmount?: {
         _eq?: string;
         _gt?: string;
@@ -1942,6 +2113,10 @@ export type FeesUpdateData = {
           _in?: Array<string>;
         };
       };
+      channel?: {
+        _eq?: 'checkout' | 'x402';
+        _in?: Array<'checkout' | 'x402'>;
+      };
       sourceAmount?: {
         _eq?: string;
         _gt?: string;
@@ -2025,7 +2200,7 @@ export type KvSetData = {
     value: string | null;
   };
   path: {
-    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | 'NearIntentsApiKey' | string;
+    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | string;
   };
   query?: never;
   url: '/api/kv/{key}';
@@ -2056,6 +2231,22 @@ export type OverviewInfoResponses = {
 
 export type OverviewInfoResponse = OverviewInfoResponses[keyof OverviewInfoResponses];
 
+export type OverviewGasData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/overview/gas';
+};
+
+export type OverviewGasResponses = {
+  /**
+   * Response for status 200
+   */
+  200: OperatorGasList;
+};
+
+export type OverviewGasResponse = OverviewGasResponses[keyof OverviewGasResponses];
+
 export type OverviewStatsData = {
   body?: never;
   path?: never;
@@ -2081,7 +2272,8 @@ export type OverviewEventsData = {
   body?: never;
   path?: never;
   query?: {
-    category?: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund';
+    category?: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout';
+    system?: boolean;
     page?: string | number;
     pageSize?: string | number;
   };
@@ -2353,6 +2545,7 @@ export type QuotesListData = {
   query?: {
     customerId?: string;
     paymentLinkId?: string;
+    channel?: 'checkout' | 'x402';
     q?: string;
     page?: string | number;
     pageSize?: string | number;
@@ -2381,6 +2574,7 @@ export type QuotesCreateData = {
     meta?: {
       [key: string]: unknown;
     };
+    channel?: 'checkout' | 'x402';
   };
   path?: never;
   query?: never;
@@ -2490,6 +2684,24 @@ export type TransfersGetResponses = {
 
 export type TransfersGetResponse = TransfersGetResponses[keyof TransfersGetResponses];
 
+export type TransfersRetryPayoutData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/transfers/{id}/payout/retry';
+};
+
+export type TransfersRetryPayoutResponses = {
+  /**
+   * Response for status 200
+   */
+  200: Payout;
+};
+
+export type TransfersRetryPayoutResponse = TransfersRetryPayoutResponses[keyof TransfersRetryPayoutResponses];
+
 export type TransfersRefundData = {
   body: {
     useGasSponsor?: boolean;
@@ -2582,7 +2794,7 @@ export type WebhooksCreateData = {
   body: {
     url: string;
     label: string;
-    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund'>;
+    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
     maxRetries?: string | number;
     retryIntervalInSeconds?: string | number;
     timeoutInSeconds?: string | number;
@@ -2600,6 +2812,113 @@ export type WebhooksCreateResponses = {
 };
 
 export type WebhooksCreateResponse = WebhooksCreateResponses[keyof WebhooksCreateResponses];
+
+export type WebhooksListSystemData = {
+  body?: never;
+  path?: never;
+  query?: {
+    q?: string;
+    page?: string | number;
+    pageSize?: string | number;
+  };
+  url: '/api/webhooks/system';
+};
+
+export type WebhooksListSystemResponses = {
+  /**
+   * Response for status 200
+   */
+  200: WebhookPage;
+};
+
+export type WebhooksListSystemResponse = WebhooksListSystemResponses[keyof WebhooksListSystemResponses];
+
+export type WebhooksCreateSystemData = {
+  body: {
+    url: string;
+    label: string;
+    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
+    maxRetries?: string | number;
+    retryIntervalInSeconds?: string | number;
+    timeoutInSeconds?: string | number;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/webhooks/system';
+};
+
+export type WebhooksCreateSystemResponses = {
+  /**
+   * Response for status 201
+   */
+  201: CreatedWebhook;
+};
+
+export type WebhooksCreateSystemResponse = WebhooksCreateSystemResponses[keyof WebhooksCreateSystemResponses];
+
+export type WebhooksDeleteSystemData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/webhooks/system/{id}';
+};
+
+export type WebhooksDeleteSystemResponses = {
+  /**
+   * Response for status 200
+   */
+  200: Webhook;
+};
+
+export type WebhooksDeleteSystemResponse = WebhooksDeleteSystemResponses[keyof WebhooksDeleteSystemResponses];
+
+export type WebhooksUpdateSystemData = {
+  body: {
+    url?: string;
+    label?: string;
+    categories?: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
+    maxRetries?: string | number;
+    retryIntervalInSeconds?: string | number;
+    timeoutInSeconds?: string | number;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/webhooks/system/{id}';
+};
+
+export type WebhooksUpdateSystemResponses = {
+  /**
+   * Response for status 200
+   */
+  200: Webhook;
+};
+
+export type WebhooksUpdateSystemResponse = WebhooksUpdateSystemResponses[keyof WebhooksUpdateSystemResponses];
+
+export type WebhooksListSystemDeliveriesData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: {
+    page?: string | number;
+    pageSize?: string | number;
+  };
+  url: '/api/webhooks/system/{id}/deliveries';
+};
+
+export type WebhooksListSystemDeliveriesResponses = {
+  /**
+   * Response for status 200
+   */
+  200: WebhookDeliveryPage;
+};
+
+export type WebhooksListSystemDeliveriesResponse = WebhooksListSystemDeliveriesResponses[keyof WebhooksListSystemDeliveriesResponses];
 
 export type WebhooksListDeliveriesData = {
   body?: never;

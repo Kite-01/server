@@ -31,7 +31,7 @@ import {
 import type { Stats, SupportedChain } from "@/api/types.gen";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
-import { StatusBadge } from "@/components/status-badge";
+import { TransferStatusBadge } from "@/components/payout-steps";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -58,6 +58,7 @@ import { docs } from "@/lib/docs";
 import { cn } from "@/lib/utils";
 import SmartImage from "@/components/smart-image";
 import { ChainName, useSupportedChains } from "./chains";
+import { LowGasSummary } from "@/components/low-gas";
 
 type Preset = "today" | "3d" | "7d" | "1m" | "custom";
 
@@ -235,6 +236,61 @@ const RangePicker = ({
     </div>
   );
 };
+
+const TransfersHead = ({ withApp }: { withApp: boolean }) => (
+  <thead>
+    <tr>
+      <Th>Transfer</Th>
+      {withApp ? <Th>App</Th> : null}
+      <Th>Status</Th>
+      <Th>Chain</Th>
+      <Th>Customer pays</Th>
+      <Th className="text-right">Amount</Th>
+      <Th className="text-right">Created</Th>
+    </tr>
+  </thead>
+);
+
+const TransfersSkeleton = ({ withApp }: { withApp: boolean }) => (
+  <Table aria-busy="true" aria-label="Loading">
+    <TransfersHead withApp={withApp} />
+    <tbody>
+      {Array.from({ length: 6 }, (_, row) => (
+        <tr key={row}>
+          <Td>
+            <Skeleton className="h-3 w-14" />
+          </Td>
+          {withApp ? (
+            <Td>
+              <span className="flex items-center gap-2">
+                <Skeleton className="size-6 rounded-full" />
+                <Skeleton className="h-3 w-20" />
+              </span>
+            </Td>
+          ) : null}
+          <Td>
+            <Skeleton className="h-6 w-18 rounded-full" />
+          </Td>
+          <Td>
+            <span className="flex items-center gap-2">
+              <Skeleton className="size-7 rounded-full" />
+              <Skeleton className="h-3 w-24" />
+            </span>
+          </Td>
+          <Td>
+            <Skeleton className="h-3 w-20" />
+          </Td>
+          <Td>
+            <Skeleton className="ml-auto h-3 w-12" />
+          </Td>
+          <Td>
+            <Skeleton className="ml-auto h-3 w-28" />
+          </Td>
+        </tr>
+      ))}
+    </tbody>
+  </Table>
+);
 
 const LoadingList = ({ rows, avatar }: { rows: number; avatar?: boolean }) => (
   <div className="divide-y divide-line" aria-busy="true" aria-label="Loading">
@@ -727,6 +783,8 @@ export const Dashboard = () => {
         }
       />
 
+      {!appId && <LowGasSummary />}
+
       <Card className="grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 p-6 sm:p-8">
           <p className="text-[15px] text-muted">Processed volume</p>
@@ -929,7 +987,7 @@ export const Dashboard = () => {
         }
       >
         {transfers.isLoading ? (
-          <LoadingList rows={6} />
+          <TransfersSkeleton withApp={!appId} />
         ) : transfers.data?.data.length === 0 ? (
           <EmptyState
             icon={IconArrowsExchange}
@@ -952,17 +1010,7 @@ export const Dashboard = () => {
           />
         ) : (
           <Table>
-            <thead>
-              <tr>
-                <Th>Transfer</Th>
-                {!appId ? <Th>App</Th> : null}
-                <Th>Status</Th>
-                <Th>Chain</Th>
-                <Th>Customer pays</Th>
-                <Th className="text-right">Amount</Th>
-                <Th className="text-right">Created</Th>
-              </tr>
-            </thead>
+            <TransfersHead withApp={!appId} />
             <tbody>
               {transfers.data?.data.map((transfer) => (
                 <tr
@@ -987,7 +1035,10 @@ export const Dashboard = () => {
                     </Td>
                   ) : null}
                   <Td>
-                    <StatusBadge status={transfer.status} />
+                    <TransferStatusBadge
+                      status={transfer.status}
+                      payout={transfer.payout}
+                    />
                   </Td>
                   <Td>
                     <ChainName

@@ -1,4 +1,4 @@
-export const DocsUrl = "https://docs.usekite.site";
+export const DocsUrl = "https://docs.usekite.tech";
 
 export const docs = {
   home: DocsUrl,
@@ -16,7 +16,6 @@ export const docs = {
   checkout: `${DocsUrl}/payments/checkout`,
   transfers: `${DocsUrl}/payments/transfers`,
   fees: `${DocsUrl}/payments/fees`,
-  payouts: `${DocsUrl}/payments/payouts`,
   apiKeys: `${DocsUrl}/authentication/api-keys`,
   auth: `${DocsUrl}/authentication/overview`,
   webhooks: `${DocsUrl}/integrate/webhooks`,

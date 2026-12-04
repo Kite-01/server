@@ -4,6 +4,7 @@ type Caip2Id =
   | "near:mainnet"
   | "near:testnet"
   | "stellar:testnet"
+  | "stellar:pubnet"
   | "gno:onyx-1";
 
 type HttpResponse<T = unknown, H = Record<string, unknown>> = {

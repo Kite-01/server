@@ -270,11 +270,17 @@ const ChainLogo = ({
   />
 );
 
+const BetaTag = () => (
+  <Badge variant="pending" className="shrink-0 px-2 py-0.5 text-[10px]">
+    Beta
+  </Badge>
+);
+
 const ChainLabel = ({ chain }: { chain: CheckoutChain }) => (
   <span className="inline-flex min-w-0 items-center gap-2">
     <ChainLogo chain={chain} />
     <span className="truncate">{chain.name}</span>
-    {chain.testnet}
+    {chain.beta && <BetaTag />}
   </span>
 );
 
@@ -537,14 +543,7 @@ const ChainSwitcher = ({
               <ChainLogo chain={chain} className="size-6" />
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 <span className="truncate">{chain.name}</span>
-                {chain.beta && (
-                  <Badge
-                    variant={"pending"}
-                    className="shrink-0 px-2 py-0.5 text-[10px]"
-                  >
-                    Beta
-                  </Badge>
-                )}
+                {chain.beta && <BetaTag />}
               </span>
               <IconCheck
                 className={cn("size-4", chain.id !== value && "invisible")}
@@ -631,7 +630,7 @@ const Footer = ({
   >
     {/* Required attribution: keep this notice and its link, see NOTICE.md (AGPL-3.0 section 7(b)). */}
     <a
-      href="https://usekite.site"
+      href="https://usekite.tech"
       target="_blank"
       rel="noreferrer"
       className="flex items-center gap-1 transition-colors hover:text-ink"
@@ -1986,9 +1985,7 @@ const PayFlow = () => {
             <Row label="Wallet">
               {"icon" in wallet && wallet.icon ? (
                 <img src={wallet.icon} alt="" className="size-5 rounded-md" />
-              ) : (
-                <IconWallet className="size-4 text-muted" />
-              )}
+              ) : null}
 
               <span className="text-[13px]">{shortAddress(account)}</span>
             </Row>

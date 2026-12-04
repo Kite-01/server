@@ -1,5 +1,6 @@
 import { Digits, ChainAddress, t, Uuid, UuidIdParams } from "../schema";
 import { getChain, getSupportedChains } from "../../shared/chains";
+import { CCTPPayout, CCTPRoute } from "../../shared/cctp";
 import { ChainService } from "../../services/Chain.service";
 import { HttpError } from "../../shared/errors";
 import { Provider } from "../../shared/constants";
@@ -32,6 +33,10 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
                   icon: getChain(chain.caip2Id).icon,
                   settlementToken: chain.config.settlementToken,
                   usdPeggedToken: chain.config.usdPeggedToken,
+                  CCTPPayout: CCTPPayout(
+                    chain.caip2Id,
+                    chain.config.settlementToken.address,
+                  ),
                 },
               ]
             : [],
@@ -49,18 +54,22 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
       },
     },
   )
-  .get("/chains/full", () => chainService.getChains(), {
-    response: {
-      200: "ChainWithConfigList",
+  .get(
+    "/chains/full",
+    async () => (await chainService.getChains()).map(chainService.withStatus),
+    {
+      response: {
+        200: "ChainWithConfigList",
+      },
+      beforeHandle: Auth.access({ root: true }),
+      detail: {
+        operationId: "chains.listFull",
+        security: [{ rootKey: [] }],
+        tags: ["Chains"],
+        summary: "List chains (with full metadata)",
+      },
     },
-    beforeHandle: Auth.access({ root: true }),
-    detail: {
-      operationId: "chains.listFull",
-      security: [{ rootKey: [] }],
-      tags: ["Chains"],
-      summary: "List chains (with full metadata)",
-    },
-  })
+  )
   .get(
     "/chains/supported",
     () => {
@@ -74,6 +83,8 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
         nativeCurrency: chain.nativeCurrency,
         blockExplorer: chain.blockExplorer,
         confirmations: chain.confirmations,
+        CCTPPayout: CCTPPayout(chain.caip2Id),
+        cctpDomain: CCTPRoute(chain.caip2Id)?.domain ?? null,
       }));
     },
     {
@@ -122,10 +133,21 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
   .patch(
     "/chains/:id",
     async ({ params, body }) => {
-      const chain = await chainService.updateChainActiveStatus(
-        params.id,
-        body.isActive,
-      );
+      const found = await chainService.getChainById(params.id);
+      if (!found) throw new HttpError(404, "NotFound", "Chain not found");
+
+      const { config: _config, ...current } = found;
+
+      if (body.x402Enabled !== undefined)
+        await chainService.setChainX402(params.id, body.x402Enabled);
+
+      const chain =
+        body.isActive === undefined
+          ? current
+          : await chainService.updateChainActiveStatus(
+              params.id,
+              body.isActive,
+            );
 
       if (!chain) throw new HttpError(404, "NotFound", "Chain not found");
       return chain;
@@ -133,7 +155,10 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
     {
       params: UuidIdParams,
       parse: "json",
-      body: t.Object({ isActive: t.Boolean() }),
+      body: t.Object({
+        isActive: t.Optional(t.Boolean()),
+        x402Enabled: t.Optional(t.Boolean()),
+      }),
       response: {
         200: "Chain",
       },
@@ -142,7 +167,7 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
         operationId: "chains.update",
         security: [{ rootKey: [] }],
         tags: ["Chains"],
-        summary: "Update chain active status",
+        summary: "Turn a chain on or off, or its x402",
       },
     },
   )
@@ -160,7 +185,7 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
 
       const chain = await chainService.getChainById(params.id);
       if (!chain) throw new HttpError(404, "NotFound", "Chain not found");
-      return chain;
+      return chainService.withStatus(chain);
     },
     {
       params: UuidIdParams,
@@ -188,6 +213,7 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
         onchainNotifierProviders: Providers,
         gasSponsorProviders: Providers,
         maxGasPrice: t.Optional(t.Union([Digits, t.Null()])),
+        x402Enabled: t.Optional(t.Boolean()),
       }),
       response: {
         200: "ChainWithConfig",

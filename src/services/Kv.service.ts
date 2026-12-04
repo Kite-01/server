@@ -146,8 +146,6 @@ export class KvService {
       .where(or(...dependents.map((prefix) => like(kv.key, `${prefix}:%`))));
   };
 
-  // Serialises work on a key across processes, for values that can't be
-  // created twice, such as a provider webhook.
   withLock = <T>(key: KvKey, task: () => Promise<T>) => {
     return db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);

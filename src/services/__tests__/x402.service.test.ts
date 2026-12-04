@@ -1,3 +1,5 @@
+import { enableX402 } from "../../test/factories";
+import { QuoteChannel } from "../../shared/constants";
 import {
   encodeAbiParameters,
   encodeEventTopics,
@@ -35,7 +37,13 @@ import {
   QuoteExpiredError,
 } from "../../shared/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { chainConfig, quote, transfer } from "../../db/schema";
+import {
+  app,
+  appX402Chain,
+  chainConfig,
+  quote,
+  transfer,
+} from "../../db/schema";
 import { TransferStatus } from "../../shared/constants";
 import { ChainService } from "../Chain.service";
 import { x402Service } from "../x402.service";
@@ -184,6 +192,7 @@ describe("x402Service", () => {
     chainId = configured.chain.id;
     usdcId = configured.usdc.id;
     await acceptChain(appId, chainId);
+    await enableX402(appId, chainId);
   });
 
   const open = async (
@@ -192,6 +201,7 @@ describe("x402Service", () => {
     } = {},
   ) => {
     const q = await createQuoteRow({
+      channel: QuoteChannel.x402,
       appId,
       chainId,
       sourceTokenId: usdcId,
@@ -352,6 +362,7 @@ describe("x402Service", () => {
       vi.spyOn(kite, "simulateFactoryCall").mockResolvedValue({ ok: true });
       vi.spyOn(kite, "getImplementation").mockResolvedValue(IMPLEMENTATION);
       const q = await createQuoteRow({
+        channel: QuoteChannel.x402,
         appId,
         chainId,
         sourceTokenId: usdcId,
@@ -365,6 +376,35 @@ describe("x402Service", () => {
         status: TransferStatus.AwaitingDeposit,
       });
     });
+  });
+
+  describe("x402 switched off after the transfer opened", () => {
+    it.each([
+      [
+        "the app",
+        () => db.update(app).set({ x402Enabled: false }),
+        "x402 isn't enabled for this app",
+      ],
+      [
+        "the chain from its allowed list",
+        () => db.delete(appX402Chain),
+        "This app isn't allowed to accept x402 on Base",
+      ],
+    ])(
+      "stops the settlement before broadcasting when the root key turns off %s",
+      async (_, switchOff, message) => {
+        const row = await open();
+        const requirements = requirementsFor(row);
+        const payload = payloadFor(requirements);
+        await switchOff();
+
+        await expect(
+          service.settle(appId, payload as never, requirements as never),
+        ).rejects.toThrow(message);
+        expect(facilitator.settle).not.toHaveBeenCalled();
+        expect((await reload(row.id)).x402AuthorizationNonce).toBeNull();
+      },
+    );
   });
 
   describe("verify", () => {

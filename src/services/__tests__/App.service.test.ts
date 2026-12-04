@@ -3,23 +3,17 @@ import {
   createChain,
   createConfiguredChain,
 } from "../../test/factories";
-import {
-  fakeNearActor,
-  fakeStellarActor,
-  nearIntentsMock,
-  resetMocks,
-} from "../../test/mocks";
+import { fakeNearActor, fakeStellarActor, resetMocks } from "../../test/mocks";
 import {
   STELLAR_SHOP,
   STELLAR_USDC,
   setupStellarChain,
 } from "../../test/stellar";
 import { beforeEach, describe, expect, it } from "vitest";
-import { NotFoundError, SdkRequestError } from "../../shared/errors";
+import { NotFoundError } from "../../shared/errors";
 import { setupNearChain } from "../../test/near";
 import { ChainService } from "../Chain.service";
 import { AppService } from "../App.service";
-import { Provider } from "../../shared/constants";
 import { env } from "../../shared/env";
 
 const service = new AppService();
@@ -172,95 +166,6 @@ describe("AppService", () => {
       await new ChainService().deleteChain(chainId);
 
       expect(await service.getChains(appId)).toEqual([]);
-    });
-  });
-
-  describe("payout destination", () => {
-    const NEAR_USDC = "nep141:usdc.near";
-
-    beforeEach(() => {
-      nearIntentsMock.getTokens.mockResolvedValue([
-        { assetId: NEAR_USDC, blockchain: "near", symbol: "USDC", decimals: 6 },
-      ]);
-      nearIntentsMock.quote.mockResolvedValue({ quote: {} });
-    });
-
-    it("checks the destination with a trial quote that moves nothing", async () => {
-      const created = await service.createApp({
-        name: "Shop",
-        payoutAsset: NEAR_USDC,
-        payoutAddress: "shop.near",
-      });
-
-      expect(created).toMatchObject({
-        payoutAsset: NEAR_USDC,
-        payoutAddress: "shop.near",
-      });
-      expect(nearIntentsMock.quote).toHaveBeenCalledWith(
-        expect.objectContaining({
-          dry: true,
-          destinationAsset: NEAR_USDC,
-          recipient: "shop.near",
-          recipientType: "DESTINATION_CHAIN",
-        }),
-        expect.anything(),
-      );
-    });
-
-    it("needs both the token and the address, and keeps them on other changes", async () => {
-      const created = await service.createApp({ name: "Shop" });
-
-      await expect(
-        service.updateApp(created.id, { payoutAsset: NEAR_USDC }),
-      ).rejects.toThrow(
-        "Set both the payout token and the payout address, or neither",
-      );
-
-      await service.updateApp(created.id, {
-        payoutAsset: NEAR_USDC,
-        payoutAddress: "shop.near",
-      });
-      const renamed = await service.updateApp(created.id, { name: "Renamed" });
-      expect(renamed).toMatchObject({
-        payoutAsset: NEAR_USDC,
-        payoutAddress: "shop.near",
-      });
-
-      nearIntentsMock.quote.mockClear();
-      const cleared = await service.updateApp(created.id, {
-        payoutAsset: null,
-        payoutAddress: null,
-      });
-      expect(cleared).toMatchObject({ payoutAsset: null, payoutAddress: null });
-      expect(nearIntentsMock.quote).not.toHaveBeenCalled();
-    });
-
-    it("refuses a token NEAR Intents doesn't list, or an address it rejects", async () => {
-      await expect(
-        service.createApp({
-          name: "Shop",
-          payoutAsset: "nep141:nope.near",
-          payoutAddress: "shop.near",
-        }),
-      ).rejects.toThrow("NEAR Intents doesn't support this payout token");
-
-      nearIntentsMock.quote.mockRejectedValue(
-        new SdkRequestError(
-          Provider.NearIntents,
-          "/quote",
-          { isOk: false, statusCode: 400, data: {} },
-          "recipient is not valid",
-        ),
-      );
-      await expect(
-        service.createApp({
-          name: "Shop",
-          payoutAsset: NEAR_USDC,
-          payoutAddress: "not an account",
-        }),
-      ).rejects.toThrow(
-        "NEAR Intents rejected the payout destination: recipient is not valid",
-      );
     });
   });
 

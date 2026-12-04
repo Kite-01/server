@@ -1,9 +1,14 @@
 import { useState, type FormEvent } from "react";
 import {
+  webhooksCreateSystemMutation,
   webhooksDeleteMutation,
+  webhooksDeleteSystemMutation,
   webhooksListDeliveriesOptions,
   webhooksListOptions,
+  webhooksListSystemDeliveriesOptions,
+  webhooksListSystemOptions,
   webhooksCreateMutation,
+  webhooksUpdateSystemMutation,
 } from "@/api/@tanstack/react-query.gen";
 import type { Webhook } from "@/api/types.gen";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -20,39 +25,61 @@ import { formatDateTime, shortId } from "@/lib/format";
 import { useAppHeaders, useMutate } from "@/lib/queries";
 import {
   IconListDetails,
+  IconPencil,
   IconSend,
+  IconSettings2,
   IconTrash,
   IconWebhook,
 } from "@tabler/icons-react";
 import None from "@/components/none";
+import { cn } from "@/lib/utils";
 
 type Category = Webhook["categories"][number];
 
-const categories = (
-  ["Transfer", "Deposit", "Recovery", "ExcessRefund"] satisfies Category[]
-).map((value) => ({
-  value,
-  label: value,
-}));
+const toOptions = (values: Category[]) =>
+  values.map((value) => ({ value, label: value }));
+
+// System webhooks belong to no app and hear about the whole server
+const appCategories = toOptions([
+  "Transfer",
+  "Deposit",
+  "Recovery",
+  "ExcessRefund",
+  "Payout",
+]);
+const systemCategories = toOptions(["Chain"]);
 
 const WebhookForm = ({
+  system = false,
+  webhook,
   onCreated,
   onClose,
 }: {
+  system?: boolean;
+  webhook?: Webhook;
   onCreated: (webhook: { label: string; signingKey: string }) => void;
   onClose: () => void;
 }) => {
   const [values, setValues] = useState({
-    label: "",
-    url: "",
-    maxRetries: "3",
-    retryIntervalInSeconds: "10",
-    timeoutInSeconds: "30",
+    label: webhook?.label ?? "",
+    url: webhook?.url ?? "",
+    maxRetries: String(webhook?.maxRetries ?? 3),
+    retryIntervalInSeconds: String(webhook?.retryIntervalInSeconds ?? 10),
+    timeoutInSeconds: String(webhook?.timeoutInSeconds ?? 30),
   });
-  const [selected, setSelected] = useState<Category[]>(["Transfer"]);
+  const [selected, setSelected] = useState<Category[]>(
+    webhook?.categories ?? [system ? "Chain" : "Transfer"],
+  );
+  const categories = system ? systemCategories : appCategories;
 
   const headers = useAppHeaders();
-  const create = useMutate(webhooksCreateMutation({ headers }));
+  const createForApp = useMutate(webhooksCreateMutation({ headers }));
+  const createSystem = useMutate(webhooksCreateSystemMutation());
+  const create = system ? createSystem : createForApp;
+  const update = useMutate(webhooksUpdateSystemMutation(), {
+    success: "Webhook updated",
+    onSuccess: onClose,
+  });
 
   const set =
     (key: keyof typeof values) => (event: { target: { value: string } }) =>
@@ -60,20 +87,21 @@ const WebhookForm = ({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    const body = {
+      label: values.label.trim(),
+      url: values.url.trim(),
+      categories: selected,
+      maxRetries: Number(values.maxRetries),
+      retryIntervalInSeconds: Number(values.retryIntervalInSeconds),
+      timeoutInSeconds: Number(values.timeoutInSeconds),
+    };
 
-    create.mutate(
-      {
-        body: {
-          label: values.label.trim(),
-          url: values.url.trim(),
-          categories: selected,
-          maxRetries: Number(values.maxRetries),
-          retryIntervalInSeconds: Number(values.retryIntervalInSeconds),
-          timeoutInSeconds: Number(values.timeoutInSeconds),
-        },
-      },
-      { onSuccess: onCreated },
-    );
+    if (webhook) {
+      update.mutate({ path: { id: webhook.id }, body });
+      return;
+    }
+
+    create.mutate({ body }, { onSuccess: onCreated });
   };
 
   return (
@@ -131,9 +159,11 @@ const WebhookForm = ({
         </Button>
         <Button
           type="submit"
-          disabled={create.isPending || selected.length === 0}
+          disabled={
+            create.isPending || update.isPending || selected.length === 0
+          }
         >
-          Create webhook
+          {webhook ? "Save" : "Create webhook"}
         </Button>
       </div>
     </form>
@@ -147,11 +177,16 @@ const Deliveries = ({ webhook }: { webhook: Webhook }) => {
     <DataTable
       allowExport={false}
       options={(query) =>
-        webhooksListDeliveriesOptions({
-          path: { id: webhook.id },
-          query,
-          headers,
-        })
+        webhook.appId === null
+          ? webhooksListSystemDeliveriesOptions({
+              path: { id: webhook.id },
+              query,
+            })
+          : webhooksListDeliveriesOptions({
+              path: { id: webhook.id },
+              query,
+              headers,
+            })
       }
       rowKey={(row) => row.id}
       empty={{
@@ -190,8 +225,9 @@ const Deliveries = ({ webhook }: { webhook: Webhook }) => {
   );
 };
 
-export const Webhooks = () => {
+const WebhookList = ({ system = false }: { system?: boolean }) => {
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Webhook | null>(null);
   const [secret, setSecret] = useState<{
     label: string;
     signingKey: string;
@@ -200,27 +236,39 @@ export const Webhooks = () => {
   const [deleting, setDeleting] = useState<Webhook | null>(null);
   const headers = useAppHeaders();
 
-  const remove = useMutate(webhooksDeleteMutation({ headers }), {
+  const removeForApp = useMutate(webhooksDeleteMutation({ headers }), {
     success: "Webhook deleted",
     onSuccess: () => setDeleting(null),
   });
+  const removeSystem = useMutate(webhooksDeleteSystemMutation(), {
+    success: "Webhook deleted",
+    onSuccess: () => setDeleting(null),
+  });
+  const remove = system ? removeSystem : removeForApp;
 
   return (
     <>
-      <PageHeader title="Webhooks" />
-
       <DataTable
-        exportName="webhooks"
-        options={(query) => webhooksListOptions({ query, headers })}
+        exportName={system ? "system-webhooks" : "webhooks"}
+        options={(query) =>
+          system
+            ? webhooksListSystemOptions({ query })
+            : webhooksListOptions({ query, headers })
+        }
         rowKey={(row) => row.id}
         searchPlaceholder="Search webhooks"
         empty={{
           icon: IconWebhook,
-          title: "No webhooks yet",
-          description:
-            "Add an endpoint to receive signed events when payments change.",
+          title: system ? "No system webhooks yet" : "No webhooks yet",
+          description: system
+            ? "Add an endpoint to receive system events"
+            : "Add an endpoint to receive signed events when payments change.",
         }}
-        toolbar={<Button onClick={() => setCreating(true)}>New webhook</Button>}
+        toolbar={
+          <Button onClick={() => setCreating(true)}>
+            {system ? "New system webhook" : "New webhook"}
+          </Button>
+        }
         columns={[
           {
             header: "Label",
@@ -277,6 +325,12 @@ export const Webhooks = () => {
                     onSelect: () => setViewing(row),
                   },
                   {
+                    label: "Edit",
+                    icon: <IconPencil className="size-4" />,
+                    hidden: !system,
+                    onSelect: () => setEditing(row),
+                  },
+                  {
                     label: "Delete",
                     icon: <IconTrash className="size-4" />,
                     danger: true,
@@ -289,14 +343,34 @@ export const Webhooks = () => {
         ]}
       />
 
-      <Dialog open={creating} onOpenChange={setCreating} title="New webhook">
+      <Dialog
+        open={creating}
+        onOpenChange={setCreating}
+        title={system ? "New system webhook" : "New webhook"}
+      >
         <WebhookForm
+          system={system}
           onClose={() => setCreating(false)}
           onCreated={(webhook) => {
             setCreating(false);
             setSecret(webhook);
           }}
         />
+      </Dialog>
+
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(open) => !open && setEditing(null)}
+        title="Edit system webhook"
+      >
+        {editing && (
+          <WebhookForm
+            system
+            webhook={editing}
+            onClose={() => setEditing(null)}
+            onCreated={() => setEditing(null)}
+          />
+        )}
       </Dialog>
 
       <Dialog
@@ -338,6 +412,42 @@ export const Webhooks = () => {
           deleting && remove.mutate({ path: { id: deleting.id } })
         }
       />
+    </>
+  );
+};
+
+export const Webhooks = () => {
+  const [tab, setTab] = useState<"app" | "system">("app");
+
+  return (
+    <>
+      <PageHeader title="Webhooks" />
+
+      <div className="mb-6 flex w-fit gap-0.5 rounded-full bg-white p-1">
+        {(
+          [
+            ["app", IconWebhook, "App"],
+            ["system", IconSettings2, "System"],
+          ] as const
+        ).map(([item, Icon, label]) => (
+          <button
+            key={item}
+            type="button"
+            onClick={() => setTab(item)}
+            className={cn(
+              "rounded-full px-3.5 py-1.5 font-medium transition-colors text-sm flex items-center gap-1.5",
+              tab === item
+                ? "bg-soft text-ink shadow-sm"
+                : "text-muted hover:text-ink",
+            )}
+          >
+            <Icon className="size-4" strokeWidth={1.5} />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <WebhookList key={tab} system={tab === "system"} />
     </>
   );
 };

@@ -30,7 +30,7 @@ export const TestnetBanner = () => {
         open={open}
         onOpenChange={setOpen}
         title="This is a testnet instance"
-        description="Kite runs here on test networks, so every token, payment and payout uses test funds with no real value."
+        description="Kite runs here on test networks, so every token and payment uses test funds with no real value."
       >
         <div className="flex justify-end gap-2">
           <Button onClick={() => setOpen(false)}>Got it</Button>

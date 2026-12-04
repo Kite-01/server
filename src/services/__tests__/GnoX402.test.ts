@@ -1,3 +1,5 @@
+import { enableX402 } from "../../test/factories";
+import { QuoteChannel } from "../../shared/constants";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -68,6 +70,7 @@ describe("x402 on Gno", () => {
     fakeGnoActor.provider.mockResolvedValue(chain);
     fakeGnoActor.getBalance.mockResolvedValue(100_000_000n);
     ({ appId, chainId, gnotId, tusdId } = await setupGnoChain());
+    await enableX402(appId, chainId);
 
     agent = await GnoWallet.fromMnemonic(agentMnemonic);
     agentAddress = await agent.getAddress();
@@ -79,6 +82,7 @@ describe("x402 on Gno", () => {
 
   const open = async (sourceTokenId = gnotId) => {
     const quote = await createGnoQuoteRow({
+      channel: QuoteChannel.x402,
       appId,
       chainId,
       sourceTokenId,

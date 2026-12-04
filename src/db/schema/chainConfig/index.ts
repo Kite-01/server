@@ -7,6 +7,7 @@ import {
   index,
   foreignKey,
   numeric,
+  boolean,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { Provider } from "../../../shared/constants";
@@ -40,6 +41,7 @@ export const chainConfig = pgTable(
       scale: 0,
       mode: "bigint",
     }),
+    x402Enabled: boolean("x402_enabled").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

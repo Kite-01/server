@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "../../db";
-import { app, quoteFee, transfer } from "../../db/schema";
+import { quoteFee, transfer } from "../../db/schema";
 import {
   GNO_CAIP2 as CAIP2,
   GNO_TUSD as TUSD,
@@ -14,12 +14,7 @@ import {
   gnoResult,
   setupGnoChain,
 } from "../../test/gno";
-import {
-  fakeGnoActor,
-  nearIntentsMock,
-  resetMocks,
-  schedulerMock,
-} from "../../test/mocks";
+import { fakeGnoActor, resetMocks, schedulerMock } from "../../test/mocks";
 import { TransferStatus } from "../../shared/constants";
 import { kiteGno, type GnoKiteTransfer } from "../../shared/kiteGnoContract";
 import { GnoCallError } from "../../sdks/GnoActor";
@@ -130,19 +125,6 @@ describe("TransferService on Gno", () => {
         /not a valid address/,
       );
       await expect(create({}, REALM)).rejects.toThrow(/not a valid address/);
-    });
-
-    it("settles to the app's Gno address when a NEAR Intents payout is set", async () => {
-      await db
-        .update(app)
-        .set({ payoutAsset: "nep141:usdc.near", payoutAddress: "shop.near" })
-        .where(eq(app.id, appId));
-
-      const created = await create();
-
-      expect(created.settlementRecipient).toBe(SHOP);
-      expect(structOf(created).recipient).toBe(SHOP);
-      expect(nearIntentsMock.quote).not.toHaveBeenCalled();
     });
   });
 

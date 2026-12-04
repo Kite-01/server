@@ -2,6 +2,7 @@ export { apiKey, apiKeyRelations } from "./apiKey";
 export { apiNonce } from "./apiNonce";
 export { app, appRelations } from "./app";
 export { appChain, appChainRelations } from "./appChain";
+export { appX402Chain, appX402ChainRelations } from "./appX402Chain";
 export { chain, chainRelations } from "./chain";
 export { chainConfig, chainConfigRelations } from "./chainConfig";
 export { customer, customerRelations } from "./customer";

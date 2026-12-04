@@ -16,10 +16,11 @@ import { RowActions } from "@/components/row-actions";
 import { SimpleTable } from "@/components/simple-table";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Input, Select } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { formatDate, shortAddress } from "@/lib/format";
 import { useMutate } from "@/lib/queries";
-import { chainName, useSupportedChains } from "./chains";
+import { chainOption, useSupportedChains } from "./chains";
+import { Picker } from "@/components/ui/picker";
 import None from "@/components/none";
 
 export const PriceFeeds = () => {
@@ -135,16 +136,15 @@ export const PriceFeeds = () => {
           }}
         >
           <Field label="Chain">
-            <Select
+            <Picker
+              required
+              placeholder="Select a chain"
               value={chainId}
-              onChange={(event) => setChainId(event.target.value)}
-            >
-              {configuredChains.map((chain) => (
-                <option key={chain.id} value={chain.id}>
-                  {chainName(chain.caip2Id, supported.data)}
-                </option>
-              ))}
-            </Select>
+              onChange={setChainId}
+              options={configuredChains.map((chain) =>
+                chainOption(chain.id, chain.caip2Id, supported.data),
+              )}
+            />
           </Field>
           <Field
             label="Aggregator address"

@@ -1,3 +1,4 @@
+import { enableX402 } from "../../../test/factories";
 import {
   acceptChain,
   IMPLEMENTATION,
@@ -117,6 +118,7 @@ describe("checkout", () => {
     appId = (await createApp({ name: "Shop" })).id;
     chain = await createConfiguredChain();
     await acceptChain(appId, chain.chain.id);
+    await enableX402(appId, chain.chain.id);
     link = await createPaymentLink(appId, {
       title: "Pro plan",
       amount: "25",
@@ -482,6 +484,7 @@ describe("checkout", () => {
     it("offers every network that takes x402", async () => {
       const optimism = await createConfiguredChain("eip155:10");
       await acceptChain(appId, optimism.chain.id);
+      await enableX402(appId, optimism.chain.id);
 
       const required = await challengeFor(link.id);
 
@@ -493,6 +496,7 @@ describe("checkout", () => {
     it("offers networks without a gas sponsor, where the operator pays gas", async () => {
       const optimism = await createConfiguredChain("eip155:10");
       await acceptChain(appId, optimism.chain.id);
+      await enableX402(appId, optimism.chain.id);
       await db
         .update(chainConfigTable)
         .set({ gasSponsorProviders: [] })

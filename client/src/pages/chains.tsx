@@ -24,11 +24,12 @@ import { SimpleTable } from "@/components/simple-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Select } from "@/components/ui/input";
+import { Picker } from "@/components/ui/picker";
 import { Switch } from "@/components/ui/switch";
 import { useMutate } from "@/lib/queries";
 import None from "@/components/none";
 import SmartImage from "@/components/smart-image";
+import { LowGasBadge, useLowGas } from "@/components/low-gas";
 
 export const useSupportedChains = () => useQuery(chainsListSupportedOptions());
 
@@ -46,6 +47,24 @@ export const chainName = (caip2Id: string, supported?: CustomSupportedChains) =>
 const isBeta = (caip2Id: string, supported?: CustomSupportedChains) =>
   !!supported?.find((chain) => chain.caip2Id === caip2Id)?.beta;
 
+export const BetaBadge = () => (
+  <Badge variant="pending" className="text-[10px] px-2 py-0.5">
+    Beta
+  </Badge>
+);
+
+/** A chain as a picker option, with its icon and Beta badge. */
+export const chainOption = (
+  value: string,
+  caip2Id: string,
+  supported?: CustomSupportedChains,
+) => ({
+  value,
+  label: chainName(caip2Id, supported),
+  icon: chainIcon(caip2Id, supported),
+  extra: isBeta(caip2Id, supported) && <BetaBadge />,
+});
+
 export const ChainName = ({
   caip2Id,
   supported,
@@ -57,11 +76,7 @@ export const ChainName = ({
     <SmartImage src={chainIcon(caip2Id, supported)} className="size-7" />
     <span className="inline-flex items-center gap-1.5">
       {chainName(caip2Id, supported)}
-      {isBeta(caip2Id, supported) && (
-        <Badge variant={"pending"} className="text-[10px] px-2 py-0.5">
-          Beta
-        </Badge>
-      )}
+      {isBeta(caip2Id, supported) && <BetaBadge />}
     </span>
   </span>
 );
@@ -73,6 +88,7 @@ export const Chains = () => {
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState("");
   const [deleting, setDeleting] = useState<ChainWithConfig | null>(null);
+  const lowGas = useLowGas();
 
   const create = useMutate(chainsCreateMutation(), {
     success: "Chain added",
@@ -136,12 +152,30 @@ export const Chains = () => {
           },
           {
             header: "Status",
-            cell: (row) =>
-              row.config ? (
-                <Badge variant="success">Configured</Badge>
-              ) : (
+            exportValue: (row) => (row.config ? row.status : "Unconfigured"),
+            cell: (row) => {
+              const gas = lowGas.find((item) => item.chainId === row.id);
+              return !row.config ? (
                 <Badge variant="warning">Needs configuration</Badge>
-              ),
+              ) : (
+                <span className="flex w-max items-center gap-1.5">
+                  <Badge variant={row.status === "Live" ? "success" : "danger"}>
+                    {row.status === "Live" ? "Active" : "Inactive"}
+                  </Badge>
+                  {gas && <LowGasBadge gas={gas} />}
+                </span>
+              );
+            },
+          },
+          {
+            header: "CCTP payout",
+            exportValue: (row) => (row.CCTPPayout ? "Yes" : "No"),
+            cell: (row) => (row.CCTPPayout ? "Yes" : "No"),
+          },
+          {
+            header: "Supports x402",
+            exportValue: (row) => (row.config?.x402Enabled ? "Yes" : "No"),
+            cell: (row) => (row.config?.x402Enabled ? "Yes" : "No"),
           },
           {
             header: "Settlement token",
@@ -188,16 +222,17 @@ export const Chains = () => {
       <Dialog open={adding} onOpenChange={setAdding} title="Add chain">
         <div className="space-y-4">
           <Field label="Network">
-            <Select
+            <Picker
+              placeholder="Select a network"
               value={selected}
-              onChange={(event) => setSelected(event.target.value)}
-            >
-              {available?.map((chain) => (
-                <option key={chain.caip2Id} value={chain.caip2Id}>
-                  {chain.beta ? `${chain.name} (Beta)` : chain.name}
-                </option>
-              ))}
-            </Select>
+              onChange={setSelected}
+              options={(available ?? []).map((chain) => ({
+                value: chain.caip2Id,
+                label: chain.name,
+                icon: chain.icon,
+                extra: chain.beta && <BetaBadge />,
+              }))}
+            />
           </Field>
 
           {available?.length === 0 && (

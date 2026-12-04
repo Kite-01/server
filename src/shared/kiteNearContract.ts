@@ -1,8 +1,8 @@
+import { isNearAccountId, NearNativeToken } from "./nearAccount";
 import { keccak256, toHex } from "viem";
 import { KiteMaxFees } from "./constants";
-import { common } from "./common";
-import { isNearAccountId, NearNativeToken } from "./nearAccount";
 import { AppError } from "./errors";
+import { common } from "./common";
 
 export type NearAsset = "Native" | { Token: string };
 

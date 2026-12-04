@@ -10,9 +10,19 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { call, client, rootCredentials } from "../../../test/api";
 import { fakeActor, resetMocks } from "../../../test/mocks";
 import { Uniswap } from "../../../sdks/Uniswap";
+import { Chains } from "../../../shared/chains/registry";
 import { env } from "../../../shared/env";
 
 const root = client(rootCredentials());
+
+const marksBeta = async () => {
+  const { json } = await root.get("/api/chains/supported");
+  for (const chain of json) {
+    expect(chain.beta, chain.caip2Id).toBe(
+      !!Chains[chain.caip2Id as keyof typeof Chains].beta,
+    );
+  }
+};
 
 describe("testnets", () => {
   beforeEach(() => {
@@ -36,13 +46,14 @@ describe("testnets", () => {
     expect(created.status).toBe(422);
   });
 
-  it("offers NEAR mainnet, in beta, and refuses NEAR testnet", async () => {
+  it("marks a chain beta exactly when the registry does", marksBeta);
+
+  it("offers NEAR mainnet and refuses NEAR testnet", async () => {
     const supported = await root.get("/api/chains/supported");
     expect(supported.json).toContainEqual(
       expect.objectContaining({
         caip2Id: "near:mainnet",
         chainId: null,
-        beta: true,
       }),
     );
 
@@ -73,6 +84,8 @@ describe("testnets", () => {
     beforeEach(() => {
       env.KITE_IS_TESTNET = true;
     });
+
+    it("marks a chain beta exactly when the registry does", marksBeta);
 
     it("offers only testnets", async () => {
       const res = await root.get("/api/chains/supported");
@@ -106,7 +119,6 @@ describe("testnets", () => {
         expect.objectContaining({
           caip2Id: "near:testnet",
           chainId: null,
-          beta: true,
           nativeCurrency: { name: "NEAR", symbol: "NEAR", decimals: 24 },
         }),
       );
@@ -117,7 +129,7 @@ describe("testnets", () => {
       expect(mainnet.status).toBe(422);
     });
 
-    it("adds Gno.land's Onyx testnet, in beta", async () => {
+    it("adds Gno.land's Onyx testnet, with no EVM chain id", async () => {
       const created = await root.post("/api/chains", {
         caip2Id: "gno:onyx-1",
       });
@@ -128,7 +140,6 @@ describe("testnets", () => {
         expect.objectContaining({
           caip2Id: "gno:onyx-1",
           chainId: null,
-          beta: true,
           nativeCurrency: { name: "GNOT", symbol: "GNOT", decimals: 6 },
         }),
       );
@@ -145,7 +156,6 @@ describe("testnets", () => {
         expect.objectContaining({
           caip2Id: "stellar:testnet",
           chainId: null,
-          beta: true,
           nativeCurrency: {
             name: "Stellar Lumens",
             symbol: "XLM",
