@@ -27,6 +27,8 @@ import {
   avalanche,
   avalancheFuji,
   hashkeyTestnet,
+  xLayer,
+  xLayerTestnet,
 } from "viem/chains";
 import { Address, zeroAddress } from "viem";
 import { ChainType } from "../constants";
@@ -559,6 +561,38 @@ export const Chains: Record<Caip2Id, Chain> = {
         tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
         messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
         usdc: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
+      },
+    },
+  },
+  "eip155:196": {
+    caip2Id: "eip155:196",
+    type: ChainType.Evm,
+    chainId: xLayer.id,
+    name: "X Layer",
+    icon: "https://icons.llamao.fi/icons/chains/rsz_x%20layer.jpg",
+    publicRpcUrls: ["https://rpc.xlayer.tech", "https://xlayerrpc.okx.com"],
+    confirmations: 6,
+    blockExplorer: {
+      name: "OKX Explorer",
+      url: "https://www.okx.com/web3/explorer/xlayer",
+    },
+    nativeCurrency: xLayer.nativeCurrency,
+    descriptors: {
+      CCTP: {
+        domain: 37,
+      },
+    },
+    contracts: {
+      multicall3: xLayer.contracts.multicall3,
+      WETH9: "0xe538905cf8410324e03A5A23C1c177a474D59b2b", // WOKB
+      Uniswap: {
+        SwapRouter02: "0x4f0c28f5926afda16bf2506d5d9e57ea190f9bca",
+        UniswapV2Router02: "0x182a927119d56008d921126764bf884221b10f59",
+      },
+      CCTP: {
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        usdc: "0xB6CEceAB302E2E4948951eE7843FC24E92933061",
       },
     },
   },
@@ -1117,6 +1151,38 @@ export const Chains: Record<Caip2Id, Chain> = {
       WETH9: "0xCA8aAceEC5Db1e91B9Ed3a344bA026c4a2B3ebF6",
       Uniswap: {
         SwapRouter02: "0xa6914E66690c6794244B5f66a09eAEbf66254237",
+      },
+    },
+  },
+  "eip155:1952": {
+    caip2Id: "eip155:1952",
+    type: ChainType.Evm,
+    chainId: xLayerTestnet.id,
+    name: "X Layer Testnet",
+    icon: "https://icons.llamao.fi/icons/chains/rsz_x%20layer.jpg",
+    testnet: xLayerTestnet.testnet,
+    publicRpcUrls: [
+      "https://testrpc.xlayer.tech/terigon",
+      "https://xlayertestrpc.okx.com/terigon",
+    ],
+    confirmations: 6,
+    blockExplorer: {
+      name: "OKX Explorer",
+      url: "https://www.okx.com/web3/explorer/xlayer-test",
+    },
+    nativeCurrency: xLayerTestnet.nativeCurrency,
+    descriptors: {
+      CCTP: {
+        domain: 37,
+      },
+    },
+    contracts: {
+      multicall3: xLayerTestnet.contracts.multicall3,
+      WETH9: "0x0000000000000000000000000000000000000000", // no official WOKB on testnet
+      CCTP: {
+        tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        usdc: "0xDec90b78111Ba2fc6FC6d84d8B9ec159A2d4b9B3",
       },
     },
   },
