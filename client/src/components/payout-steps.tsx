@@ -1,12 +1,11 @@
 import {
-  IconChevronRight,
   IconCircleCheck,
   IconFlame,
   IconShieldCheck,
   IconX,
   type Icon,
 } from "@tabler/icons-react";
-import { Fragment } from "react";
+import { Fragment, useId } from "react";
 import type { Payout } from "@/api/types.gen";
 import { cn } from "@/lib/utils";
 
@@ -54,25 +53,51 @@ const tone: Record<State, string> = {
   upcoming: "border-line border-dashed text-muted",
 };
 
-const Arrow = ({ dashed, compact }: { dashed: boolean; compact?: boolean }) => (
-  <span
-    className={cn(
-      "flex items-center text-muted",
-      compact ? "w-5" : "min-w-4 flex-1",
-    )}
-  >
-    <span
+const Arrow = ({ dashed, compact }: { dashed: boolean; compact?: boolean }) => {
+  const id = `arrow${useId().replace(/[^\w-]/g, "")}`;
+  return (
+    <svg
+      aria-hidden
       className={cn(
-        "h-0 flex-1 border-t-[1.5px]",
-        dashed ? "border-dashed border-line" : "border-ink/40",
+        "h-2.5 shrink-0 overflow-visible",
+        compact ? "w-5" : "min-w-4 flex-1",
+        dashed ? "text-line" : "text-ink/40",
       )}
-    />
-    <IconChevronRight
-      className={cn("-ml-1.5 size-3.5 shrink-0", !dashed && "text-ink/40")}
-      strokeWidth={2}
-    />
-  </span>
-);
+    >
+      <defs>
+        <marker
+          id={id}
+          viewBox="0 0 10 10"
+          refX="9"
+          refY="5"
+          markerWidth="9"
+          markerHeight="9"
+          markerUnits="userSpaceOnUse"
+          orient="auto"
+        >
+          <path
+            d="M2 1.5 9 5 2 8.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </marker>
+      </defs>
+      <line
+        x1="0"
+        y1="50%"
+        x2="100%"
+        y2="50%"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeDasharray={dashed ? "3 3" : undefined}
+        markerEnd={`url(#${id})`}
+      />
+    </svg>
+  );
+};
 
 export const PayoutSteps = ({
   payout,

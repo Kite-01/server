@@ -298,7 +298,7 @@ describe("CCTP payouts", () => {
       const created = await pay(baseId, baseUsdcId);
       await transfers.handleOnchainNotifierCallback([
         {
-          type: "CctpBurned",
+          type: "CCTPBurned",
           caip2Id: BASE_SEPOLIA,
           payinAddress: created.payinAddress,
           blockchainHash: burnHash,
@@ -414,7 +414,7 @@ describe("CCTP payouts", () => {
       const created = await pay(baseId, baseUsdcId);
       await transfers.handleOnchainNotifierCallback([
         {
-          type: "CctpFailed",
+          type: "CCTPFailed",
           caip2Id: BASE_SEPOLIA,
           payinAddress: created.payinAddress,
           blockchainHash: burnHash,
