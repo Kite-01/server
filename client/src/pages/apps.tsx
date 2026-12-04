@@ -1,0 +1,337 @@
+import {
+  IconAppWindow,
+  IconChevronDown,
+  IconEye,
+  IconPencil,
+  IconPlus,
+  IconTrash,
+} from "@tabler/icons-react";
+import { useQuery } from "@tanstack/react-query";
+import { Collapsible } from "radix-ui";
+import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  appsDeleteMutation,
+  appsListOptions,
+  appsUpdateMutation,
+  appsCreateMutation,
+  chainsListFullOptions,
+} from "@/api/@tanstack/react-query.gen";
+import {
+  appsAllowX402Chain,
+  appsDisallowX402Chain,
+  appsSetX402,
+} from "@/api/sdk.gen";
+import type { App, ChainWithConfig } from "@/api/types.gen";
+import { useQueryClient } from "@tanstack/react-query";
+import { Switch } from "@/components/ui/switch";
+import { useSupportedChains } from "./chains";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DataTable } from "@/components/data-table";
+import { CheckboxGroup, Field } from "@/components/field";
+import { PageHeader } from "@/components/page-header";
+import { RowActions } from "@/components/row-actions";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { formatDate } from "@/lib/format";
+import { useMutate } from "@/lib/queries";
+import SmartImage from "@/components/smart-image";
+import None from "@/components/none";
+import { Badge } from "@/components/ui/badge";
+
+// x402 can't run on a chain that isn't Live with x402 on, whatever the app's settings
+const takesX402 = (chain: ChainWithConfig) =>
+  chain.status === "Live" && !!chain.config?.x402Enabled;
+
+const X402Access = ({
+  enabled,
+  allowed,
+  onChange,
+}: {
+  enabled: boolean;
+  allowed: string[];
+  onChange: (value: { enabled: boolean; allowed: string[] }) => void;
+}) => {
+  const chains = useQuery(chainsListFullOptions());
+  const supported = useSupportedChains();
+  const name = (caip2Id: string) =>
+    supported.data?.find((chain) => chain.caip2Id === caip2Id)?.name ?? caip2Id;
+
+  return (
+    <div className="space-y-4">
+      <Field label="Enabled">
+        <Switch
+          checked={enabled}
+          onCheckedChange={(value) => onChange({ enabled: value, allowed })}
+          aria-label="x402 enabled"
+        />
+      </Field>
+      <Field
+        label="Allowed chains"
+        hint="The chains this app may accept x402 on. The app turns it on for each one itself."
+      >
+        <CheckboxGroup
+          options={(chains.data ?? []).map((chain) => ({
+            value: chain.id,
+            label: name(chain.caip2Id),
+            disabled: !takesX402(chain),
+          }))}
+          value={allowed}
+          onChange={(value) => onChange({ enabled, allowed: value })}
+        />
+      </Field>
+    </div>
+  );
+};
+
+const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
+  const queryClient = useQueryClient();
+  const [x402, setX402] = useState({
+    enabled: app?.x402Enabled ?? false,
+    allowed: app?.x402Chains ?? [],
+  });
+  const [values, setValues] = useState({
+    name: app?.name ?? "",
+    icon: app?.icon ?? "",
+    websiteUrl: app?.websiteUrl ?? "",
+    termsOfServiceUrl: app?.termsOfServiceUrl ?? "",
+    privacyPolicyUrl: app?.privacyPolicyUrl ?? "",
+  });
+  // the root-only x402 switches go through their own endpoints
+  const saveX402 = async (saved: App) => {
+    try {
+      if (saved.x402Enabled !== x402.enabled) {
+        await appsSetX402({
+          path: { appId: saved.id },
+          body: { enabled: x402.enabled },
+        });
+      }
+      for (const chainId of x402.allowed) {
+        if (!saved.x402Chains.includes(chainId)) {
+          await appsAllowX402Chain({ path: { appId: saved.id, chainId } });
+        }
+      }
+      for (const chainId of saved.x402Chains) {
+        if (!x402.allowed.includes(chainId)) {
+          await appsDisallowX402Chain({ path: { appId: saved.id, chainId } });
+        }
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not save x402 access",
+      );
+    }
+
+    void queryClient.invalidateQueries();
+    onClose();
+  };
+
+  const create = useMutate(appsCreateMutation(), {
+    success: "App created",
+    onSuccess: saveX402,
+  });
+
+  const update = useMutate(appsUpdateMutation(), {
+    success: "App updated",
+    onSuccess: saveX402,
+  });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const nullable = (value: string) => value.trim() || null;
+
+    const body = {
+      name: values.name.trim(),
+      icon: nullable(values.icon),
+      websiteUrl: nullable(values.websiteUrl),
+      termsOfServiceUrl: nullable(values.termsOfServiceUrl),
+      privacyPolicyUrl: nullable(values.privacyPolicyUrl),
+    };
+
+    if (app) update.mutate({ body, headers: { "x-kite-app-id": app.id } });
+    else create.mutate({ body });
+  };
+
+  const set =
+    (key: keyof typeof values) => (event: { target: { value: string } }) =>
+      setValues({ ...values, [key]: event.target.value });
+
+  return (
+    <form className="space-y-4" onSubmit={submit}>
+      <Field label="Name">
+        <Input required value={values.name} onChange={set("name")} />
+      </Field>
+      <Field label="Icon URL">
+        <Input type="url" value={values.icon} onChange={set("icon")} />
+      </Field>
+      <Field label="Website">
+        <Input
+          type="url"
+          value={values.websiteUrl}
+          onChange={set("websiteUrl")}
+        />
+      </Field>
+      <Field label="Terms of service URL">
+        <Input
+          type="url"
+          value={values.termsOfServiceUrl}
+          onChange={set("termsOfServiceUrl")}
+        />
+      </Field>
+      <Field label="Privacy policy URL">
+        <Input
+          type="url"
+          value={values.privacyPolicyUrl}
+          onChange={set("privacyPolicyUrl")}
+        />
+      </Field>
+      <Collapsible.Root
+        defaultOpen={!!app?.x402Enabled}
+        className="rounded-lg border border-line"
+      >
+        <Collapsible.Trigger className="group flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium text-ink">
+          x402
+          <IconChevronDown className="size-4 text-muted transition-transform group-data-[state=open]:rotate-180" />
+        </Collapsible.Trigger>
+        <Collapsible.Content className="border-t border-line p-3">
+          <X402Access
+            enabled={x402.enabled}
+            allowed={x402.allowed}
+            onChange={setX402}
+          />
+        </Collapsible.Content>
+      </Collapsible.Root>
+      <div className="flex justify-end gap-2 pt-2">
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          disabled={create.isPending || update.isPending || !values.name.trim()}
+        >
+          {app ? "Save" : "Create app"}
+        </Button>
+      </div>
+    </form>
+  );
+};
+
+export const Apps = () => {
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState<App | "new" | null>(null);
+  const [deleting, setDeleting] = useState<App | null>(null);
+
+  const remove = useMutate(appsDeleteMutation(), {
+    success: "App deleted",
+    onSuccess: () => setDeleting(null),
+  });
+
+  return (
+    <>
+      <PageHeader title="Apps" />
+
+      <DataTable
+        exportName="apps"
+        options={(query) => appsListOptions({ query })}
+        rowKey={(row) => row.id}
+        searchPlaceholder="Search apps"
+        empty={{
+          icon: IconAppWindow,
+          title: "No apps yet",
+          description:
+            "Create an app for each product or business taking payments.",
+        }}
+        toolbar={
+          <Button onClick={() => setEditing("new")}>
+            <IconPlus className="size-4" />
+            New app
+          </Button>
+        }
+        onRowClick={(row) => navigate(`/apps/${row.id}`)}
+        columns={[
+          {
+            header: "App",
+            cell: (row) => (
+              <div className="flex items-center gap-3 w-max">
+                <SmartImage url={row.icon} />
+                <span className="font-medium">{row.name}</span>
+              </div>
+            ),
+          },
+          { header: "Website", cell: (row) => row.websiteUrl ?? <None /> },
+          {
+            header: "Uses x402?",
+            exportValue: (row) => (row.x402Enabled ? "Yes" : "No"),
+            cell: (row) =>
+              row.x402Enabled ? (
+                <Badge variant={"success"} className="text-[11px] py-0.75">
+                  Yes
+                </Badge>
+              ) : (
+                <Badge className="text-[11px] py-0.75" variant={"pending"}>
+                  No
+                </Badge>
+              ),
+          },
+          { header: "Created", cell: (row) => formatDate(row.createdAt) },
+          {
+            header: "",
+            className: "w-12 text-right",
+            cell: (row) => (
+              <div onClick={(event) => event.stopPropagation()}>
+                <RowActions
+                  actions={[
+                    {
+                      label: "View app",
+                      icon: <IconEye className="size-4" />,
+                      onSelect: () => navigate(`/apps/${row.id}`),
+                    },
+                    {
+                      label: "Edit",
+                      icon: <IconPencil className="size-4" />,
+                      onSelect: () => setEditing(row),
+                    },
+                    {
+                      label: "Delete",
+                      icon: <IconTrash className="size-4" />,
+                      danger: true,
+                      onSelect: () => setDeleting(row),
+                    },
+                  ]}
+                />
+              </div>
+            ),
+          },
+        ]}
+      />
+
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(open) => !open && setEditing(null)}
+        title={editing === "new" ? "New app" : "Edit app"}
+      >
+        {editing !== null && (
+          <AppForm
+            app={editing === "new" ? undefined : editing}
+            onClose={() => setEditing(null)}
+          />
+        )}
+      </Dialog>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title="Delete app"
+        description={`${deleting?.name} will stop working. Its API keys are rejected from now on.`}
+        confirmLabel="Delete app"
+        pending={remove.isPending}
+        onConfirm={() =>
+          deleting &&
+          remove.mutate({ headers: { "x-kite-app-id": deleting.id } })
+        }
+      />
+    </>
+  );
+};
