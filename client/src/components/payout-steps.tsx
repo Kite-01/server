@@ -8,6 +8,7 @@ import {
 import { Fragment, useId } from "react";
 import type { Payout } from "@/api/types.gen";
 import { cn } from "@/lib/utils";
+import { StatusBadge } from "./status-badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 type State = "done" | "current" | "upcoming" | "failed";
@@ -171,3 +172,16 @@ export const PayoutInProgress = ({
     </Tooltip>
   );
 };
+
+export const TransferStatusBadge = ({
+  status,
+  payout,
+}: {
+  status: string;
+  payout: Pick<Payout, "status" | "attested"> | null;
+}) => (
+  <span className="relative inline-flex">
+    <StatusBadge status={status} />
+    {status === "Settled" && payout && <PayoutInProgress payout={payout} />}
+  </span>
+);
