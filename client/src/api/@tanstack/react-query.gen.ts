@@ -1082,8 +1082,6 @@ export const overviewGasQueryKey = (options?: Options<OverviewGasData>) => creat
 
 /**
  * The operator's gas on each chain
- *
- * `low` is true when the operator pays its own gas on a chain (no gas sponsor, or not EVM) and has too little left for a few more settlements.
  */
 export const overviewGasOptions = (options?: Options<OverviewGasData>) => queryOptions<OverviewGasResponse, DefaultError, OverviewGasResponse, ReturnType<typeof overviewGasQueryKey>>({
   queryFn: async ({ queryKey, signal }) => {

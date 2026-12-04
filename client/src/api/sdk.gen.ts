@@ -519,8 +519,6 @@ export const overviewInfo = <ThrowOnError extends boolean = true>(options?: Opti
 
 /**
  * The operator's gas on each chain
- *
- * `low` is true when the operator pays its own gas on a chain (no gas sponsor, or not EVM) and has too little left for a few more settlements.
  */
 export const overviewGas = <ThrowOnError extends boolean = true>(options?: Options<OverviewGasData, ThrowOnError>): RequestResult<OverviewGasResponses, unknown, ThrowOnError> => (options?.client ?? client).get<OverviewGasResponses, unknown, ThrowOnError>({
   security: [{ name: 'x-kite-root-key', type: 'apiKey' }],
