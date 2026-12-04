@@ -516,6 +516,7 @@ export type Payout = {
   burnExplorerUrl: string | null;
   destinationHash: string | null;
   destinationExplorerUrl: string | null;
+  attested: boolean;
   attempts: number;
   error: string | null;
   createdAt: string;
