@@ -1,4 +1,4 @@
-export const DocsUrl = "https://docs.usekite.site";
+export const DocsUrl = "https://docs.usekite.tech";
 
 export const docs = {
   home: DocsUrl,

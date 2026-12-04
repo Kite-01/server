@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="client/public/logo.png" alt="Kite logo" width="260" />
+  <img src="assets/preview.png" alt="Kite dashboard" />
 </div>
 
 # Kite

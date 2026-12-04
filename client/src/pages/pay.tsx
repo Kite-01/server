@@ -630,7 +630,7 @@ const Footer = ({
   >
     {/* Required attribution: keep this notice and its link, see NOTICE.md (AGPL-3.0 section 7(b)). */}
     <a
-      href="https://usekite.site"
+      href="https://usekite.tech"
       target="_blank"
       rel="noreferrer"
       className="flex items-center gap-1 transition-colors hover:text-ink"

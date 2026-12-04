@@ -1127,7 +1127,6 @@ export const Chains: Record<Caip2Id, Chain> = {
     name: "NEAR Testnet",
     icon: icon("near"),
     testnet: true,
-    beta: true,
     publicRpcUrls: ["https://test.rpc.fastnear.com"],
     confirmations: 1,
     blockExplorer: {
@@ -1157,7 +1156,6 @@ export const Chains: Record<Caip2Id, Chain> = {
     name: "Stellar Testnet",
     icon: icon("stellar"),
     testnet: true,
-    beta: true,
     publicRpcUrls: ["https://soroban-testnet.stellar.org"],
     confirmations: 1,
     blockExplorer: {
@@ -1198,7 +1196,6 @@ export const Chains: Record<Caip2Id, Chain> = {
     name: "Gno.land Onyx Testnet",
     icon: "https://gno.land/public/imgs/gnoland.svg",
     testnet: true,
-    beta: true,
     publicRpcUrls: ["https://rpc.onyx.testnets.gno.land:443"],
     confirmations: 1,
     blockExplorer: {
@@ -1223,7 +1220,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     type: ChainType.Evm,
     chainId: hardhat.id,
     name: hardhat.name,
-    icon: icon("hardhat"),
+    icon: "https://res.cloudinary.com/uwyuaesy/image/upload/v1796419169/hardhat-logo.png",
     testnet: true,
     publicRpcUrls: hardhat.rpcUrls.default.http,
     confirmations: 1,
