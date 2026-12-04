@@ -16,11 +16,18 @@ import {
   schedulerMock,
 } from "../../test/mocks";
 import { setupStellarChain, STELLAR_USDC } from "../../test/stellar";
-import { event, payout, token, transferTimeline } from "../../db/schema";
+import {
+  event,
+  payout,
+  token,
+  transfer,
+  transferTimeline,
+} from "../../db/schema";
 import {
   PayoutStatus,
   Settlement,
   SettlementReason,
+  TransferStatus,
   WebhookCategory,
 } from "../../shared/constants";
 import { runProviderMethod } from "../../shared/providers";
@@ -314,6 +321,51 @@ describe("CCTP payouts", () => {
       message: `0x${"0".repeat(24)}${"1".repeat(64)}`,
       attestation: "0xa77e",
     };
+
+    it("replays a settlement whose receipt was never handled", async () => {
+      await setPayout(arcId, PAYOUT_EVM);
+      const created = await pay(baseId, baseUsdcId);
+      await db
+        .update(transfer)
+        .set({ status: TransferStatus.Processing, settlementCallId: "call-1" })
+        .where(eq(transfer.id, created.id));
+
+      vi.spyOn(kite, "readStatus").mockResolvedValue("Settled");
+      fakeActor.getTransactionStatus.mockResolvedValue({
+        status: "success",
+        transactionHash: burnHash,
+      });
+      const base = {
+        caip2Id: BASE_SEPOLIA,
+        payinAddress: created.payinAddress,
+        blockchainHash: burnHash,
+        transferId: created.id,
+      };
+      vi.spyOn(kite, "parseContractLogs").mockReturnValue([
+        { ...base, type: "CCTPBurned", logIndex: "3", amount: 990_000n },
+        { ...base, type: "Settled", logIndex: "4" },
+      ]);
+
+      await transfers.settleTransfer(created.id);
+
+      expect(fakeActor.getTransactionStatus).toHaveBeenCalledWith(
+        BASE_SEPOLIA,
+        "call-1",
+        expect.anything(),
+      );
+      expect(await payoutRow(created.id)).toMatchObject({
+        status: PayoutStatus.Burned,
+        burnHash,
+      });
+      const [row] = await db
+        .select()
+        .from(transfer)
+        .where(eq(transfer.id, created.id));
+      expect(row).toMatchObject({
+        status: TransferStatus.Settled,
+        settlementBlockchainHash: burnHash,
+      });
+    });
 
     it("moves Burned → Attested → Delivered", async () => {
       const id = await burned();

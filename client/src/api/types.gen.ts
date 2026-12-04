@@ -488,6 +488,7 @@ export type Transfer = {
   x402Payer: string | null;
   x402AuthorizationNonce: string | null;
   x402AuthorizationHash: string | null;
+  settlementCallId: string | null;
   x402SettlementCallId: string | null;
   x402BlockchainHash: string | null;
   x402LeaseExpiresAt: string | null;
@@ -635,6 +636,7 @@ export type TransferDetails = {
   x402Payer: string | null;
   x402AuthorizationNonce: string | null;
   x402AuthorizationHash: string | null;
+  settlementCallId: string | null;
   x402SettlementCallId: string | null;
   x402BlockchainHash: string | null;
   x402LeaseExpiresAt: string | null;
@@ -759,6 +761,7 @@ export type TransferListItem = {
   x402Payer: string | null;
   x402AuthorizationNonce: string | null;
   x402AuthorizationHash: string | null;
+  settlementCallId: string | null;
   x402SettlementCallId: string | null;
   x402BlockchainHash: string | null;
   x402LeaseExpiresAt: string | null;
@@ -895,6 +898,7 @@ export type CreatedTransfer = {
   x402Payer: string | null;
   x402AuthorizationNonce: string | null;
   x402AuthorizationHash: string | null;
+  settlementCallId: string | null;
   x402SettlementCallId: string | null;
   x402BlockchainHash: string | null;
   x402LeaseExpiresAt: string | null;

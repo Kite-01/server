@@ -227,12 +227,13 @@ export class TransferService {
     ctx: Awaited<ReturnType<TransferService["getOnchainTransfer"]>>,
     data: Hex,
     useGasSponsor = true,
+    onSubmitted?: (callId: string) => Promise<void>,
   ) => {
     const options = await this.sdkOptions();
     const transactionHash = await ctx.onchainActor.sendTransaction(
       { caip2Id: ctx.caip2Id, to: ctx.factoryAddress, data, value: 0n },
       options,
-      { useGasSponsor },
+      { useGasSponsor, onSubmitted },
     );
 
     return ctx.onchainActor.waitForReceipt(ctx.caip2Id, transactionHash);
@@ -2473,6 +2474,31 @@ export class TransferService {
       return;
     }
 
+    const status = await kite.readStatus(ctx.client, row.payinAddress);
+    if (status === "Settled" || status === "Refunded") {
+      // the settlement landed but its receipt wasn't handled; replay it for its payout and fees
+      if (status === "Settled" && row.settlementCallId) {
+        const call = await ctx.onchainActor.getTransactionStatus(
+          ctx.caip2Id,
+          row.settlementCallId,
+          await this.sdkOptions(),
+        );
+
+        if (call.status === "success") {
+          await this.triggerCallbackFromReceipt(
+            ctx.caip2Id,
+            row.payinAddress,
+            await ctx.onchainActor.waitForReceipt(
+              ctx.caip2Id,
+              call.transactionHash,
+            ),
+          );
+        }
+      }
+
+      return this.reconcileClosedTransfer({ row }, status);
+    }
+
     const balance = await ctx.onchainActor.getBalance(
       ctx.caip2Id,
       ctx.struct.payInTokenAddress,
@@ -2552,7 +2578,13 @@ export class TransferService {
       );
     }
 
-    const receipt = await this.sendFactoryCall(ctx, data);
+    const receipt = await this.sendFactoryCall(ctx, data, true, (callId) =>
+      db
+        .update(transfer)
+        .set({ settlementCallId: callId })
+        .where(eq(transfer.id, row.id))
+        .then(() => undefined),
+    );
 
     await this.triggerCallbackFromReceipt(
       ctx.caip2Id,

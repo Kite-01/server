@@ -683,6 +683,16 @@ describe("TransferService", () => {
       );
     });
 
+    it("settles a transfer whose settlement landed but wasn't recorded", async () => {
+      const quote = await newQuote({ expiresAt: new Date(Date.now() - 1000) });
+      const row = await open({ quote, status: TransferStatus.Processing });
+      spies.status.mockResolvedValue("Settled");
+
+      await service.settleTransfer(row.id);
+
+      expect((await reload(row.id)).status).toBe(TransferStatus.Settled);
+    });
+
     it("cancels an unpaid transfer once it expires", async () => {
       const quote = await newQuote({ expiresAt: new Date(Date.now() - 1000) });
       const row = await open({ quote });

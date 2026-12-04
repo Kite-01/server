@@ -509,6 +509,7 @@ const Transfer = t.Object(
     x402Payer: Nullable(t.String()),
     x402AuthorizationNonce: Nullable(t.String()),
     x402AuthorizationHash: Nullable(t.String()),
+    settlementCallId: Nullable(t.String()),
     x402SettlementCallId: Nullable(t.String()),
     x402BlockchainHash: Nullable(t.String()),
     x402LeaseExpiresAt: Nullable(Timestamp),

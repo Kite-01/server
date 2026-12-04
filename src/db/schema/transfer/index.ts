@@ -58,6 +58,7 @@ export const transfer = pgTable(
       .notNull(),
     status: text("status", { enum: toEnum(TransferStatus) }).notNull(),
     settlementBlockchainHash: text("settlement_blockchain_hash"),
+    settlementCallId: text("settlement_call_id"),
     refundBlockchainHash: text("refund_blockchain_hash"),
     x402Payer: text("x402_payer"),
     x402AuthorizationNonce: text("x402_authorization_nonce"),
