@@ -1,19 +1,20 @@
 import {
+  IconAiAgent,
   IconAppWindow,
   IconEye,
   IconPencil,
+  IconPigMoney,
   IconPlus,
   IconTrash,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   appsDeleteMutation,
   appsListOptions,
   appsUpdateMutation,
   appsCreateMutation,
-  appsListChainsOptions,
   chainsListFullOptions,
 } from "@/api/@tanstack/react-query.gen";
 import {
@@ -75,30 +76,19 @@ const X402Chains = ({
 };
 
 const PayoutFields = ({
-  app,
   chainId,
   address,
   onChange,
 }: {
-  app?: App;
   chainId: string;
   address: string;
   onChange: (value: { chainId: string; address: string }) => void;
 }) => {
   const chains = useQuery(chainsListFullOptions());
-  const appChains = useQuery({
-    ...appsListChainsOptions({ headers: { "x-kite-app-id": app?.id ?? "" } }),
-    enabled: !!app,
-  });
   const supported = useSupportedChains();
   const payoutChains = (chains.data ?? []).filter(
     (chain) => chain.status === "Live" && chain.CCTPPayout,
   );
-  const local = (appChains.data?.data ?? [])
-    .filter((row) => !row.CCTPPayout)
-    .map((row) => chains.data?.find((chain) => chain.id === row.chainId))
-    .filter((chain) => !!chain)
-    .map((chain) => chainName(chain.caip2Id, supported.data));
 
   return (
     <>
@@ -124,15 +114,6 @@ const PayoutFields = ({
           }
         />
       </Field>
-      {local.length > 0 && app && (
-        <p className="text-sm text-muted">
-          Payments on {local.join(" and ")} will still settle on their own
-          chain.{" "}
-          <Link className="underline" to={`/apps/${app.id}/chains`}>
-            Remove them
-          </Link>
-        </p>
-      )}
     </>
   );
 };
@@ -247,12 +228,12 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
       </Field>
       <Section
         title="Payout"
+        TitleIcon={IconPigMoney}
         hint="Payments on other chains are paid out to this address in USDC through CCTP."
         checked={payoutOn}
         onCheckedChange={setPayoutOn}
       >
         <PayoutFields
-          app={app}
           chainId={payout.chainId}
           address={payout.address}
           onChange={setPayout}
@@ -260,6 +241,7 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
       </Section>
       <Section
         title="x402"
+        TitleIcon={IconAiAgent}
         hint="Lets the app take x402 payments on the chains allowed here."
         checked={x402.enabled}
         onCheckedChange={(enabled) => setX402({ ...x402, enabled })}

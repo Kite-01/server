@@ -1,4 +1,4 @@
-import { IconChevronDown } from "@tabler/icons-react";
+import { type Icon, IconChevronDown } from "@tabler/icons-react";
 import { Collapsible } from "radix-ui";
 import { useState, type ReactNode } from "react";
 import { InfoTip } from "./info-tip";
@@ -14,9 +14,11 @@ export const Section = ({
   defaultOpen = true,
   closedAside,
   children,
+  TitleIcon,
 }: {
   closedAside?: ReactNode;
   title: string;
+  TitleIcon?: Icon;
   hint?: ReactNode;
   checked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
@@ -33,6 +35,9 @@ export const Section = ({
     >
       <div className="flex items-center justify-between gap-3 border-b border-line pb-2.5">
         <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
+          {TitleIcon ? (
+            <TitleIcon className="size-4" strokeWidth={1.5} />
+          ) : null}
           {title}
           {hint && <InfoTip>{hint}</InfoTip>}
         </span>
