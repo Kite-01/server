@@ -162,12 +162,12 @@ export const PayoutInProgress = ({
     <Tooltip>
       <TooltipTrigger
         type="button"
-        aria-label={`Payout: ${working[done]}`}
-        className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-surface text-ink ring-1 ring-pending/40"
+        aria-label={working[done]}
+        className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-surface text-ink border border-success"
       >
-        <StepIcon className="size-3 animate-pulse" strokeWidth={2} />
+        <StepIcon className="size-3" strokeWidth={2} />
       </TooltipTrigger>
-      <TooltipContent>Payout: {working[done]}</TooltipContent>
+      <TooltipContent>{working[done]}</TooltipContent>
     </Tooltip>
   );
 };

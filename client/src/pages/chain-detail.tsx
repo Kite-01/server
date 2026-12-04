@@ -300,6 +300,7 @@ const ConfigurationForm = ({
                   setValues({ ...values, onchainNotifierProviders: next })
                 }
               />
+
               <ProviderRow
                 label="Gas sponsor"
                 hint="Pay gas for the operator's settlement transactions."
@@ -309,10 +310,10 @@ const ConfigurationForm = ({
                   setValues({ ...values, gasSponsorProviders: next })
                 }
               />
+
+              <hr className="mb-6 border-line" />
             </>
           )}
-
-          <hr className="mb-6 border-line" />
 
           <Field
             label="RPC URLs"

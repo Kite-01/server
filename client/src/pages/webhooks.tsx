@@ -24,10 +24,10 @@ import { Input } from "@/components/ui/input";
 import { formatDateTime, shortId } from "@/lib/format";
 import { useAppHeaders, useMutate } from "@/lib/queries";
 import {
-  Icon123,
   IconListDetails,
   IconPencil,
   IconSend,
+  IconSettings2,
   IconTrash,
   IconWebhook,
 } from "@tabler/icons-react";
@@ -427,7 +427,7 @@ export const Webhooks = () => {
         {(
           [
             ["app", IconWebhook, "App"],
-            ["system", Icon123, "System"],
+            ["system", IconSettings2, "System"],
           ] as const
         ).map(([item, Icon, label]) => (
           <button
