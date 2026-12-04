@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { call, client, rootCredentials } from "../../../test/api";
 import { fakeActor, resetMocks } from "../../../test/mocks";
 import { Uniswap } from "../../../sdks/Uniswap";
-import { env } from "../../../shared/env";
 import { Chains } from "../../../shared/chains/registry";
+import { env } from "../../../shared/env";
 
 const root = client(rootCredentials());
 
