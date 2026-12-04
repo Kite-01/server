@@ -38,6 +38,7 @@ import {
 import { useAppHeaders, useMutate } from "@/lib/queries";
 import { ChainName, useSupportedChains } from "./chains";
 import { Section } from "@/components/section";
+import { PayoutSteps } from "@/components/payout-steps";
 import None from "@/components/none";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -157,8 +158,6 @@ export const settlementReasons = {
   SettlementTokenNotUsdc: "this chain doesn't settle in USDC.",
 };
 
-const payoutSteps = ["Burned", "Attested", "Delivered"] as const;
-
 const PayoutPanel = ({
   transfer,
   payout,
@@ -173,18 +172,9 @@ const PayoutPanel = ({
   });
 
   const token = transfer.quote.targetToken;
-  const reached = payoutSteps.indexOf(
-    payout.status as (typeof payoutSteps)[number],
-  );
 
   /* oxlint-disable react/jsx-key */
   const rows: [string, React.ReactNode][] = [
-    ...(reached < 0
-      ? ([["Status", <StatusBadge status={payout.status} />]] as [
-          string,
-          React.ReactNode,
-        ][])
-      : []),
     [
       "Destination chain",
       <ChainName
@@ -233,24 +223,12 @@ const PayoutPanel = ({
   /* oxlint-enable react/jsx-key */
 
   return (
-    <Section title="Payout" defaultOpen={false}>
-      {reached >= 0 && (
-        <ol className="flex gap-2 text-xs">
-          {payoutSteps.map((step, i) => (
-            <li
-              key={step}
-              className={cn(
-                "flex-1 rounded-full border px-2 py-1 text-center",
-                i <= reached
-                  ? "border-success/20 bg-success/10 text-success"
-                  : "border-line text-muted",
-              )}
-            >
-              {step}
-            </li>
-          ))}
-        </ol>
-      )}
+    <Section
+      title="Payout"
+      defaultOpen={false}
+      closedAside={<PayoutSteps payout={payout} compact />}
+    >
+      <PayoutSteps payout={payout} />
       <dl className="space-y-3.5 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-center justify-between gap-4">

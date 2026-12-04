@@ -1,6 +1,6 @@
 import { IconChevronDown } from "@tabler/icons-react";
 import { Collapsible } from "radix-ui";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { InfoTip } from "./info-tip";
 import { Switch } from "./ui/switch";
 
@@ -12,8 +12,10 @@ export const Section = ({
   checked,
   onCheckedChange,
   defaultOpen = true,
+  closedAside,
   children,
 }: {
+  closedAside?: ReactNode;
   title: string;
   hint?: ReactNode;
   checked?: boolean;
@@ -22,10 +24,11 @@ export const Section = ({
   children: ReactNode;
 }) => {
   const toggled = onCheckedChange !== undefined;
+  const [open, setOpen] = useState(defaultOpen);
 
   return (
     <Collapsible.Root
-      {...(toggled ? { open: !!checked } : { defaultOpen })}
+      {...(toggled ? { open: !!checked } : { open, onOpenChange: setOpen })}
       className="space-y-4"
     >
       <div className="flex items-center justify-between gap-3 border-b border-line pb-2.5">
@@ -40,12 +43,15 @@ export const Section = ({
             aria-label={title}
           />
         ) : (
-          <Collapsible.Trigger
-            className="group rounded-md p-1 text-muted hover:text-ink"
-            aria-label={title}
-          >
-            <IconChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180" />
-          </Collapsible.Trigger>
+          <span className="flex items-center gap-3">
+            {!open && closedAside}
+            <Collapsible.Trigger
+              className="group rounded-md p-1 text-muted hover:text-ink"
+              aria-label={title}
+            >
+              <IconChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180" />
+            </Collapsible.Trigger>
+          </span>
         )}
       </div>
       <Collapsible.Content className="space-y-4">
