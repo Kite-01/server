@@ -6,14 +6,15 @@ import {
   StrKey,
   xdr,
 } from "@stellar/stellar-sdk";
-import { KiteMaxFees } from "./constants";
-import { common } from "./common";
-import { AppError } from "./errors";
 import {
   isStellarAddress,
   isStellarContract,
   isStellarMuxed,
 } from "./stellarAddress";
+import { type CCTPLeg } from "./cctp";
+import { KiteMaxFees } from "./constants";
+import { AppError } from "./errors";
+import { common } from "./common";
 
 export type StellarKiteTransfer = {
   id: string;
@@ -27,6 +28,15 @@ export type StellarKiteTransfer = {
   expires_at: string;
   swap: { router: string; path: string[] } | null;
   implementation: string;
+  cctp?: {
+    token_messenger: string;
+    destination_domain: number;
+    mint_recipient: string;
+    destination_caller: string;
+    hook_data: string;
+    max_fee: string;
+    min_finality_threshold: number;
+  } | null;
 };
 
 export type StellarKiteStatus = "Open" | "Settled" | "Refunded";
@@ -47,6 +57,7 @@ export const StellarKiteErrors: Record<number, string> = {
   13: "RecoveryNotAllowed",
   14: "SlippageExceeded",
   15: "NothingToRecover",
+  16: "InvalidCctp",
 };
 
 export const StellarSacErrors: Record<number, string> = {
@@ -59,18 +70,21 @@ export const StellarSacErrors: Record<number, string> = {
 export const StellarMaxPath = 4;
 
 const symbol = (value: string) => xdr.ScVal.scvSymbol(value);
-const i128 = (value: string | bigint) =>
-  nativeToScVal(BigInt(value), { type: "i128" });
+const i128 = (value: string | bigint) => {
+  return nativeToScVal(BigInt(value), { type: "i128" });
+};
+
 const bytes = (hex: string) => xdr.ScVal.scvBytes(Buffer.from(hex, "hex"));
 const address = (value: string) => Address.fromString(value).toScVal();
-const map = (entries: Record<string, xdr.ScVal>) =>
-  xdr.ScVal.scvMap(
+const map = (entries: Record<string, xdr.ScVal>) => {
+  return xdr.ScVal.scvMap(
     Object.keys(entries)
       .sort()
       .map(
         (key) => new xdr.ScMapEntry({ key: symbol(key), val: entries[key] }),
       ),
   );
+};
 
 class KiteStellarContract {
   toScVal = (t: StellarKiteTransfer) => {
@@ -100,6 +114,24 @@ class KiteStellarContract {
           : [symbol("None")],
       ),
       implementation: bytes(t.implementation),
+      cctp: xdr.ScVal.scvVec(
+        t.cctp
+          ? [
+              symbol("Some"),
+              map({
+                token_messenger: address(t.cctp.token_messenger),
+                destination_domain: xdr.ScVal.scvU32(t.cctp.destination_domain),
+                mint_recipient: bytes(t.cctp.mint_recipient),
+                destination_caller: bytes(t.cctp.destination_caller),
+                hook_data: bytes(t.cctp.hook_data),
+                max_fee: i128(t.cctp.max_fee),
+                min_finality_threshold: xdr.ScVal.scvU32(
+                  t.cctp.min_finality_threshold,
+                ),
+              }),
+            ]
+          : [symbol("None")],
+      ),
     });
   };
 
@@ -141,6 +173,7 @@ class KiteStellarContract {
     expiresAt: Date;
     swap: StellarKiteTransfer["swap"];
     implementation: string;
+    cctp?: CCTPLeg | null;
   }): StellarKiteTransfer => {
     return {
       id: common.uuidToBytes32(input.transferId).slice(2),
@@ -157,11 +190,23 @@ class KiteStellarContract {
       expires_at: Math.floor(input.expiresAt.getTime() / 1000).toString(),
       swap: input.payInToken === input.settlementToken ? null : input.swap,
       implementation: input.implementation,
+      cctp: input.cctp
+        ? {
+            token_messenger: input.cctp.tokenMessenger,
+            destination_domain: input.cctp.destinationDomain,
+            mint_recipient: input.cctp.mintRecipient.slice(2),
+            destination_caller: input.cctp.destinationCaller.slice(2),
+            hook_data: input.cctp.hookData.slice(2),
+            max_fee: input.cctp.maxFee.toString(),
+            min_finality_threshold: input.cctp.minFinalityThreshold,
+          }
+        : null,
     };
   };
 
-  sortFees = <T extends { id: string }>(fees: T[]) =>
-    [...fees].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  sortFees = <T extends { id: string }>(fees: T[]) => {
+    return [...fees].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  };
 
   validateTransferInput = (
     t: StellarKiteTransfer,
@@ -179,10 +224,12 @@ class KiteStellarContract {
       ...t.fees.map((fee) => ({ address: fee.recipient, sac: sac.settlement })),
       { address: t.refund_address, sac: sac.payIn },
     ];
+
     for (const recipient of recipients) {
       if (!isStellarAddress(recipient.address)) {
         return `${recipient.address} is not a valid Stellar address`;
       }
+
       if (isStellarMuxed(recipient.address) && !recipient.sac) {
         return `${recipient.address} is a muxed address, which only Stellar Asset Contract tokens can pay`;
       }
@@ -236,6 +283,17 @@ class KiteStellarContract {
       }
     }
 
+    if (t.cctp) {
+      const fee = BigInt(t.cctp.max_fee);
+      if (
+        !isStellarContract(t.cctp.token_messenger) ||
+        fee < 0n ||
+        fee >= BigInt(t.min_amount_out) - totalFees
+      ) {
+        return "The CCTP payout is invalid";
+      }
+    }
+
     return null;
   };
 
@@ -264,6 +322,7 @@ class KiteStellarContract {
 
       const body = event.body().v0();
       const topics = body.topics().map((topic) => scValToNative(topic));
+
       if (topics[0] !== "kite") return;
 
       const data = scValToNative(body.data()) as Record<string, any>;
@@ -281,17 +340,20 @@ class KiteStellarContract {
             type: "Settled",
             transferId: id(data.transfer_id),
           });
+
           break;
 
         case "fee_paid": {
           const feeId = feeIds[Number(data.index)];
           if (!feeId) break;
+
           items.push({
             ...base,
             type: "FeePaid",
             transferId: id(data.transfer_id),
             feeId: common.uuidToBytes32(feeId),
           });
+
           break;
         }
 
@@ -303,6 +365,26 @@ class KiteStellarContract {
             refundAddress: data.refund_address,
             amountRefunded: BigInt(data.amount_refunded),
           });
+
+          break;
+
+        case "cctp_burned":
+          items.push({
+            ...base,
+            type: "CCTPBurned",
+            transferId: id(data.transfer_id),
+            amount: BigInt(data.amount),
+          });
+
+          break;
+
+        case "cctp_failed":
+          items.push({
+            ...base,
+            type: "CCTPFailed",
+            transferId: id(data.transfer_id),
+          });
+
           break;
 
         case "excess_refunded":
@@ -315,6 +397,7 @@ class KiteStellarContract {
             amount: BigInt(data.amount),
             to: data.to,
           });
+
           break;
       }
     });

@@ -12,15 +12,20 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { type SerializedKite_ITransfer } from "../../../shared/kiteContract";
-import { Provider, TransferStatus } from "../../../shared/constants";
+import {
+  Provider,
+  Settlement,
+  SettlementReason,
+  TransferStatus,
+} from "../../../shared/constants";
 import { toEnum, toSqlList } from "../utils";
 import { transferTimeline } from "../transferTimeline";
 import { operatorForward } from "../operatorForward";
 import { sql, relations } from "drizzle-orm";
 import { deposit } from "../deposit";
-import { payout } from "../payout";
 import { quote } from "../quote";
 import { app } from "../app";
+import { payout } from "../payout";
 
 export const transfer = pgTable(
   "kite_transfer",
@@ -31,6 +36,12 @@ export const transfer = pgTable(
       .references(() => app.id, { onDelete: "restrict" }),
     quoteId: uuid("quote_id").notNull(),
     settlementRecipient: text("settlement_recipient").notNull(),
+    settlement: text("settlement", { enum: toEnum(Settlement) })
+      .notNull()
+      .default(Settlement.Local),
+    settlementReason: text("settlement_reason", {
+      enum: toEnum(SettlementReason),
+    }),
     minAmountOut: numeric("min_amount_out", {
       precision: 78,
       scale: 0,
@@ -47,6 +58,7 @@ export const transfer = pgTable(
       .notNull(),
     status: text("status", { enum: toEnum(TransferStatus) }).notNull(),
     settlementBlockchainHash: text("settlement_blockchain_hash"),
+    settlementCallId: text("settlement_call_id"),
     refundBlockchainHash: text("refund_blockchain_hash"),
     x402Payer: text("x402_payer"),
     x402AuthorizationNonce: text("x402_authorization_nonce"),

@@ -1,0 +1,1 @@
+ALTER TABLE "kite_transfer" ADD COLUMN "settlement_call_id" text;

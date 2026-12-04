@@ -31,14 +31,15 @@ const Fields = {
   websiteUrl: Url,
   termsOfServiceUrl: Url,
   privacyPolicyUrl: Url,
-  payoutAsset: t.Union([t.String({ minLength: 1, maxLength: 256 }), t.Null()]),
-  payoutAddress: t.Union([
-    t.String({ minLength: 1, maxLength: 256 }),
-    t.Null(),
-  ]),
+  payoutChainId: t.Union([Uuid, t.Null()]),
+  payoutAddress: t.Union([ChainAddress, t.Null()]),
 };
 
 const ChainParams = t.Object({ chainId: Uuid });
+const AppParams = t.Object({ appId: Uuid });
+const AppChainParams = t.Object({ appId: Uuid, chainId: Uuid });
+
+const notFound = () => new HttpError(404, "NotFound", "App not found");
 
 export const appRoutes = new Elysia({ name: "AppsRoute" })
   .use(Auth.plugin)
@@ -187,6 +188,103 @@ export const appRoutes = new Elysia({ name: "AppsRoute" })
         operationId: "apps.setChain",
         tags: ["Apps"],
         summary: "Take payments on a chain, paid to an address there",
+      },
+    },
+  )
+  .patch(
+    "/apps/chains/:chainId",
+    async ({ actor, params, body }) => {
+      const row = await appService.setChainX402(
+        Auth.requireAppId(actor),
+        params.chainId,
+        body.x402Enabled,
+      );
+
+      if (!row) {
+        throw new HttpError(
+          404,
+          "NotFound",
+          "The app doesn't take payments on this chain",
+        );
+      }
+
+      return row;
+    },
+    {
+      parse: "json",
+      params: ChainParams,
+      body: t.Object({ x402Enabled: t.Boolean() }),
+      response: {
+        200: "AppChain",
+      },
+      beforeHandle: Auth.access({ scope: ApiKeyScope.AppWrite }),
+      detail: {
+        operationId: "apps.updateChain",
+        tags: ["Apps"],
+        summary: "Accept x402 on a chain, or stop",
+        description:
+          "Turning x402 on answers 403 when the app isn't enabled for x402 or the chain isn't in its allowed list",
+      },
+    },
+  )
+  .patch(
+    "/apps/:appId/x402",
+    async ({ params, body }) => {
+      const app = await appService.setX402(params.appId, body.enabled);
+      if (!app) throw notFound();
+      return app;
+    },
+    {
+      parse: "json",
+      params: AppParams,
+      body: t.Object({ enabled: t.Boolean() }),
+      response: {
+        200: "App",
+      },
+      beforeHandle: Auth.access({ root: true }),
+      detail: {
+        operationId: "apps.setX402",
+        security: [{ rootKey: [] }],
+        tags: ["Apps"],
+        summary: "Let an app use x402, or stop",
+        description: "Let's the root key give (or stop) an app access to x402",
+      },
+    },
+  )
+  .put(
+    "/apps/:appId/x402/chains/:chainId",
+    ({ params }) => appService.allowX402Chain(params.appId, params.chainId),
+    {
+      params: AppChainParams,
+      response: {
+        200: "App",
+      },
+      beforeHandle: Auth.access({ root: true }),
+      detail: {
+        operationId: "apps.allowX402Chain",
+        security: [{ rootKey: [] }],
+        tags: ["Apps"],
+        summary: "Allow an app to accept x402 on a chain",
+        description:
+          "Idempotent. The chain doesn't have to be one of the app's chains yet.",
+      },
+    },
+  )
+  .delete(
+    "/apps/:appId/x402/chains/:chainId",
+    ({ params }) => appService.disallowX402Chain(params.appId, params.chainId),
+    {
+      params: AppChainParams,
+      response: {
+        200: "App",
+      },
+      beforeHandle: Auth.access({ root: true }),
+      detail: {
+        operationId: "apps.disallowX402Chain",
+        security: [{ rootKey: [] }],
+        tags: ["Apps"],
+        summary: "Stop allowing an app to accept x402 on a chain",
+        description: "Idempotent.",
       },
     },
   )

@@ -4,6 +4,7 @@ import {
 } from "@x402/core/types";
 import {
   ChainType,
+  QuoteChannel,
   TransferStatus,
   x402_MaxTimeoutSeconds,
   x402_SettlementReserveSeconds,
@@ -20,6 +21,7 @@ import { QuoteService } from "./Quote.service";
 import { TokenService } from "./Token.service";
 import { ChainService } from "./Chain.service";
 import { x402Service } from "./x402.service";
+import { x402AccessService } from "./x402Access.service";
 import { AppService } from "./App.service";
 import { Scheduler } from "../shared/scheduler";
 import { getChain } from "../shared/chains";
@@ -109,7 +111,9 @@ export class CheckoutService {
           return null;
         }
 
-        const x402 = this.takesX402(chain.caip2Id, chain.config);
+        const x402 =
+          this.takesX402(chain.caip2Id, chain.config) &&
+          !(await new x402AccessService().whyOff(link.appId, chain.id));
         const settlementToken = chain.config.settlementToken;
         const swaps =
           meta.type !== ChainType.Stellar || !!meta.contracts.Soroswap?.router;
@@ -179,7 +183,11 @@ export class CheckoutService {
 
   createQuote = async (
     paymentLinkId: string,
-    input: { chainId: string; sourceTokenAddress: string },
+    input: {
+      chainId: string;
+      sourceTokenAddress: string;
+      channel?: QuoteChannel;
+    },
   ) => {
     const link = await this.requireLink(paymentLinkId);
     const chain = await new ChainService().getChainById(input.chainId);
@@ -198,6 +206,7 @@ export class CheckoutService {
     return new QuoteService().createQuoteFromPaymentLink(link.appId, link.id, {
       chainId: input.chainId,
       sourceTokenAddress: sourceToken.address,
+      channel: input.channel,
     });
   };
 
@@ -336,6 +345,7 @@ export class CheckoutService {
     const created = await this.createQuote(link.id, {
       chainId,
       sourceTokenAddress: chain.config.settlementToken.address,
+      channel: QuoteChannel.x402,
     });
 
     return new x402Service().createTransfer(link.appId, created.id, {
@@ -354,12 +364,14 @@ export class CheckoutService {
     ]);
 
     const x402 = new x402Service();
+    const access = new x402AccessService();
     const offers = await Promise.allSettled(
       chains.map(async (chain) => {
         if (
           !chain.config ||
           !accepted.has(chain.id) ||
-          !this.takesX402(chain.caip2Id, chain.config)
+          !this.takesX402(chain.caip2Id, chain.config) ||
+          (await access.whyOff(link.appId, chain.id))
         ) {
           return null;
         }

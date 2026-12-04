@@ -20,12 +20,7 @@ import {
   TransferStatus,
 } from "../../../shared/constants";
 import { call, client, rootCredentials } from "../../../test/api";
-import {
-  fakeActor,
-  nearIntentsMock,
-  operatorAddress,
-  resetMocks,
-} from "../../../test/mocks";
+import { fakeActor, operatorAddress, resetMocks } from "../../../test/mocks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createQuoteRow, payinFor } from "../../../test/transfers";
 import { ChainService } from "../../../services/Chain.service";
@@ -190,35 +185,6 @@ describe("API resources", () => {
       ).toBe(404);
     });
 
-    it("lists the tokens NEAR Intents can pay out in", async () => {
-      nearIntentsMock.getTokens.mockResolvedValue([
-        {
-          assetId: "nep141:usdc.near",
-          blockchain: "near",
-          symbol: "USDC",
-          decimals: 6,
-          contractAddress: "usdc.near",
-          price: 1,
-        },
-      ]);
-
-      const res = await api.get("/api/tokens/payouts");
-
-      expect(res.status).toBe(200);
-      expect(res.json.data).toEqual([
-        {
-          assetId: "nep141:usdc.near",
-          blockchain: "near",
-          symbol: "USDC",
-          decimals: 6,
-          contractAddress: "usdc.near",
-        },
-      ]);
-
-      nearIntentsMock.getTokens.mockRejectedValue(new Error("down"));
-      expect((await api.get("/api/tokens/payouts")).status).toBe(502);
-    });
-
     it("finds a token by address without credentials", async () => {
       await createToken(chainId, {
         address: WETH,
@@ -333,40 +299,6 @@ describe("API resources", () => {
 
       expect(res.status).toBe(201);
       expect(res.json.settlementRecipient).toBe(address(0x5e77));
-    });
-
-    it("sets and clears a payout destination NEAR Intents accepts", async () => {
-      nearIntentsMock.getTokens.mockResolvedValue([
-        {
-          assetId: "nep141:usdc.near",
-          blockchain: "near",
-          symbol: "USDC",
-          decimals: 6,
-        },
-      ]);
-      nearIntentsMock.quote.mockResolvedValue({ quote: {} });
-
-      const set = await api.patch("/api/apps", {
-        payoutAsset: "nep141:usdc.near",
-        payoutAddress: "shop.near",
-      });
-      expect(set.status).toBe(200);
-      expect(set.json).toMatchObject({
-        payoutAsset: "nep141:usdc.near",
-        payoutAddress: "shop.near",
-      });
-
-      const half = await api.patch("/api/apps", { payoutAsset: null });
-      expect(half.status).toBe(400);
-
-      const cleared = await api.patch("/api/apps", {
-        payoutAsset: null,
-        payoutAddress: null,
-      });
-      expect(cleared.json).toMatchObject({
-        payoutAsset: null,
-        payoutAddress: null,
-      });
     });
   });
 

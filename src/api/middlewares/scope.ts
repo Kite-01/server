@@ -37,10 +37,7 @@ export class Scope {
       .where(eq(table.id, id))
       .limit(1);
 
-    if (!row) {
-      throw new HttpError(404, "NotFound", resource);
-    }
-
+    if (!row?.appId) throw new HttpError(404, "NotFound", resource);
     return row.appId;
   };
 }

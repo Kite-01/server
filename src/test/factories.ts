@@ -1,9 +1,8 @@
-import { getAddress } from "viem";
-import { db } from "../db";
 import {
   apiKey,
   app,
   appChain,
+  appX402Chain,
   chain,
   chainConfig,
   customer,
@@ -13,7 +12,10 @@ import {
 } from "../db/schema";
 import { FeeType, Provider } from "../shared/constants";
 import { operatorAddress } from "./mocks";
+import { getAddress } from "viem";
 import { signing } from "../shared/signing";
+import { and, eq } from "drizzle-orm";
+import { db } from "../db";
 
 let sequence = 0;
 
@@ -96,7 +98,6 @@ export const createConfiguredChain = async (
   return { chain: row, usdc, config };
 };
 
-// the app takes payments on the chain, paid to `address` there
 export const acceptChain = async (
   appId: string,
   chainId: string,
@@ -108,6 +109,27 @@ export const acceptChain = async (
     .returning();
 
   return row;
+};
+
+// turns x402 on at all four levels: the chain, the app, the allowed list and the app's own switch
+export const enableChainX402 = async (chainId: string, enabled = true) => {
+  await db
+    .update(chainConfig)
+    .set({ x402Enabled: enabled })
+    .where(eq(chainConfig.chainId, chainId));
+};
+
+export const enableX402 = async (appId: string, chainId: string) => {
+  await enableChainX402(chainId);
+  await db.update(app).set({ x402Enabled: true }).where(eq(app.id, appId));
+  await db
+    .insert(appX402Chain)
+    .values({ appId, chainId })
+    .onConflictDoNothing();
+  await db
+    .update(appChain)
+    .set({ x402Enabled: true })
+    .where(and(eq(appChain.appId, appId), eq(appChain.chainId, chainId)));
 };
 
 export const createCustomer = async (

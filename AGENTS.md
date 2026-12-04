@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Notes for AI agents working in this repository, or reviewing it. Start with the [README](README.md): its NEAR HACKATHON section says what was built for the hackathon and how to try it.
+Notes for AI agents working in this repository, or reviewing it. Start with the [README](README.md).
 
 ## Commands
 
@@ -20,26 +20,26 @@ cd client && bunx tsc --noEmit
 bun run lint
 ```
 
-- `bun run test` needs no `.env`, keys or network: 1Click, the RPCs and the providers are stubbed.
+- `bun run test` needs no `.env`, keys or network: the RPCs and the providers are stubbed.
 - With Bun, `bun run test` exits with status 0 even when a test fails, so read the `Tests … passed` line.
 - Run one file with `bunx --bun vitest run <path>`, and one test by adding `-t "<test name>"`.
 
 ## Layout
 
 - `src/api/`: Elysia routes (`routes/`) and the TypeBox response models (`models.ts`).
-- `src/services/`: business logic. Payouts through NEAR Intents are in `Payout.service.ts`.
+- `src/services/`: business logic.
 - `src/sdks/`: chain and provider integrations:
   - `EvmActor`, `NearActor`, `StellarActor` and `GnoActor`: the operator wallet on EVM, on NEAR, on Stellar and on Gno.land;
-  - `NearIntents`: the 1Click API;
   - `QuickNode` and `Alchemy`: deposit notifiers;
   - `Alchemy` and `Thirdweb`: gas sponsors;
   - `Uniswap`, `Rhea`, `Soroswap` and `GnoSwap`: swap quotes on EVM, on NEAR, on Stellar and on Gno.land;
   - `x402GnoFacilitator`: verifies and broadcasts x402 payments on Gno.land.
+  - `Iris`: Circle's attestations for CCTP payouts, which `Payout.service.ts` mints on the payout chain.
 - `src/shared/chains/registry.ts`: every supported chain, with each provider's name for it under `descriptors`.
 - `src/shared/kiteContract.ts`, `src/shared/kiteNearContract.ts`, `src/shared/kiteStellarContract.ts` and `src/shared/kiteGnoContract.ts`: the Kite contracts on EVM, on NEAR, on Stellar and on Gno.land. `predictAddress` on NEAR, on Stellar and on Gno.land must stay byte for byte with the `types` crates of [Kite-01/near-contracts](https://github.com/Kite-01/near-contracts) and [Kite-01/stellar-contracts](https://github.com/Kite-01/stellar-contracts), and with `p/kite` in [Kite-01/gno-contracts](https://github.com/Kite-01/gno-contracts); their tests pin the same vectors.
 - `src/db/schema/`: drizzle tables. The migrations generated from them are in `drizzle/`.
 - `src/shared/scheduler/`: pg-boss queues and workers.
-- `src/test/`: test setup, factories and API helpers. `setup.mts` stubs NEAR Intents, the scheduler and the operator wallets.
+- `src/test/`: test setup, factories and API helpers. `setup.mts` stubs the scheduler and the operator wallets.
 - `client/`: the React dashboard and checkout. `client/src/api/` is generated from the OpenAPI spec by Hey API, so don't edit it by hand.
 
 ## Rules

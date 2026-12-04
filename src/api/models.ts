@@ -1,13 +1,17 @@
 import {
   ApiKeyScope,
+  ChainStatus,
   ChainType,
   FeeType,
   KeyType,
   KeyVars,
   PaymentLinkUsage,
-  PayoutStatus,
   Provider,
   ProviderAction,
+  PayoutStatus,
+  QuoteChannel,
+  Settlement,
+  SettlementReason,
   TransferStatus,
   WebhookCategory,
 } from "../shared/constants";
@@ -53,7 +57,9 @@ const App = t.Object(
     websiteUrl: Nullable(t.String()),
     termsOfServiceUrl: Nullable(t.String()),
     privacyPolicyUrl: Nullable(t.String()),
-    payoutAsset: Nullable(t.String()),
+    x402Enabled: t.Boolean(),
+    x402Chains: t.Array(Uuid),
+    payoutChainId: Nullable(Uuid),
     payoutAddress: Nullable(t.String()),
     deletedAt: Nullable(Timestamp),
     createdAt: Timestamp,
@@ -66,6 +72,9 @@ const AppChain = t.Object(
   {
     chainId: Uuid,
     address: ChainAddress,
+    x402Allowed: t.Boolean(),
+    x402Enabled: t.Boolean(),
+    CCTPPayout: t.Boolean(),
     createdAt: Timestamp,
     updatedAt: Timestamp,
   },
@@ -111,7 +120,6 @@ const Token = t.Object(
     version: Nullable(t.String()),
     icon: Nullable(t.String()),
     supportsEIP3009: t.Boolean(),
-    nearIntentsAssetId: Nullable(t.String()),
     listed: t.Boolean(),
     deletedAt: Nullable(Timestamp),
     createdAt: Timestamp,
@@ -136,6 +144,7 @@ const ChainConfig = t.Object(
     onchainNotifierProviders: t.Array(t.Enum(Provider)),
     gasSponsorProviders: t.Array(t.Enum(Provider)),
     maxGasPrice: Nullable(BigIntString),
+    x402Enabled: t.Boolean(),
     createdAt: Timestamp,
     updatedAt: Timestamp,
     settlementToken: ref(Token),
@@ -145,7 +154,22 @@ const ChainConfig = t.Object(
 );
 
 const ChainWithConfig = t.Object(
-  { ...Chain.properties, config: Nullable(ref(ChainConfig)) },
+  {
+    ...Chain.properties,
+    config: Nullable(ref(ChainConfig)),
+    status: t.Enum(ChainStatus),
+    cctp: Nullable(
+      t.Object({
+        domain: Int,
+        tokenMessenger: t.String(),
+        messageTransmitter: t.String(),
+        usdc: t.String(),
+        forwarder: t.Optional(t.String()),
+      }),
+    ),
+    CCTPPayout: t.Boolean(),
+    noPayoutReason: Nullable(t.Enum(SettlementReason)),
+  },
   named("ChainWithConfig"),
 );
 
@@ -157,6 +181,7 @@ const ConfiguredChain = t.Object(
     icon: t.String(),
     settlementToken: ref(Token),
     usdPeggedToken: ref(Token),
+    CCTPPayout: t.Boolean(),
   },
   named("ConfiguredChain"),
 );
@@ -181,6 +206,8 @@ const SupportedChain = t.Object(
       }),
     ),
     confirmations: Int,
+    CCTPPayout: t.Boolean(),
+    cctpDomain: Nullable(Int),
   },
   named("SupportedChain"),
 );
@@ -291,6 +318,7 @@ const Quote = t.Object(
     swapPool: Nullable(t.String()),
     reference: Nullable(t.String()),
     meta: t.Unsafe<unknown>(Nullable(Json)),
+    channel: t.Enum(QuoteChannel),
     expiresAt: Timestamp,
     createdAt: Timestamp,
     updatedAt: Timestamp,
@@ -345,6 +373,17 @@ const EvmKiteTransferInput = t.Object(
     routerAddress: ChainAddress,
     poolFeeTier: Int,
     implementation: ChainAddress,
+    cctp: t.Optional(
+      t.Object({
+        tokenMessenger: ChainAddress,
+        destinationDomain: Int,
+        mintRecipient: t.String(),
+        destinationCaller: t.String(),
+        hookData: t.String(),
+        maxFee: Digits,
+        minFinalityThreshold: Int,
+      }),
+    ),
   },
   named("EvmKiteTransferInput"),
 );
@@ -409,6 +448,19 @@ const StellarKiteTransferInput = t.Object(
       }),
     ),
     implementation: t.String(),
+    cctp: t.Optional(
+      Nullable(
+        t.Object({
+          token_messenger: ChainAddress,
+          destination_domain: Int,
+          mint_recipient: t.String(),
+          destination_caller: t.String(),
+          hook_data: t.String(),
+          max_fee: Digits,
+          min_finality_threshold: Int,
+        }),
+      ),
+    ),
   },
   named("StellarKiteTransferInput"),
 );
@@ -440,6 +492,8 @@ const Transfer = t.Object(
     appId: Uuid,
     quoteId: Uuid,
     settlementRecipient: ChainAddress,
+    settlement: t.Enum(Settlement),
+    settlementReason: Nullable(t.Enum(SettlementReason)),
     minAmountOut: BigIntString,
     refundAddress: ChainAddress,
     payinAddress: ChainAddress,
@@ -455,6 +509,7 @@ const Transfer = t.Object(
     x402Payer: Nullable(t.String()),
     x402AuthorizationNonce: Nullable(t.String()),
     x402AuthorizationHash: Nullable(t.String()),
+    settlementCallId: Nullable(t.String()),
     x402SettlementCallId: Nullable(t.String()),
     x402BlockchainHash: Nullable(t.String()),
     x402LeaseExpiresAt: Nullable(Timestamp),
@@ -464,6 +519,27 @@ const Transfer = t.Object(
     updatedAt: Timestamp,
   },
   named("Transfer"),
+);
+
+const Payout = t.Object(
+  {
+    status: t.Enum(PayoutStatus),
+    destinationChainId: Uuid,
+    destinationCaip2Id: t.String(),
+    recipient: ChainAddress,
+    amount: Nullable(BigIntString),
+    maxFee: BigIntString,
+    burnHash: Nullable(t.String()),
+    burnExplorerUrl: Nullable(t.String()),
+    destinationHash: Nullable(t.String()),
+    destinationExplorerUrl: Nullable(t.String()),
+    attested: t.Boolean(),
+    attempts: Int,
+    error: Nullable(t.String()),
+    createdAt: Timestamp,
+    updatedAt: Timestamp,
+  },
+  named("Payout"),
 );
 
 const TransferTimelineEntry = t.Object(
@@ -477,45 +553,12 @@ const TransferTimelineEntry = t.Object(
   named("TransferTimelineEntry"),
 );
 
-const Payout = t.Object(
-  {
-    transferId: Uuid,
-    depositAddress: ChainAddress,
-    destinationAsset: t.String(),
-    destinationSymbol: t.String(),
-    destinationChain: t.String(),
-    recipient: t.String(),
-    refundTo: ChainAddress,
-    deadline: Timestamp,
-    status: t.Enum(PayoutStatus),
-    amountOut: Nullable(BigIntString),
-    refundedAmount: Nullable(BigIntString),
-    blockchainHash: Nullable(t.String()),
-    explorerUrl: Nullable(t.String()),
-    reason: Nullable(t.String()),
-    createdAt: Timestamp,
-    updatedAt: Timestamp,
-  },
-  named("Payout"),
-);
-
-const PayoutToken = t.Object(
-  {
-    assetId: t.String(),
-    blockchain: t.String(),
-    symbol: t.String(),
-    decimals: Int,
-    contractAddress: Nullable(t.String()),
-  },
-  named("PayoutToken"),
-);
-
 const TransferDetails = t.Object(
   {
     ...Transfer.properties,
     timeline: t.Array(ref(TransferTimelineEntry)),
-    payout: Nullable(ref(Payout)),
     quote: ref(QuoteDetails),
+    payout: Nullable(ref(Payout)),
   },
   named("TransferDetails"),
 );
@@ -549,7 +592,7 @@ const CreatedTransfer = t.Object(
 const Webhook = t.Object(
   {
     id: Uuid,
-    appId: Uuid,
+    appId: Nullable(Uuid),
     url: t.String(),
     label: t.String(),
     categories: t.Array(t.Enum(WebhookCategory)),
@@ -597,7 +640,7 @@ const Event = t.Object(
   {
     id: Uuid,
     sourceId: Nullable(t.String()),
-    appId: Uuid,
+    appId: Nullable(Uuid),
     category: t.Enum(WebhookCategory),
     previousCategoryStatus: Nullable(t.String()),
     currentCategoryStatus: t.String(),
@@ -658,6 +701,20 @@ const SystemInfo = t.Object(
     ),
   },
   named("SystemInfo"),
+);
+
+const OperatorGas = t.Object(
+  {
+    chainId: Uuid,
+    caip2Id: t.String(),
+    address: ChainAddress,
+    balance: Nullable(t.String()),
+    symbol: t.String(),
+    decimals: Int,
+    sponsored: t.Boolean(),
+    low: t.Boolean(),
+  },
+  named("OperatorGas"),
 );
 
 const Stats = t.Object(
@@ -882,11 +939,6 @@ export const models = new Elysia({ name: "Models" }).model({
   Transfer,
   TransferTimelineEntry,
   Payout,
-  PayoutToken,
-  PayoutTokenList: t.Object(
-    { data: t.Array(ref(PayoutToken)) },
-    named("PayoutTokenList"),
-  ),
   TransferDetails,
   TransferListItem,
   TransferPage: Page("TransferPage", TransferListItem),
@@ -903,6 +955,8 @@ export const models = new Elysia({ name: "Models" }).model({
   ProviderStatus,
   ProviderStatusList: List("ProviderStatusList", ProviderStatus),
   SystemInfo,
+  OperatorGas,
+  OperatorGasList: List("OperatorGasList", OperatorGas),
   Stats,
   x402Supported,
   x402PaymentRequirements,

@@ -18,9 +18,7 @@ export const webhook = pgTable(
   "kite_webhook",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    appId: uuid("app_id")
-      .notNull()
-      .references(() => app.id, { onDelete: "restrict" }),
+    appId: uuid("app_id").references(() => app.id, { onDelete: "restrict" }),
     url: text("url").notNull(),
     label: text("label").notNull(),
     categories: text("categories", { enum: toEnum(WebhookCategory) })

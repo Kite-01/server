@@ -51,6 +51,12 @@ type ChainBase = {
   descriptors?: Record<string, unknown>;
 };
 
+export type CCTPContracts = {
+  tokenMessenger: string;
+  messageTransmitter: string;
+  usdc: string;
+};
+
 export type EvmChain = ChainBase & {
   type: ChainType.Evm;
   chainId: number;
@@ -67,6 +73,10 @@ export type EvmChain = ChainBase & {
       SwapRouter02?: string;
       UniswapV2Router02?: string;
     };
+    /**
+     * @see https://developers.circle.com/cctp/references/contract-addresses
+     */
+    CCTP?: CCTPContracts;
   };
 };
 
@@ -94,6 +104,12 @@ export type StellarChain = ChainBase & {
     Soroswap?: {
       router: string;
     };
+    /**
+     * @see https://developers.circle.com/cctp/references/stellar-contracts
+     */
+    CCTP?: CCTPContracts & {
+      forwarder: string;
+    };
   };
 };
 
@@ -116,6 +132,10 @@ const icon = (folder: string) => {
 };
 
 export const Chains: Record<Caip2Id, Chain> = {
+  /**
+   *
+   * MAINNETS
+   */
   "eip155:1": {
     caip2Id: "eip155:1",
     type: ChainType.Evm,
@@ -130,10 +150,12 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: mainnet.nativeCurrency,
     descriptors: {
-      NearIntents: "eth",
       TrustWallet: "ethereum",
       Alchemy: "ETH_MAINNET",
       QuickNode: "ethereum-mainnet",
+      CCTP: {
+        domain: 0,
+      },
     },
     contracts: {
       multicall3: mainnet.contracts.multicall3,
@@ -141,6 +163,11 @@ export const Chains: Record<Caip2Id, Chain> = {
       Uniswap: {
         SwapRouter02: "0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45",
         UniswapV2Router02: "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D",
+      },
+      CCTP: {
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        usdc: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
       },
     },
   },
@@ -158,10 +185,12 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: optimism.nativeCurrency,
     descriptors: {
-      NearIntents: "op",
       TrustWallet: "optimism",
       Alchemy: "OPT_MAINNET",
       QuickNode: "optimism-mainnet",
+      CCTP: {
+        domain: 2,
+      },
     },
     contracts: {
       multicall3: optimism.contracts.multicall3,
@@ -169,6 +198,11 @@ export const Chains: Record<Caip2Id, Chain> = {
       Uniswap: {
         SwapRouter02: "0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45",
         UniswapV2Router02: "0x4A7b5Da61326A6379179b40d00F57E5bbDC962c2",
+      },
+      CCTP: {
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        usdc: "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
       },
     },
   },
@@ -191,7 +225,6 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: bsc.nativeCurrency,
     descriptors: {
-      NearIntents: "bsc",
       TrustWallet: "binance",
       Alchemy: "BNB_MAINNET",
       QuickNode: "bnbchain-mainnet",
@@ -219,10 +252,12 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: polygon.nativeCurrency,
     descriptors: {
-      NearIntents: "pol",
       TrustWallet: "polygon",
       Alchemy: "MATIC_MAINNET",
       QuickNode: "polygon-mainnet",
+      CCTP: {
+        domain: 7,
+      },
     },
     contracts: {
       multicall3: polygon.contracts.multicall3,
@@ -230,6 +265,11 @@ export const Chains: Record<Caip2Id, Chain> = {
       Uniswap: {
         SwapRouter02: "0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45",
         UniswapV2Router02: "0xedf6066a2b290C185783862C7F4776A2C8077AD1",
+      },
+      CCTP: {
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        usdc: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
       },
     },
   },
@@ -247,7 +287,6 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: robinhood.nativeCurrency,
     descriptors: {
-      NearIntents: "hood",
       TrustWallet: "robinhoodchain",
       Alchemy: "ROBINHOOD_MAINNET",
       QuickNode: "robinhood-mainnet",
@@ -275,10 +314,12 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: base.nativeCurrency,
     descriptors: {
-      NearIntents: "base",
       TrustWallet: "base",
       Alchemy: "BASE_MAINNET",
       QuickNode: "base-mainnet",
+      CCTP: {
+        domain: 6,
+      },
     },
     contracts: {
       multicall3: base.contracts.multicall3,
@@ -286,6 +327,11 @@ export const Chains: Record<Caip2Id, Chain> = {
       Uniswap: {
         SwapRouter02: "0x2626664c2603336E57B271c5C0b26F421741e481",
         UniswapV2Router02: "0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24",
+      },
+      CCTP: {
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       },
     },
   },
@@ -303,10 +349,12 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: arbitrum.nativeCurrency,
     descriptors: {
-      NearIntents: "arb",
       TrustWallet: "arbitrum",
       Alchemy: "ARB_MAINNET",
       QuickNode: "arbitrum-mainnet",
+      CCTP: {
+        domain: 3,
+      },
     },
     contracts: {
       multicall3: arbitrum.contracts.multicall3,
@@ -314,6 +362,11 @@ export const Chains: Record<Caip2Id, Chain> = {
       Uniswap: {
         SwapRouter02: "0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45",
         UniswapV2Router02: "0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24",
+      },
+      CCTP: {
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        usdc: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
       },
     },
   },
@@ -331,10 +384,12 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: monad.nativeCurrency,
     descriptors: {
-      NearIntents: "monad",
       TrustWallet: "monad",
       Alchemy: "MONAD_MAINNET",
       QuickNode: "monad-mainnet",
+      CCTP: {
+        domain: 15,
+      },
     },
     contracts: {
       multicall3: monad.contracts.multicall3,
@@ -342,6 +397,11 @@ export const Chains: Record<Caip2Id, Chain> = {
       Uniswap: {
         SwapRouter02: "0xfE31F71C1b106EAc32F1A19239c9a9A72ddfb900",
         UniswapV2Router02: "0x4B2ab38DBF28D31D467aA8993f6c2585981D6804",
+      },
+      CCTP: {
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        usdc: "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
       },
     },
   },
@@ -387,6 +447,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "UNICHAIN_MAINNET",
       QuickNode: "unichain-mainnet",
+      CCTP: {
+        domain: 10,
+      },
     },
     contracts: {
       multicall3: unichain.contracts.multicall3,
@@ -394,6 +457,11 @@ export const Chains: Record<Caip2Id, Chain> = {
       Uniswap: {
         SwapRouter02: "0x73855d06DE49d0fe4A9c42636Ba96c62da12FF9C",
         UniswapV2Router02: "0x284F11109359a7e1306C3e447ef14D38400063FF",
+      },
+      CCTP: {
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        usdc: "0x078D782b760474a361dDA0AF3839290b0EF57AD6",
       },
     },
   },
@@ -414,6 +482,9 @@ export const Chains: Record<Caip2Id, Chain> = {
       TrustWallet: "arc",
       Alchemy: "ARC_MAINNET",
       QuickNode: "arc-mainnet",
+      CCTP: {
+        domain: 26,
+      },
     },
     contracts: {
       multicall3: arc.contracts.multicall3,
@@ -421,6 +492,11 @@ export const Chains: Record<Caip2Id, Chain> = {
       Uniswap: {
         SwapRouter02: "0x53BF6B0684Ec7eF91e1387Da3D1a1769bC5A6F77",
         UniswapV2Router02: "0x1f7d7550B1b028f7571E69A784071F0205FD2EfA",
+      },
+      CCTP: {
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        usdc: "0x3600000000000000000000000000000000000000",
       },
     },
   },
@@ -465,10 +541,12 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: avalanche.nativeCurrency,
     descriptors: {
-      NearIntents: "avax",
       TrustWallet: "avalanchec",
       Alchemy: "AVAX_MAINNET",
       QuickNode: "avalanche-mainnet",
+      CCTP: {
+        domain: 1,
+      },
     },
     contracts: {
       multicall3: avalanche.contracts.multicall3,
@@ -476,6 +554,11 @@ export const Chains: Record<Caip2Id, Chain> = {
       Uniswap: {
         SwapRouter02: "0xbb00FF08d01D300023C629E8fFfFcb65A5a578cE",
         UniswapV2Router02: "0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24",
+      },
+      CCTP: {
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        usdc: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
       },
     },
   },
@@ -498,7 +581,6 @@ export const Chains: Record<Caip2Id, Chain> = {
       decimals: 24,
     },
     descriptors: {
-      NearIntents: "near",
       TrustWallet: "near",
     },
     contracts: {
@@ -509,6 +591,47 @@ export const Chains: Record<Caip2Id, Chain> = {
       },
     },
   },
+  "stellar:pubnet": {
+    caip2Id: "stellar:pubnet",
+    type: ChainType.Stellar,
+    networkPassphrase: "Public Global Stellar Network ; September 2015",
+    name: "Stellar",
+    icon: icon("stellar"),
+    beta: true,
+    publicRpcUrls: ["https://mainnet.sorobanrpc.com"],
+    confirmations: 1,
+    blockExplorer: {
+      name: "StellarExpert",
+      url: "https://stellar.expert/explorer/public",
+    },
+    nativeCurrency: {
+      name: "Stellar Lumens",
+      symbol: "XLM",
+      decimals: 7,
+    },
+    descriptors: {
+      TrustWallet: "stellar",
+      CCTP: {
+        domain: 27,
+      },
+    },
+    contracts: {
+      nativeToken: "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+      usdc: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+      CCTP: {
+        tokenMessenger:
+          "CAE2G5Z77UP7GYPYGFOWFGW7C7J6I4YP2AFGSADRKQY62SYUFLPNFTXL",
+        messageTransmitter:
+          "CACMENFFJPJMSDAJQLX4R7K3SFZIW2LJSE3R2UMLGSWHFHS353FVXAZV",
+        forwarder: "CBZL2IH7F6BIDAA3WBNXYKIXSATJGMSW7K5P5MJ6STX5RXN47TZJDF5T",
+        usdc: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+      },
+    },
+  },
+  /**
+   *
+   * TESTNETS
+   */
   "eip155:11155111": {
     caip2Id: "eip155:11155111",
     type: ChainType.Evm,
@@ -526,6 +649,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "ETH_SEPOLIA",
       QuickNode: "ethereum-sepolia",
+      CCTP: {
+        domain: 0,
+      },
     },
     contracts: {
       multicall3: sepolia.contracts.multicall3,
@@ -533,6 +659,11 @@ export const Chains: Record<Caip2Id, Chain> = {
       Uniswap: {
         SwapRouter02: "0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E",
         UniswapV2Router02: "0xeE567Fe1712Faf6149d80dA1E6934E354124CfE3",
+      },
+      CCTP: {
+        tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        usdc: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
       },
     },
   },
@@ -553,6 +684,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "MONAD_TESTNET",
       QuickNode: "monad-testnet",
+      CCTP: {
+        domain: 15,
+      },
     },
     contracts: {
       multicall3: monadTestnet.contracts.multicall3,
@@ -568,6 +702,11 @@ export const Chains: Record<Caip2Id, Chain> = {
          * @see https://github.com/portdeveloper/puddleswap#contracts-monad-testnet
          */
         UniswapV2Router02: "0x430c23895c8D44883526e3E0B09327dAD8766660",
+      },
+      CCTP: {
+        tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        usdc: "0x534b2f3A21130d7a60830c2Df862319e593943A3",
       },
     },
   },
@@ -588,12 +727,20 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "BASE_SEPOLIA",
       QuickNode: "base-sepolia",
+      CCTP: {
+        domain: 6,
+      },
     },
     contracts: {
       multicall3: baseSepolia.contracts.multicall3,
       WETH9: "0x4200000000000000000000000000000000000006",
       Uniswap: {
         SwapRouter02: "0x94cC0AaC535CCDB3C01d6787D6413C739ae12bc4",
+      },
+      CCTP: {
+        tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
       },
     },
   },
@@ -614,12 +761,20 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "ARB_SEPOLIA",
       QuickNode: "arbitrum-sepolia",
+      CCTP: {
+        domain: 3,
+      },
     },
     contracts: {
       multicall3: arbitrumSepolia.contracts.multicall3,
       WETH9: "0x980B62Da83eFf3D4576C647993b0c1D7faf17c73",
       Uniswap: {
         SwapRouter02: "0x101F443B4d1b059569D643917553c771E1b9663E",
+      },
+      CCTP: {
+        tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        usdc: "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d",
       },
     },
   },
@@ -640,12 +795,20 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "OPT_SEPOLIA",
       QuickNode: "optimism-sepolia",
+      CCTP: {
+        domain: 2,
+      },
     },
     contracts: {
       multicall3: optimismSepolia.contracts.multicall3,
       WETH9: "0x4200000000000000000000000000000000000006",
       Uniswap: {
         SwapRouter02: "0x94cC0AaC535CCDB3C01d6787D6413C739ae12bc4",
+      },
+      CCTP: {
+        tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        usdc: "0x5fd84259d66Cd46123540766Be93DFE6D43130D7",
       },
     },
   },
@@ -695,6 +858,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     nativeCurrency: polygonAmoy.nativeCurrency,
     descriptors: {
       Alchemy: "MATIC_AMOY",
+      CCTP: {
+        domain: 7,
+      },
     },
     contracts: {
       multicall3: polygonAmoy.contracts.multicall3,
@@ -709,6 +875,11 @@ export const Chains: Record<Caip2Id, Chain> = {
          * @see https://docs.20lab.app/decentralized-exchanges/supported-exchanges
          */
         UniswapV2Router02: "0x6E682B51F8bb67294B522b75a1E79dDd4502cc94",
+      },
+      CCTP: {
+        tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        usdc: "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582",
       },
     },
   },
@@ -754,6 +925,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "ARC_TESTNET",
       QuickNode: "arc-testnet",
+      CCTP: {
+        domain: 26,
+      },
     },
     contracts: {
       multicall3: arcTestnet.contracts.multicall3,
@@ -764,6 +938,11 @@ export const Chains: Record<Caip2Id, Chain> = {
          * Community "Arc Swap" Uniswap V2 deployment
          */
         UniswapV2Router02: "0xE27d5D256B370604F1Ff060fB489c6A8E3F8A6D9",
+      },
+      CCTP: {
+        tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        usdc: "0x3600000000000000000000000000000000000000",
       },
     },
   },
@@ -812,6 +991,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "UNICHAIN_SEPOLIA",
       QuickNode: "unichain-sepolia",
+      CCTP: {
+        domain: 10,
+      },
     },
     contracts: {
       multicall3: unichainSepolia.contracts.multicall3,
@@ -819,6 +1001,11 @@ export const Chains: Record<Caip2Id, Chain> = {
       Uniswap: {
         SwapRouter02: "0xd1AAE39293221B77B0C71fBD6dCb7Ea29Bb5B166",
         UniswapV2Router02: "0x6e8C9D62A16419357eA998229126D2fD6B1CCfbF",
+      },
+      CCTP: {
+        tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        usdc: "0x31d0220469e10c4E71834a79b1f276d740d3768F",
       },
     },
   },
@@ -863,6 +1050,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     descriptors: {
       Alchemy: "AVAX_FUJI",
       QuickNode: "avalanche-fuji",
+      CCTP: {
+        domain: 1,
+      },
     },
     contracts: {
       multicall3: avalancheFuji.contracts.multicall3,
@@ -873,6 +1063,11 @@ export const Chains: Record<Caip2Id, Chain> = {
          * @see https://docs.sushi.com/contracts/cpamm
          */
         UniswapV2Router02: "0x1b02dA8Cb0d097eB8D57A175b88c7D8b47997506",
+      },
+      CCTP: {
+        tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        usdc: "0x5425890298aed601595a70AB815c96711a31Bc65",
       },
     },
   },
@@ -976,12 +1171,23 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     descriptors: {
       TrustWallet: "stellar",
+      CCTP: {
+        domain: 27,
+      },
     },
     contracts: {
       nativeToken: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
       usdc: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
       Soroswap: {
         router: "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+      },
+      CCTP: {
+        tokenMessenger:
+          "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+        messageTransmitter:
+          "CBJ6MTCKKZG73PMDZCJMSFRD7DQEMI4FKDH7CGDSV4W6FHCRBCQAVVJY",
+        forwarder: "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ",
+        usdc: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
       },
     },
   },

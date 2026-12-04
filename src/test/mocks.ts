@@ -6,9 +6,9 @@ import {
   type Hex,
 } from "viem";
 import { mnemonicToAccount } from "viem/accounts";
-import { vi } from "vitest";
 import { stellarKeypair } from "../shared/stellarAddress";
 import { gnoKey } from "../shared/gnoAddress";
+import { vi } from "vitest";
 
 export const testMnemonic =
   "test test test test test test test test test test test junk";
@@ -23,7 +23,8 @@ export const schedulerMock = {
   enqueueRecover: vi.fn(async () => undefined),
   enqueueForward: vi.fn(async () => undefined),
   enqueueUntrack: vi.fn(async () => undefined),
-  enqueueCheckPayout: vi.fn(async () => undefined),
+  enqueuePayoutAttest: vi.fn(async () => undefined),
+  enqueuePayoutMint: vi.fn(async () => undefined),
   send: vi.fn(async () => undefined),
 };
 
@@ -169,28 +170,8 @@ export const fakeGnoActor = {
   ),
 };
 
-export const nearIntentsMock = {
-  getTokens: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []),
-  getAssetId: vi.fn(
-    async (..._args: unknown[]): Promise<string | null> => null,
-  ),
-  quote: vi.fn(async (..._args: unknown[]): Promise<unknown> => {
-    throw new Error("quote not stubbed");
-  }),
-  getStatus: vi.fn(async (..._args: unknown[]): Promise<unknown> => {
-    throw new Error("getStatus not stubbed");
-  }),
-};
-
 export const resetMocks = () => {
   for (const fn of Object.values(schedulerMock)) fn.mockClear();
-  for (const fn of Object.values(nearIntentsMock)) fn.mockReset();
-  nearIntentsMock.getTokens.mockResolvedValue([]);
-  nearIntentsMock.getAssetId.mockResolvedValue(null);
-  nearIntentsMock.quote.mockRejectedValue(new Error("quote not stubbed"));
-  nearIntentsMock.getStatus.mockRejectedValue(
-    new Error("getStatus not stubbed"),
-  );
   for (const fn of Object.values(fakeActor)) fn.mockReset();
   for (const fn of Object.values(fakeNearActor)) fn.mockReset();
   fakeNearActor.getAddress.mockReturnValue(nearOperator);

@@ -14,12 +14,23 @@ import {
 import {
   fakeActor,
   fakeStellarActor,
-  nearIntentsMock,
   operatorAddress,
   resetMocks,
 } from "../../test/mocks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { KeyType, KeyVars, Provider } from "../../shared/constants";
+import {
+  ChainStatus,
+  KeyType,
+  KeyVars,
+  Provider,
+  WebhookCategory,
+} from "../../shared/constants";
+import { x402AccessService } from "../x402Access.service";
+import { acceptChain, enableX402 } from "../../test/factories";
+import { schedulerMock } from "../../test/mocks";
+import { event } from "../../db/schema";
+import { asc, eq } from "drizzle-orm";
+import { db } from "../../db";
 import { ChainService } from "../Chain.service";
 import { KvService } from "../Kv.service";
 import { env } from "../../shared/env";
@@ -135,22 +146,6 @@ describe("ChainService", () => {
       });
       tokens = { settlement: usdc.id, usd: usdc.id };
       readContract.mockResolvedValue(true);
-    });
-
-    it("refreshes the settlement token's NEAR Intents asset id", async () => {
-      nearIntentsMock.getAssetId.mockResolvedValue("nep141:base-usdc.near");
-      await service.upsertChainConfig(chainId, config(tokens));
-
-      expect(
-        (await service.getChainById(chainId))?.config?.settlementToken,
-      ).toMatchObject({ nearIntentsAssetId: "nep141:base-usdc.near" });
-
-      nearIntentsMock.getAssetId.mockRejectedValue(new Error("down"));
-      await service.upsertChainConfig(chainId, config(tokens));
-
-      expect(
-        (await service.getChainById(chainId))?.config?.settlementToken,
-      ).toMatchObject({ nearIntentsAssetId: "nep141:base-usdc.near" });
     });
 
     it("saves a normalised configuration and updates it in place", async () => {
@@ -330,5 +325,107 @@ describe("ChainService", () => {
   it("is untouched by app data", async () => {
     await createApp();
     expect(await service.getChains()).toEqual([]);
+  });
+});
+
+describe("Chain events", () => {
+  let chainId: string;
+  let tokens: { settlement: string; usd: string };
+
+  const chainEvents = () =>
+    db
+      .select()
+      .from(event)
+      .where(eq(event.category, WebhookCategory.Chain))
+      .orderBy(asc(event.createdAt));
+
+  const statuses = async () =>
+    (await chainEvents()).map((row) => row.currentCategoryStatus);
+
+  beforeEach(async () => {
+    env.KITE_IS_TESTNET = false;
+    resetMocks();
+    readContract.mockReset().mockResolvedValue(true);
+    fakeActor.publicClient.mockResolvedValue({ readContract });
+    await providerVars();
+    chainId = (await service.createChain({ caip2Id: "eip155:8453" })).id;
+    const usdc = await createToken(chainId, {
+      address: USDC,
+      symbol: "USDC",
+      decimals: 6,
+    });
+    tokens = { settlement: usdc.id, usd: usdc.id };
+  });
+
+  it("announces Live when the configuration completes, as a system event", async () => {
+    await service.upsertChainConfig(chainId, config(tokens));
+    await service.upsertChainConfig(chainId, {
+      ...config(tokens),
+      slippageBps: 200,
+      x402Enabled: true,
+    });
+
+    const [live] = await chainEvents();
+    expect(await statuses()).toEqual([ChainStatus.Live]);
+    expect(live).toMatchObject({
+      appId: null,
+      previousCategoryStatus: ChainStatus.Deactivated,
+      data: expect.objectContaining({
+        chainId,
+        caip2Id: "eip155:8453",
+        name: "Base",
+        testnet: false,
+        x402: false,
+        // the test token isn't Base's native USDC
+        CCTPPayout: false,
+      }),
+    });
+    expect(schedulerMock.enqueueEvent).toHaveBeenCalledWith(
+      null,
+      live.id,
+      expect.anything(),
+    );
+  });
+
+  it("announces Deactivated, Live again and Deleted", async () => {
+    await service.upsertChainConfig(chainId, config(tokens));
+    await service.updateChainActiveStatus(chainId, false);
+    await service.updateChainActiveStatus(chainId, false);
+    await service.updateChainActiveStatus(chainId, true);
+    await service.deleteChain(chainId);
+
+    expect(await statuses()).toEqual([
+      ChainStatus.Live,
+      ChainStatus.Deactivated,
+      ChainStatus.Live,
+      ChainStatus.Deleted,
+    ]);
+  });
+
+  it("announces nothing for a chain that was never configured", async () => {
+    await service.updateChainActiveStatus(chainId, false);
+    await service.updateChainActiveStatus(chainId, true);
+    await service.deleteChain(chainId);
+
+    expect(await statuses()).toEqual([]);
+  });
+
+  it("refuses x402 on a chain that isn't Live, whatever its flags", async () => {
+    const app_ = await createApp();
+    await service.upsertChainConfig(chainId, {
+      ...config(tokens),
+      x402Enabled: true,
+    });
+    await acceptChain(app_.id, chainId);
+    await enableX402(app_.id, chainId);
+    const access = new x402AccessService();
+
+    expect(await access.whyOff(app_.id, chainId)).toBeNull();
+
+    await service.updateChainActiveStatus(chainId, false);
+    expect(await access.whyOff(app_.id, chainId)).toEqual({
+      level: "chain",
+      message: "Kite doesn't support x402 on Base",
+    });
   });
 });

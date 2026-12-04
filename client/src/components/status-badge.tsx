@@ -10,6 +10,10 @@ const statuses: Record<string, "success" | "pending" | "warning" | "danger"> = {
   Refunded: "warning",
   Failed: "danger",
   Cancelled: "danger",
+  Delivered: "success",
+  Burned: "pending",
+  Attested: "pending",
+  Fallback: "warning",
 };
 
 const label = (status: string) => status.replace(/([a-z])([A-Z])/g, "$1 $2");

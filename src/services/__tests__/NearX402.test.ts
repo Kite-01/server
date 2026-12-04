@@ -1,3 +1,5 @@
+import { enableX402 } from "../../test/factories";
+import { QuoteChannel } from "../../shared/constants";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import {
@@ -94,10 +96,12 @@ describe("x402 on NEAR", () => {
       .mockResolvedValue({ isValid: true, payer: PAYER });
     scheme.settle.mockReset();
     ({ appId, chainId, usdcId } = await setupNearChain());
+    await enableX402(appId, chainId);
   });
 
   const open = async () => {
     const quote = await createNearQuoteRow({
+      channel: QuoteChannel.x402,
       appId,
       chainId,
       sourceTokenId: usdcId,
