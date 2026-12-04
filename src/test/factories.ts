@@ -1,6 +1,3 @@
-import { getAddress } from "viem";
-import { and, eq } from "drizzle-orm";
-import { db } from "../db";
 import {
   apiKey,
   app,
@@ -15,7 +12,10 @@ import {
 } from "../db/schema";
 import { FeeType, Provider } from "../shared/constants";
 import { operatorAddress } from "./mocks";
+import { getAddress } from "viem";
 import { signing } from "../shared/signing";
+import { and, eq } from "drizzle-orm";
+import { db } from "../db";
 
 let sequence = 0;
 
@@ -98,7 +98,6 @@ export const createConfiguredChain = async (
   return { chain: row, usdc, config };
 };
 
-// the app takes payments on the chain, paid to `address` there
 export const acceptChain = async (
   appId: string,
   chainId: string,

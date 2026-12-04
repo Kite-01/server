@@ -1,29 +1,21 @@
 import { getOnchainActor } from "../shared/onchainActor";
+import { NearNativeToken } from "../shared/nearAccount";
+import { GnoNativeToken } from "../shared/gnoAddress";
 import { ChainService } from "./Chain.service";
+import { zeroAddress } from "viem";
 import { ChainType } from "../shared/constants";
 import { getChain } from "../shared/chains";
 import { version } from "../../package.json";
-import { NearNativeToken } from "../shared/nearAccount";
-import { GnoNativeToken } from "../shared/gnoAddress";
-import { zeroAddress } from "viem";
-
-const lowGas = {
-  [ChainType.Near]: 10n ** 24n,
-  [ChainType.Stellar]: 5n * 10n ** 7n,
-  [ChainType.Gno]: 5n * 10n ** 6n,
-  [ChainType.Evm]: 1_500_000n,
-};
-
-const addressUrl = (explorer: string, address: string) => {
-  const [base, query] = explorer.split("?");
-  return /gnoscan\.io/.test(base)
-    ? `${base}/account/${address}${query ? `?${query}` : ""}`
-    : `${explorer}/address/${address}`;
-};
 
 export class SystemService {
   getGas = async () => {
     const chains = await new ChainService().getChains();
+    const config = {
+      [ChainType.Near]: 10n ** 24n,
+      [ChainType.Stellar]: 5n * 10n ** 7n,
+      [ChainType.Gno]: 5n * 10n ** 6n,
+      [ChainType.Evm]: 1_500_000n,
+    };
 
     return Promise.all(
       chains
@@ -51,7 +43,7 @@ export class SystemService {
           let balance: bigint | null = null;
 
           if (native) {
-            let floor = lowGas[registry.type];
+            let floor = config[registry.type];
 
             try {
               balance = await actor.getBalance(chain.caip2Id, native, address);
@@ -86,6 +78,12 @@ export class SystemService {
 
   getInfo = async () => {
     const chains = await new ChainService().getChains();
+    const addressUrl = (explorer: string, address: string) => {
+      const [base, query] = explorer.split("?");
+      return /gnoscan\.io/.test(base)
+        ? `${base}/account/${address}${query ? `?${query}` : ""}`
+        : `${explorer}/address/${address}`;
+    };
 
     return {
       version,

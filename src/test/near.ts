@@ -1,10 +1,10 @@
-import { QuoteChannel } from "../shared/constants";
-import { db } from "../db";
 import { appChain, chain, chainConfig, quote, token } from "../db/schema";
 import { kiteNear, type NearKiteTransfer } from "../shared/kiteNearContract";
-import { createApp } from "./factories";
 import { fakeNearActor } from "./mocks";
+import { QuoteChannel } from "../shared/constants";
+import { createApp } from "./factories";
 import { env } from "../shared/env";
+import { db } from "../db";
 
 export const NEAR_CAIP2 = "near:testnet" as Caip2Id;
 export const NEAR_FACTORY = "kite-factory.near";
@@ -66,26 +66,47 @@ export const setupNearChain = async () => {
       string,
       { transfer?: NearKiteTransfer; account_id?: string },
     ];
-    if (contractId === NEAR_FACTORY && method === "implementation")
+
+    if (contractId === NEAR_FACTORY && method === "implementation") {
       return NEAR_IMPLEMENTATION;
-    if (contractId === NEAR_FACTORY && method === "predict_address")
+    }
+    if (contractId === NEAR_FACTORY && method === "predict_address") {
       return kiteNear.predictAddress(NEAR_FACTORY, params.transfer!);
-    if (contractId === NEAR_FACTORY && method === "deploy_deposit")
+    }
+    if (contractId === NEAR_FACTORY && method === "deploy_deposit") {
       return "6000000000000000000000";
+    }
+
     if (method === "get_status") return "Open";
-    if (method === "get_progress") return { wrapped: false };
-    if (method === "storage_balance_of")
+    if (method === "get_progress") {
+      return {
+        wrapped: false,
+      };
+    }
+
+    if (method === "storage_balance_of") {
       return params.account_id === NEAR_SHOP
         ? null
         : { total: "1", available: "0" };
-    if (method === "storage_balance_bounds")
-      return { min: "1250000000000000000000" };
+    }
+
+    if (method === "storage_balance_bounds") {
+      return {
+        min: "1250000000000000000000",
+      };
+    }
+
     throw new Error(`unexpected view ${contractId}.${method}`);
   });
 
   fakeNearActor.getAccount.mockResolvedValue(nearDeployedAccount());
 
-  return { appId, chainId, usdcId: usdc.id, nearId: near.id };
+  return {
+    appId,
+    chainId,
+    usdcId: usdc.id,
+    nearId: near.id,
+  };
 };
 
 export const nearDeployedAccount = (amount = 0n, storageUsage = 434) => ({
@@ -126,18 +147,24 @@ export const createNearQuoteRow = async (input: {
 export const nearOutcome = (
   receipts: Array<{ logs: string[]; executor?: string }>,
   status: "success" | "failure" = "success",
-) => ({
-  status,
-  transactionHash: "TxHash111",
-  failure: status === "failure" ? "{}" : undefined,
-  outcome: {
-    transaction_outcome: { id: "TxHash111" },
-    receipts_outcome: receipts.map((r, i) => ({
-      id: `r${i}`,
-      outcome: { logs: r.logs, executor_id: r.executor ?? NEAR_FACTORY },
-    })),
-  },
-});
+) => {
+  return {
+    status,
+    transactionHash: "TxHash111",
+    failure: status === "failure" ? "{}" : undefined,
+    outcome: {
+      transaction_outcome: { id: "TxHash111" },
+      receipts_outcome: receipts.map((r, i) => ({
+        id: `r${i}`,
+        outcome: {
+          logs: r.logs,
+          executor_id: r.executor ?? NEAR_FACTORY,
+        },
+      })),
+    },
+  };
+};
 
-export const nearEvent = (name: string, data: Record<string, unknown>) =>
-  `EVENT_JSON:${JSON.stringify({ standard: "kite", version: "1.0.0", event: name, data })}`;
+export const nearEvent = (name: string, data: Record<string, unknown>) => {
+  return `EVENT_JSON:${JSON.stringify({ standard: "kite", version: "1.0.0", event: name, data })}`;
+};

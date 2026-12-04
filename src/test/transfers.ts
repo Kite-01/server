@@ -1,8 +1,8 @@
 import { IMPLEMENTATION, USDC, ZERO, address } from "./factories";
+import { QuoteChannel, TransferStatus } from "../shared/constants";
 import { getAddress, keccak256, toHex } from "viem";
 import { deposit, quote, transfer } from "../db/schema";
 import { operatorAddress } from "./mocks";
-import { QuoteChannel, TransferStatus } from "../shared/constants";
 import { kite } from "../shared/kiteContract";
 import { db } from "../db";
 

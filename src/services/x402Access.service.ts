@@ -1,8 +1,8 @@
-import { and, eq, isNull } from "drizzle-orm";
 import { app, appChain, appX402Chain, chain } from "../db/schema";
+import { getChain, getSupportedChains } from "../shared/chains";
+import { and, eq, isNull } from "drizzle-orm";
 import { ChainStatus } from "../shared/constants";
 import { HttpError } from "../shared/errors";
-import { getChain, getSupportedChains } from "../shared/chains";
 import { db } from "../db";
 
 type ChainState = {
@@ -22,7 +22,6 @@ export const chainName = (caip2Id: string) => {
   }
 };
 
-// Deactivated also covers a chain that has never been Live; events tell the two apart
 export const chainStatusOf = (row: ChainState | undefined) => {
   if (!row || row.deletedAt) return ChainStatus.Deleted;
 
@@ -45,7 +44,13 @@ export class x402AccessService {
   getChainLevel = async (chainId: string) => {
     const row = await db.query.chain.findFirst({
       where: eq(chain.id, chainId),
-      with: { config: { columns: { x402Enabled: true } } },
+      with: {
+        config: {
+          columns: {
+            x402Enabled: true,
+          },
+        },
+      },
     });
 
     return {
@@ -85,7 +90,6 @@ export class x402AccessService {
     };
   };
 
-  // the first level that is off for this app and chain, with its error, or null when all four are on
   whyOff = async (
     appId: string | undefined,
     chainId: string,
@@ -93,17 +97,35 @@ export class x402AccessService {
     const level = await this.getChainLevel(chainId);
     const name = chainName(level.row?.caip2Id ?? chainId);
 
-    if (!level.on) return { level: "chain", message: x402Errors.chain(name) };
+    if (!level.on) {
+      return {
+        level: "chain",
+        message: x402Errors.chain(name),
+      };
+    }
+
     if (!appId) return null;
 
     const levels = await this.getAppLevels(appId);
-    if (!levels.app) return { level: "app", message: x402Errors.app() };
+    if (!levels.app) {
+      return {
+        level: "app",
+        message: x402Errors.app(),
+      };
+    }
+
     if (!levels.allowed.has(chainId)) {
-      return { level: "allowed", message: x402Errors.allowed(name) };
+      return {
+        level: "allowed",
+        message: x402Errors.allowed(name),
+      };
     }
 
     if (!levels.enabled.has(chainId)) {
-      return { level: "enabled", message: x402Errors.enabled(name) };
+      return {
+        level: "enabled",
+        message: x402Errors.enabled(name),
+      };
     }
 
     return null;

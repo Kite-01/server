@@ -24,12 +24,6 @@ import {
   x402_SettlementLeaseSeconds,
   x402_StellarMaxFeeStroops,
 } from "../shared/constants";
-import { getAddress, keccak256, parseAbiItem, toHex, type Hex } from "viem";
-import { x402EvmFacilitatorSigner } from "../sdks/x402EvmFacilitatorSigner";
-import { deposit, quote, token, transfer } from "../db/schema";
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { withX402Observer } from "../shared/context/x402";
-import { x402Facilitator } from "@x402/core/facilitator";
 import {
   getNearActor,
   getOnchainActor,
@@ -40,18 +34,12 @@ import {
   ExactGnoFacilitator,
   decodeGnoPayment,
 } from "../sdks/x402GnoFacilitator";
-import { GnoNativeToken } from "../shared/gnoAddress";
-import { TransferService } from "./Transfer.service";
-import { ExactEvmScheme } from "@x402/evm/exact/facilitator";
-import { ExactNearScheme } from "@x402/near/exact/facilitator";
 import {
   ESTIMATED_BLOCK_SECONDS,
   decodeSignedDelegateB64,
   fromBase64,
   parseFtTransferArgs,
 } from "@x402/near";
-import { x402NearFacilitatorSigner } from "../sdks/x402NearFacilitatorSigner";
-import { ExactStellarScheme } from "@x402/stellar/exact/facilitator";
 import {
   getAddressCredentials,
   getEstimatedLedgerCloseTimeSeconds,
@@ -65,13 +53,25 @@ import {
   scValToNative,
   Transaction as StellarTransaction,
 } from "@stellar/stellar-sdk";
-import { getChain } from "../shared/chains";
+import { getAddress, keccak256, parseAbiItem, toHex, type Hex } from "viem";
+import { deposit, quote, token, transfer } from "../db/schema";
+import { x402NearFacilitatorSigner } from "../sdks/x402NearFacilitatorSigner";
+import { x402EvmFacilitatorSigner } from "../sdks/x402EvmFacilitatorSigner";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { ExactStellarScheme } from "@x402/stellar/exact/facilitator";
+import { x402AccessService } from "./x402Access.service";
+import { withX402Observer } from "../shared/context/x402";
+import { ExactNearScheme } from "@x402/near/exact/facilitator";
 import { NearNativeToken } from "../shared/kiteNearContract";
+import { TransferService } from "./Transfer.service";
+import { x402Facilitator } from "@x402/core/facilitator";
+import { ExactEvmScheme } from "@x402/evm/exact/facilitator";
+import { GnoNativeToken } from "../shared/gnoAddress";
 import { TokenService } from "./Token.service";
 import { ChainService } from "./Chain.service";
-import { x402AccessService } from "./x402Access.service";
-import { KvService } from "./Kv.service";
 import { Scheduler } from "../shared/scheduler";
+import { KvService } from "./Kv.service";
+import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
 import { kite } from "../shared/kiteContract";
 import { db } from "../db";
@@ -94,6 +94,7 @@ export class x402Service {
         caip2Id,
         getStellarActor(),
       );
+
       const url =
         chain.config.rpcUrls?.[0] ?? getChain(caip2Id).publicRpcUrls[0];
 

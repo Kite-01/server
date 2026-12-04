@@ -107,8 +107,6 @@ export class Alchemy implements GasSponsor, OnchainNotifier {
     signer: LocalAccount,
     options: SdkOptions,
   ): Promise<string | null> => {
-    // signed by a throwaway key so it can never execute;
-    // Alchemy checks the chain, EIP-7702 and the gas policy first, then refuses the signature
     const client = this.getClient(
       caip2Id,
       privateKeyToAccount(generatePrivateKey()),

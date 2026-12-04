@@ -1,9 +1,9 @@
-import { Uniswap } from "../sdks/Uniswap";
-import { Rhea } from "../sdks/Rhea";
-import { Soroswap } from "../sdks/Soroswap";
-import { GnoSwap } from "../sdks/GnoSwap";
-import { getChain } from "./chains";
 import { ChainType } from "./constants";
+import { Soroswap } from "../sdks/Soroswap";
+import { getChain } from "./chains";
+import { Uniswap } from "../sdks/Uniswap";
+import { GnoSwap } from "../sdks/GnoSwap";
+import { Rhea } from "../sdks/Rhea";
 
 export type SwapQuote = {
   amount: bigint;
@@ -30,40 +30,88 @@ export const swapQuoter = {
   quoteExactInput: async (input: ExactInput): Promise<SwapQuote | null> => {
     if (getChain(input.caip2Id).type === ChainType.Stellar) {
       const q = await new Soroswap().quoteExactInput(input);
-      return q && { amount: q.amount, feeTier: null, pool: q.path.join(",") };
+      return (
+        q && {
+          amount: q.amount,
+          feeTier: null,
+          pool: q.path.join(","),
+        }
+      );
     }
 
     if (getChain(input.caip2Id).type === ChainType.Gno) {
       const q = await new GnoSwap().quoteExactInput(input);
-      return q && { amount: q.amount, feeTier: null, pool: q.pool };
+      return (
+        q && {
+          amount: q.amount,
+          feeTier: null,
+          pool: q.pool,
+        }
+      );
     }
 
     if (getChain(input.caip2Id).type === ChainType.Near) {
       const q = await new Rhea().quoteExactInput(input);
-      return q && { amount: q.amount, feeTier: null, pool: q.pool };
+      return (
+        q && {
+          amount: q.amount,
+          feeTier: null,
+          pool: q.pool,
+        }
+      );
     }
 
     const q = await new Uniswap().quoteExactInput(input);
-    return q && { amount: q.amount, feeTier: q.feeTier, pool: null };
+    return (
+      q && {
+        amount: q.amount,
+        feeTier: q.feeTier,
+        pool: null,
+      }
+    );
   },
 
   quoteExactOutput: async (input: ExactOutput): Promise<SwapQuote | null> => {
     if (getChain(input.caip2Id).type === ChainType.Stellar) {
       const q = await new Soroswap().quoteExactOutput(input);
-      return q && { amount: q.amount, feeTier: null, pool: q.path.join(",") };
+      return (
+        q && {
+          amount: q.amount,
+          feeTier: null,
+          pool: q.path.join(","),
+        }
+      );
     }
 
     if (getChain(input.caip2Id).type === ChainType.Gno) {
       const q = await new GnoSwap().quoteExactOutput(input);
-      return q && { amount: q.amount, feeTier: null, pool: q.pool };
+      return (
+        q && {
+          amount: q.amount,
+          feeTier: null,
+          pool: q.pool,
+        }
+      );
     }
 
     if (getChain(input.caip2Id).type === ChainType.Near) {
       const q = await new Rhea().quoteExactOutput(input);
-      return q && { amount: q.amount, feeTier: null, pool: q.pool };
+      return (
+        q && {
+          amount: q.amount,
+          feeTier: null,
+          pool: q.pool,
+        }
+      );
     }
 
     const q = await new Uniswap().quoteExactOutput(input);
-    return q && { amount: q.amount, feeTier: q.feeTier, pool: null };
+    return (
+      q && {
+        amount: q.amount,
+        feeTier: q.feeTier,
+        pool: null,
+      }
+    );
   },
 };
