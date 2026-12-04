@@ -170,6 +170,7 @@ const PayoutPanel = ({
   const retry = useMutate(transfersRetryPayoutMutation(), {
     success: "Retrying the payout",
   });
+
   const token = transfer.quote.targetToken;
   const reached = payoutSteps.indexOf(
     payout.status as (typeof payoutSteps)[number],
@@ -179,22 +180,27 @@ const PayoutPanel = ({
   const rows: [string, React.ReactNode][] = [
     ["Status", <StatusBadge status={payout.status} />],
     [
-      "To",
-      <span className="flex items-center gap-1">
-        <ChainName
-          caip2Id={payout.destinationCaip2Id}
-          supported={supportedChains}
-        />
-        <Hash value={payout.recipient} />
-      </span>,
+      "Destination chain",
+      <ChainName
+        caip2Id={payout.destinationCaip2Id}
+        supported={supportedChains}
+      />,
     ],
+    ["Destination address", <Hash value={payout.recipient} />],
     ...(payout.amount
       ? ([["Amount", formatToken(payout.amount, token)]] as [
           string,
           React.ReactNode,
         ][])
       : []),
-    ["CCTP fee", formatToken(payout.maxFee, token)],
+    [
+      "CCTP fee",
+      Number(payout.maxFee) === 0 ? (
+        <None />
+      ) : (
+        formatToken(payout.maxFee, token)
+      ),
+    ],
     ...(payout.burnHash
       ? ([
           [
@@ -308,6 +314,13 @@ const Detail = ({
   // Label/value pairs, keyed by label where they're rendered.
   /* oxlint-disable react/jsx-key */
   const rows: [string, React.ReactNode][] = [
+    ["Channel", <ChannelBadge channel={quote.channel} />],
+    [
+      "Customer",
+      quote.customer?.name ?? quote.customer?.externalId ?? <None />,
+    ],
+    ["Customer pays", formatToken(quote.sourceAmount, quote.sourceToken)],
+    ["Value", formatUsd(quote.targetUsdAmount)],
     [
       "Chain",
       <ChainName
@@ -316,13 +329,6 @@ const Detail = ({
       />,
     ],
     ["Status", <StatusBadge status={transfer.status} />],
-    ["Channel", <ChannelBadge channel={quote.channel} />],
-    ["Customer pays", formatToken(quote.sourceAmount, quote.sourceToken)],
-    ["Value", formatUsd(quote.targetUsdAmount)],
-    [
-      "Customer",
-      quote.customer?.name ?? quote.customer?.externalId ?? <None />,
-    ],
     ["Reference", quote.reference ?? <None />],
     ["Payin address", <Hash value={transfer.payinAddress} />],
     ["Refund address", <Hash value={transfer.refundAddress} />],

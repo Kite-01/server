@@ -261,7 +261,7 @@ export const Quotes = () => {
             header: "Status",
             cell: (row) =>
               new Date(row.expiresAt) < new Date() ? (
-                <Badge variant="neutral">Expired</Badge>
+                <Badge variant="count">Expired</Badge>
               ) : (
                 <Badge variant="success">Open</Badge>
               ),

@@ -1,4 +1,3 @@
-import { FeeChannels, feeChannels } from "@/components/channel-badge";
 import { useQuery } from "@tanstack/react-query";
 import {
   IconDiscount2,
@@ -380,12 +379,6 @@ export const Fees = () => {
             },
           },
           {
-            header: "Channel",
-            exportValue: (row) =>
-              feeChannels(row.condition)?.join(", ") ?? "All",
-            cell: (row) => <FeeChannels condition={row.condition} />,
-          },
-          {
             header: "Recipient",
             exportValue: (row) => row.feeAddress ?? "Default",
             cell: (row) =>
@@ -395,7 +388,7 @@ export const Fees = () => {
                   <CopyButton value={row.feeAddress} />
                 </div>
               ) : (
-                <span className="text-muted">Default</span>
+                <span className="text-muted">Default (Operator)</span>
               ),
           },
           {

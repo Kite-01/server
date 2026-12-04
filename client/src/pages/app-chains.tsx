@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { IconBlocks, IconPencil } from "@tabler/icons-react";
+import { IconAlertCircle, IconBlocks, IconPencil } from "@tabler/icons-react";
 import { useState, type FormEvent } from "react";
 import {
   appsGetOptions,
@@ -27,7 +27,6 @@ import {
 import { shortAddress } from "@/lib/format";
 import { useAppHeaders, useMutate } from "@/lib/queries";
 import None from "@/components/none";
-import { Badge } from "@/components/ui/badge";
 import { ChainName, useSupportedChains } from "./chains";
 
 const AddressForm = ({
@@ -59,14 +58,21 @@ const AddressForm = ({
   return (
     <form className="space-y-4" onSubmit={submit}>
       {noPayout && !address && (
-        <div className="rounded-lg border border-warning/20 bg-warning/10 p-3 text-sm">
-          <p className="font-medium">
-            Payments on {chain.name} won't be paid out.
-          </p>
-          <p className="text-muted">
-            Kite can't move them to your payout address, so they'll settle to
-            the address you enter here, on {chain.name}. Add it anyway?
-          </p>
+        <div className="rounded-lg border border-blue-400 bg-blue-50 p-3 text-sm">
+          <div className="flex items-center gap-1.5 mb-2">
+            <IconAlertCircle className="size-5" strokeWidth={1.5} />
+            <p className="font-medium text-[15px]">
+              Payments won't route through CCTP.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <p className="text-muted">
+              Kite can't move them to your payout address via CCTP, so they'll
+              settle to the address you enter here, on {chain.name}.
+            </p>
+
+            <p className="text-muted">Add it anyway? [y/N]</p>
+          </div>
         </div>
       )}
       <Field label="Address" hint={`Payments on ${chain.name} settle here.`}>
@@ -145,19 +151,20 @@ export const AppChains = () => {
           {
             header: "Chain",
             cell: (row) => (
-              <div className="flex items-center gap-2 font-medium">
+              <div className="flex items-center gap-1.5 font-medium">
                 <ChainName caip2Id={row.caip2Id} supported={supported.data} />
                 {noPayout(row) && (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Badge variant="warning" className="py-0.5 text-[11px]">
-                        No payout
-                      </Badge>
+                      <IconAlertCircle
+                        className="size-4.5 text-blue-500"
+                        strokeWidth={2}
+                      />
                     </TooltipTrigger>
                     <TooltipContent>
                       <p>
-                        Settles on its own chain: Kite can't pay out from{" "}
-                        {row.name}.
+                        Settles on its own chain: Kite can't do a CCTP pay out
+                        from {row.name}.
                       </p>
                     </TooltipContent>
                   </Tooltip>
@@ -227,7 +234,7 @@ export const AppChains = () => {
                     <span className="inline-flex">{toggle}</span>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p>{blocked}</p>
+                    <p className="text-center">{blocked}</p>
                   </TooltipContent>
                 </Tooltip>
               ) : (

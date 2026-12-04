@@ -13,9 +13,9 @@ export type PickerOption = {
 };
 
 const OptionLabel = ({ option }: { option: PickerOption }) => (
-  <span className="flex min-w-0 items-center gap-2">
+  <span className="flex min-w-0 items-center gap-1.5">
     {option.icon !== undefined && (
-      <SmartImage url={option.icon} className="size-5" />
+      <SmartImage url={option.icon} className="size-5.25" />
     )}
     <span className="truncate">{option.label}</span>
     {option.extra}

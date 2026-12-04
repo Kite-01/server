@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { formatDateTime, shortId } from "@/lib/format";
 import { useAppHeaders, useMutate } from "@/lib/queries";
 import {
+  Icon123,
   IconListDetails,
   IconPencil,
   IconSend,
@@ -260,7 +261,7 @@ const WebhookList = ({ system = false }: { system?: boolean }) => {
           icon: IconWebhook,
           title: system ? "No system webhooks yet" : "No webhooks yet",
           description: system
-            ? "Add an endpoint to hear when chains go Live, are deactivated or deleted."
+            ? "Add an endpoint to receive system events"
             : "Add an endpoint to receive signed events when payments change.",
         }}
         toolbar={
@@ -425,21 +426,22 @@ export const Webhooks = () => {
       <div className="mb-6 flex w-fit gap-0.5 rounded-full bg-white p-1">
         {(
           [
-            ["app", "App webhooks"],
-            ["system", "System webhooks"],
+            ["app", IconWebhook, "App"],
+            ["system", Icon123, "System"],
           ] as const
-        ).map(([item, label]) => (
+        ).map(([item, Icon, label]) => (
           <button
             key={item}
             type="button"
             onClick={() => setTab(item)}
             className={cn(
-              "rounded-full px-3.5 py-1.5 font-medium transition-colors text-sm",
+              "rounded-full px-3.5 py-1.5 font-medium transition-colors text-sm flex items-center gap-1.5",
               tab === item
                 ? "bg-soft text-ink shadow-sm"
                 : "text-muted hover:text-ink",
             )}
           >
+            <Icon className="size-4" strokeWidth={1.5} />
             {label}
           </button>
         ))}

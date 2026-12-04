@@ -140,22 +140,16 @@ export const Chains = () => {
             cell: (row) =>
               !row.config ? (
                 <Badge variant="warning">Needs configuration</Badge>
-              ) : row.status === "Live" ? (
-                <Badge variant="success">Live</Badge>
               ) : (
-                <Badge variant="neutral">{row.status}</Badge>
+                <Badge variant={row.status === "Live" ? "success" : "danger"}>
+                  {row.status === "Live" ? "Active" : "Inactive"}
+                </Badge>
               ),
           },
           {
             header: "CCTP payout",
-            exportValue: (row) =>
-              row.CCTPPayout ? `Domain ${row.cctp?.domain}` : "No",
-            cell: (row) =>
-              row.CCTPPayout ? (
-                <Badge variant="success">Domain {row.cctp?.domain}</Badge>
-              ) : (
-                <Badge variant="neutral">No</Badge>
-              ),
+            exportValue: (row) => (row.CCTPPayout ? "Yes" : "No"),
+            cell: (row) => (row.CCTPPayout ? "Yes" : "No"),
           },
           {
             header: "Supports x402",
@@ -216,7 +210,7 @@ export const Chains = () => {
                 label: chain.name,
                 icon: chain.icon,
                 extra: chain.beta && (
-                  <Badge variant="pending" className="px-2 py-0.5 text-[10px]">
+                  <Badge variant="pending" className="text-[10px] px-2 py-0.5">
                     Beta
                   </Badge>
                 ),

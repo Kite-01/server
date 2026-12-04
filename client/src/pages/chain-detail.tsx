@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  IconAlertCircle,
   IconBlocks,
   IconCoins,
+  IconDiscountCheck,
+  IconLocationBroken,
   IconPencil,
   IconPlus,
   IconTrash,
@@ -265,21 +268,27 @@ const ConfigurationForm = ({
           )}
         </div>
 
-        <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm text-ink">
+        <div className="flex w-full items-center gap-2.5 justify-between text-sm text-ink mb-10">
+          <label
+            className="flex items-center gap-1.5 cursor-pointer"
+            htmlFor="support-x402-payment"
+          >
+            Support x402 payments?
+            <InfoTip>
+              Kite pays the gas of every x402 payment, so turn it on only on
+              chains you are willing to support.
+            </InfoTip>
+          </label>
           <Switch
+            id="support-x402-payment"
             checked={values.x402Enabled}
             onCheckedChange={(x402Enabled) =>
               setValues({ ...values, x402Enabled })
             }
           />
-          Supports x402
-          <InfoTip>
-            Kite pays the gas of every x402 payment, so turn it on only on
-            chains cheap enough to carry it.
-          </InfoTip>
-        </label>
+        </div>
 
-        <Section title="Advanced">
+        <Section title="Additional Configuration">
           {evm && (
             <>
               <ProviderRow
@@ -303,6 +312,8 @@ const ConfigurationForm = ({
             </>
           )}
 
+          <hr className="mb-6 border-line" />
+
           <Field
             label="RPC URLs"
             hint="Optional; public RPCs are used as a fallback."
@@ -323,12 +334,14 @@ const ConfigurationForm = ({
                       size="icon"
                       className="size-9.5 shrink-0"
                       aria-label="Add RPC URL"
-                      onClick={() =>
-                        setValues({
-                          ...values,
-                          rpcUrls: [...values.rpcUrls, ""],
-                        })
-                      }
+                      onClick={() => {
+                        if (values.rpcUrls[values.rpcUrls.length - 1].trim()) {
+                          setValues({
+                            ...values,
+                            rpcUrls: [...values.rpcUrls, ""],
+                          });
+                        }
+                      }}
                     >
                       <IconPlus className="size-4" />
                     </Button>
@@ -574,22 +587,13 @@ const noPayoutText = {
 };
 
 const CctpCard = ({ chain }: { chain: ChainWithConfig }) => {
-  const rows: [string, string | undefined][] = chain.cctp
-    ? [
-        ["Domain", String(chain.cctp.domain)],
-        ["TokenMessenger", chain.cctp.tokenMessenger],
-        ["MessageTransmitter", chain.cctp.messageTransmitter],
-        ["USDC", chain.cctp.usdc],
-        ["Forwarder", chain.cctp.forwarder],
-      ]
-    : [];
   const reason = chain.cctp ? chain.noPayoutReason : "NoCctpRoute";
 
   return (
-    <Card className="max-w-2xl space-y-3 p-6 text-sm">
+    <Card className="max-w-2xl space-y-3 p-6 py-4 text-sm">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-1.5 font-medium">
-          CCTP Payout
+          CCTP payout status
           <InfoTip>
             Whether apps can be paid out in USDC on this chain, moved from other
             chains through Circle's Cross-Chain Transfer Protocol.{" "}
@@ -603,22 +607,30 @@ const CctpCard = ({ chain }: { chain: ChainWithConfig }) => {
             </a>
           </InfoTip>
         </span>
-        <Badge variant={chain.CCTPPayout ? "success" : "neutral"}>
-          {chain.CCTPPayout ? "Supported" : "Not supported"}
+
+        <Badge
+          variant={chain.CCTPPayout ? "success" : "danger"}
+          className="pr-1.5 gap-0.75"
+        >
+          {chain.CCTPPayout ? (
+            <>
+              <span>Supported</span>
+              <IconDiscountCheck strokeWidth={1.5} className="size-4" />
+            </>
+          ) : (
+            <>
+              <span>Not supported</span>
+              <IconAlertCircle strokeWidth={1.5} className="size-4" />
+            </>
+          )}
         </Badge>
       </div>
-      {reason && <p className="text-muted">{noPayoutText[reason]}</p>}
-      {rows.length > 0 && (
-        <dl className="space-y-2">
-          {rows
-            .filter(([, value]) => value)
-            .map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-4">
-                <dt className="text-muted">{label}</dt>
-                <dd className="break-all text-right font-mono">{value}</dd>
-              </div>
-            ))}
-        </dl>
+
+      {reason && (
+        <p className="text-red-500 flex items-center gap-1.5">
+          <IconLocationBroken className="size-4.25" strokeWidth={1.5} />
+          <span>{noPayoutText[reason]}</span>
+        </p>
       )}
     </Card>
   );
