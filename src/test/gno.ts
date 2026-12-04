@@ -1,10 +1,10 @@
-import { QuoteChannel } from "../shared/constants";
-import { db } from "../db";
 import { appChain, chain, chainConfig, quote, token } from "../db/schema";
-import { kiteGno } from "../shared/kiteGnoContract";
-import { createApp } from "./factories";
+import { QuoteChannel } from "../shared/constants";
 import { fakeGnoActor } from "./mocks";
+import { createApp } from "./factories";
+import { kiteGno } from "../shared/kiteGnoContract";
 import { env } from "../shared/env";
+import { db } from "../db";
 
 export const GNO_CAIP2 = "gno:onyx-1" as Caip2Id;
 export const GNO_NS = "g1dd5hgetyv4m97h6lta047h6lta047h6lcxye47";

@@ -31,7 +31,6 @@ describe("dashboard", { timeout: 60_000 }, () => {
     await mkdir(join(dir, "client/dist/assets"), { recursive: true });
     await writeFile(join(dir, "client/dist/index.html"), Index);
     await writeFile(join(dir, "client/dist/assets/test.js"), "console.log(1)");
-
     await writeFile(join(dir, "secret.txt"), "secret");
 
     vi.spyOn(process, "cwd").mockReturnValue(dir);

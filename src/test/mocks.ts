@@ -6,9 +6,9 @@ import {
   type Hex,
 } from "viem";
 import { mnemonicToAccount } from "viem/accounts";
-import { vi } from "vitest";
 import { stellarKeypair } from "../shared/stellarAddress";
 import { gnoKey } from "../shared/gnoAddress";
+import { vi } from "vitest";
 
 export const testMnemonic =
   "test test test test test test test test test test test junk";

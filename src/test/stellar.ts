@@ -1,15 +1,15 @@
-import { QuoteChannel } from "../shared/constants";
-import { Networks, StrKey, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { db } from "../db";
-import { appChain, chain, chainConfig, quote, token } from "../db/schema";
 import {
   kiteStellar,
   type StellarKiteTransfer,
 } from "../shared/kiteStellarContract";
+import { appChain, chain, chainConfig, quote, token } from "../db/schema";
+import { Networks, StrKey, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { StellarSimulationError } from "../sdks/StellarActor";
-import { createApp } from "./factories";
 import { fakeStellarActor } from "./mocks";
+import { QuoteChannel } from "../shared/constants";
+import { createApp } from "./factories";
 import { env } from "../shared/env";
+import { db } from "../db";
 
 export const STELLAR_CAIP2 = "stellar:testnet" as Caip2Id;
 export const STELLAR_FACTORY =
@@ -70,7 +70,11 @@ export const setupStellarChain = async () => {
     gasSponsorProviders: [],
   });
 
-  await db.insert(appChain).values({ appId, chainId, address: STELLAR_SHOP });
+  await db.insert(appChain).values({
+    appId,
+    chainId,
+    address: STELLAR_SHOP,
+  });
 
   fakeStellarActor.view.mockImplementation(async (...args: unknown[]) => {
     const [, contract, method, params] = args as [
@@ -79,24 +83,38 @@ export const setupStellarChain = async () => {
       string,
       xdr.ScVal[],
     ];
-    if (contract === STELLAR_FACTORY && method === "implementation")
+
+    if (contract === STELLAR_FACTORY && method === "implementation") {
       return STELLAR_IMPLEMENTATION;
-    if (contract === STELLAR_FACTORY && method === "predict_address")
+    }
+
+    if (contract === STELLAR_FACTORY && method === "predict_address") {
       return kiteStellar.predictAddress(
         STELLAR_FACTORY,
         fromScVal(params[0]),
         Networks.TESTNET,
       );
+    }
+
     throw new Error(`unexpected view ${contract}.${method}`);
   });
+
   fakeStellarActor.simulate.mockRejectedValue(notDeployed());
 
-  return { appId, chainId, usdcId: usdc.id, xlmId: xlm.id };
+  return {
+    appId,
+    chainId,
+    usdcId: usdc.id,
+    xlmId: xlm.id,
+  };
 };
 
 const cctpOf = (value?: [string, Record<string, any>?]) => {
   const [variant, leg] = value ?? ["None"];
-  if (variant !== "Some" || !leg) return null;
+  if (variant !== "Some" || !leg) {
+    return null;
+  }
+
   const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
   return {
     token_messenger: leg.token_messenger,
@@ -115,6 +133,7 @@ const fromScVal = (value: xdr.ScVal): StellarKiteTransfer => {
     string,
     { router: string; path: string[] }?,
   ];
+
   return {
     id: Buffer.from(t.id).toString("hex"),
     pay_in: t.pay_in,

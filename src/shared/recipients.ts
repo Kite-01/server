@@ -32,6 +32,7 @@ export const whyCantReceive = async (input: {
       address,
       rpcUrls,
     );
+
     if (state === "unfunded")
       return `${address} isn't activated on ${chain.name}; fund it with XLM first`;
     if (state === "untrusted")

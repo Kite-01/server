@@ -27,7 +27,6 @@ const ownedBy = (appId: string | null) => {
 };
 
 export class WebhookService {
-  // system webhooks (no app) take only system categories, and app webhooks never do
   private assertCategories = (
     appId: string | null,
     categories: WebhookCategory[],
