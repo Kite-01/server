@@ -22,7 +22,7 @@ import {
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { overviewInfoOptions } from "@/api/@tanstack/react-query.gen";
 import { Logo } from "@/components/logo";
@@ -277,7 +277,9 @@ export const Shell = () => {
               <span>View only</span>
             </p>
           )}
-          <Outlet />
+          <Suspense fallback={null}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
     </div>

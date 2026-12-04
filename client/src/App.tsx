@@ -11,22 +11,82 @@ import { appsGetOptions } from "@/api/@tanstack/react-query.gen";
 import { Shell } from "@/components/shell";
 import { AppScope } from "@/lib/queries";
 import { useSession } from "@/lib/session";
-import { ApiKeys } from "@/pages/api-keys";
-import { Apps } from "@/pages/apps";
-import { ChainDetail } from "@/pages/chain-detail";
-import { Chains } from "@/pages/chains";
-import { Customers } from "@/pages/customers";
-import { Dashboard } from "@/pages/dashboard";
-import { Fees } from "@/pages/fees";
-import { Kv } from "@/pages/kv";
-import { Login } from "@/pages/login";
-import { PaymentLinks } from "@/pages/payment-links";
-import { PriceFeeds } from "@/pages/price-feeds";
-import { Providers } from "@/pages/providers";
-import { Quotes } from "@/pages/quotes";
-import { Transfers } from "@/pages/transfers";
-import { Webhooks } from "@/pages/webhooks";
-import { AppChains } from "@/pages/app-chains";
+
+const ApiKeys = lazy(() =>
+  import("@/pages/api-keys").then((module) => ({ default: module.ApiKeys })),
+);
+
+const Apps = lazy(() =>
+  import("@/pages/apps").then((module) => ({ default: module.Apps })),
+);
+
+const AppChains = lazy(() =>
+  import("@/pages/app-chains").then((module) => ({
+    default: module.AppChains,
+  })),
+);
+
+const ChainDetail = lazy(() =>
+  import("@/pages/chain-detail").then((module) => ({
+    default: module.ChainDetail,
+  })),
+);
+
+const Chains = lazy(() =>
+  import("@/pages/chains").then((module) => ({ default: module.Chains })),
+);
+
+const Customers = lazy(() =>
+  import("@/pages/customers").then((module) => ({
+    default: module.Customers,
+  })),
+);
+
+const Dashboard = lazy(() =>
+  import("@/pages/dashboard").then((module) => ({
+    default: module.Dashboard,
+  })),
+);
+
+const Fees = lazy(() =>
+  import("@/pages/fees").then((module) => ({ default: module.Fees })),
+);
+
+const Kv = lazy(() =>
+  import("@/pages/kv").then((module) => ({ default: module.Kv })),
+);
+
+const Login = lazy(() =>
+  import("@/pages/login").then((module) => ({ default: module.Login })),
+);
+
+const PaymentLinks = lazy(() =>
+  import("@/pages/payment-links").then((module) => ({
+    default: module.PaymentLinks,
+  })),
+);
+
+const PriceFeeds = lazy(() =>
+  import("@/pages/price-feeds").then((module) => ({
+    default: module.PriceFeeds,
+  })),
+);
+
+const Providers = lazy(() =>
+  import("@/pages/providers").then((module) => ({ default: module.Providers })),
+);
+
+const Quotes = lazy(() =>
+  import("@/pages/quotes").then((module) => ({ default: module.Quotes })),
+);
+
+const Transfers = lazy(() =>
+  import("@/pages/transfers").then((module) => ({ default: module.Transfers })),
+);
+
+const Webhooks = lazy(() =>
+  import("@/pages/webhooks").then((module) => ({ default: module.Webhooks })),
+);
 
 // Split out so its wallet code isn't loaded with the dashboard.
 const Pay = lazy(() => import("@/pages/pay").then((m) => ({ default: m.Pay })));
@@ -62,7 +122,13 @@ export const App = () => {
   }
 
   if (status === "loading") return null;
-  if (status === "signed-out") return <Login />;
+  if (status === "signed-out") {
+    return (
+      <Suspense fallback={null}>
+        <Login />
+      </Suspense>
+    );
+  }
 
   return (
     <Routes>
