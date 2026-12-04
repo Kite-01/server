@@ -31,7 +31,7 @@ import {
 import type { Stats, SupportedChain } from "@/api/types.gen";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
-import { StatusBadge } from "@/components/status-badge";
+import { TransferStatusBadge } from "@/components/payout-steps";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -990,7 +990,10 @@ export const Dashboard = () => {
                     </Td>
                   ) : null}
                   <Td>
-                    <StatusBadge status={transfer.status} />
+                    <TransferStatusBadge
+                      status={transfer.status}
+                      payout={transfer.payout}
+                    />
                   </Td>
                   <Td>
                     <ChainName
