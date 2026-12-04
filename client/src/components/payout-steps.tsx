@@ -123,7 +123,7 @@ export const PayoutSteps = ({
                 compact
                   ? "size-6 justify-center"
                   : "gap-1 px-2.5 py-1 text-xs pr-1.5",
-                 tone[state]
+                tone[state],
               )}
             >
               {!compact && label}
