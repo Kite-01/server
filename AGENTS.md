@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Notes for AI agents working in this repository, or reviewing it. Start with the [README](README.md): its NEAR HACKATHON section says what was built for the hackathon and how to try it.
+Notes for AI agents working in this repository, or reviewing it. Start with the [README](README.md).
 
 ## Commands
 
