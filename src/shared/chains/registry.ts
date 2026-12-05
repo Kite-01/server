@@ -578,6 +578,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: xLayer.nativeCurrency,
     descriptors: {
+      QuickNode: "xlayer-mainnet",
       CCTP: {
         domain: 37,
       },
@@ -1172,6 +1173,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: xLayerTestnet.nativeCurrency,
     descriptors: {
+      QuickNode: "xlayer-testnet",
       CCTP: {
         domain: 37,
       },
