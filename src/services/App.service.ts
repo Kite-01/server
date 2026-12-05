@@ -14,7 +14,12 @@ import { app, appChain, appX402Chain, chain as chainTable } from "../db/schema";
 import { AppError, NotFoundError } from "../shared/errors";
 import { whyCantReceive } from "../shared/recipients";
 import { ChainService } from "./Chain.service";
-import { ChainStatus } from "../shared/constants";
+import {
+  ChainStatus,
+  RecordStatus,
+  WebhookCategory,
+} from "../shared/constants";
+import { EventService } from "./Event.service";
 import { CCTPPayout } from "../shared/cctp";
 import { HttpError } from "../shared/errors";
 import { getChain } from "../shared/chains";
@@ -128,6 +133,12 @@ export class AppService {
       .values({ ...rest, ...payout })
       .returning();
 
+    await new EventService().systemEvent(
+      WebhookCategory.App,
+      RecordStatus.Created,
+      { appId: row.id, name: row.name },
+    );
+
     return {
       ...row,
       x402Chains: [] as string[],
@@ -201,7 +212,15 @@ export class AppService {
       .update(app)
       .set({ deletedAt: new Date() })
       .where(and(eq(app.id, appId), isNull(app.deletedAt)))
-      .returning({ id: app.id });
+      .returning({ id: app.id, name: app.name });
+
+    if (row) {
+      await new EventService().systemEvent(
+        WebhookCategory.App,
+        RecordStatus.Deleted,
+        { appId: row.id, name: row.name },
+      );
+    }
 
     return row ? this.reload(row.id, true) : undefined;
   };
