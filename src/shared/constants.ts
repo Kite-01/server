@@ -188,7 +188,7 @@ export const OneMinute = 60;
 export const OneHour = 60 * OneMinute;
 export const OneDay = 24 * OneHour;
 
-export const QuoteTTLSeconds = 5 * OneMinute;
+export const QuoteTTLSeconds = 7 * OneMinute;
 export const CancelledTransferWatchSeconds = 12 * OneHour;
 export const UniswapFeeTiers = [100, 500, 3000, 10000] as const;
 export const UniswapTwapWindowsSeconds = [
