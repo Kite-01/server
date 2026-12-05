@@ -47,7 +47,7 @@ const appCategories = toOptions([
   "ExcessRefund",
   "Payout",
 ]);
-const systemCategories = toOptions(["Chain"]);
+const systemCategories = toOptions(["Chain", "App", "PriceFeed", "Fee"]);
 
 const WebhookForm = ({
   system = false,

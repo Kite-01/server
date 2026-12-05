@@ -56,11 +56,23 @@ export enum WebhookCategory {
   ExcessRefund = "ExcessRefund",
   Chain = "Chain",
   Payout = "Payout",
+  App = "App",
+  PriceFeed = "PriceFeed",
+  Fee = "Fee",
 }
 
 export const SystemWebhookCategories: readonly WebhookCategory[] = [
   WebhookCategory.Chain,
+  WebhookCategory.App,
+  WebhookCategory.PriceFeed,
+  WebhookCategory.Fee,
 ];
+
+export enum RecordStatus {
+  Created = "Created",
+  Updated = "Updated",
+  Deleted = "Deleted",
+}
 
 export enum ChainStatus {
   Live = "Live",

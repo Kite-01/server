@@ -19,10 +19,11 @@ import {
   appX402Chain,
   event,
   fee,
+  priceFeed,
   quote,
   transfer,
 } from "../../../db/schema";
-import { resetMocks } from "../../../test/mocks";
+import { fakeActor, resetMocks } from "../../../test/mocks";
 import { eq, sql } from "drizzle-orm";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -104,6 +105,67 @@ describe("system webhooks and events", () => {
     );
     expect(forApp.status).toBe(400);
     expect(forApp.json.error.message).toContain("only for system webhooks");
+  });
+
+  it("records apps, price feeds and fees as system events", async () => {
+    const root = client(rootCredentials());
+    const { chain } = await createConfiguredChain();
+    const events = async (category: WebhookCategory) =>
+      (
+        await db
+          .select()
+          .from(event)
+          .where(eq(event.category, category))
+          .orderBy(event.createdAt)
+      ).map((e) => [e.appId, e.currentCategoryStatus, e.data]);
+
+    const created = await root.post("/api/apps", { name: "Shop" });
+    await client(rootCredentials(created.json.id)).delete("/api/apps");
+    expect(await events(WebhookCategory.App)).toEqual([
+      [null, "Created", { appId: created.json.id, name: "Shop" }],
+      [null, "Deleted", { appId: created.json.id, name: "Shop" }],
+    ]);
+
+    const systemFee = await root.post("/api/fees", {
+      chainId: chain.id,
+      label: "Platform",
+      type: "Variable",
+      value: "50",
+      condition: {},
+    });
+    await root.patch(`/api/fees/${systemFee.json.id}`, { value: "40" });
+    await root.delete(`/api/fees/${systemFee.json.id}`);
+    expect(
+      (await events(WebhookCategory.Fee)).map(([appId, status, data]) => [
+        appId,
+        status,
+        (data as { value: string }).value,
+      ]),
+    ).toEqual([
+      [null, "Created", "50"],
+      [null, "Updated", "40"],
+      [null, "Deleted", "40"],
+    ]);
+
+    fakeActor.publicClient.mockResolvedValue({
+      multicall: async () => [{ result: "EUR / USD" }, { result: 8 }],
+    });
+    const feed = await root.post("/api/price-feeds", {
+      chainId: chain.id,
+      address: "0x0000000000000000000000000000000000000001",
+    });
+    expect(feed.status).toBe(201);
+    await root.delete(`/api/price-feeds/${feed.json.id}`);
+    expect(
+      (await events(WebhookCategory.PriceFeed)).map(([, status, data]) => [
+        status,
+        (data as { baseCurrency: string }).baseCurrency,
+      ]),
+    ).toEqual([
+      ["Created", "EUR"],
+      ["Deleted", "EUR"],
+    ]);
+    expect(await db.select().from(priceFeed)).toEqual([]);
   });
 
   it("never shows system events in an app's event list", async () => {
