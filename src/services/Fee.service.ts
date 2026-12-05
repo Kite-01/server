@@ -5,7 +5,13 @@ import {
 } from "../shared/pagination";
 import { and, eq, isNull, or, desc, count, ilike } from "drizzle-orm";
 import { AppError, NotFoundError } from "../shared/errors";
-import { FeeType, QuoteChannel } from "../shared/constants";
+import {
+  FeeType,
+  QuoteChannel,
+  RecordStatus,
+  WebhookCategory,
+} from "../shared/constants";
+import { EventService } from "./Event.service";
 import { whyCantReceive } from "../shared/recipients";
 import { chain, fee } from "../db/schema";
 import { getChain } from "../shared/chains";
@@ -79,7 +85,17 @@ export class FeeService {
       .insert(fee)
       .values({ ...input, feeAddress })
       .returning();
+
+    await this.announce(RecordStatus.Created, row);
     return row;
+  };
+
+  private announce = (
+    status: RecordStatus,
+    row: typeof fee.$inferSelect | undefined,
+  ) => {
+    if (!row) return;
+    return new EventService().systemEvent(WebhookCategory.Fee, status, row);
   };
 
   private ownedBy = (appId: string | null) => {
@@ -173,6 +189,7 @@ export class FeeService {
       .where(and(eq(fee.id, feeId), this.ownedBy(appId)))
       .returning();
 
+    await this.announce(RecordStatus.Updated, row);
     return row;
   };
 
@@ -182,6 +199,7 @@ export class FeeService {
       .where(and(eq(fee.id, feeId), this.ownedBy(appId)))
       .returning();
 
+    await this.announce(RecordStatus.Deleted, row);
     return row;
   };
 

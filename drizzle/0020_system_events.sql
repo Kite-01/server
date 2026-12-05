@@ -1,0 +1,4 @@
+ALTER TABLE "kite_event" DROP CONSTRAINT "kite_event_category_check";--> statement-breakpoint
+ALTER TABLE "kite_webhook" DROP CONSTRAINT "kite_webhook_categories_check";--> statement-breakpoint
+ALTER TABLE "kite_event" ADD CONSTRAINT "kite_event_category_check" CHECK ("kite_event"."category" IN ('Transfer', 'Deposit', 'Recovery', 'ExcessRefund', 'Chain', 'Payout', 'App', 'PriceFeed', 'Fee'));--> statement-breakpoint
+ALTER TABLE "kite_webhook" ADD CONSTRAINT "kite_webhook_categories_check" CHECK ("kite_webhook"."categories" <@ ARRAY['Transfer', 'Deposit', 'Recovery', 'ExcessRefund', 'Chain', 'Payout', 'App', 'PriceFeed', 'Fee']::text[]);

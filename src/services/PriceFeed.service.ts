@@ -6,7 +6,8 @@ import { getOnchainActor } from "../shared/onchainActor";
 import { and, eq, desc } from "drizzle-orm";
 import { ChainService } from "./Chain.service";
 import { priceFeed } from "../db/schema";
-import { OneDay } from "../shared/constants";
+import { OneDay, RecordStatus, WebhookCategory } from "../shared/constants";
+import { EventService } from "./Event.service";
 import { omit } from "lodash";
 import { db } from "../db";
 
@@ -67,6 +68,12 @@ export class PriceFeedService {
       .insert(priceFeed)
       .values({ ...input, decimals, baseCurrency, quoteCurrency })
       .returning();
+
+    await new EventService().systemEvent(
+      WebhookCategory.PriceFeed,
+      RecordStatus.Created,
+      row,
+    );
 
     return row;
   };
@@ -210,6 +217,17 @@ export class PriceFeedService {
   };
 
   deletePriceFeed = async (priceFeedId: string) => {
-    await db.delete(priceFeed).where(eq(priceFeed.id, priceFeedId));
+    const [row] = await db
+      .delete(priceFeed)
+      .where(eq(priceFeed.id, priceFeedId))
+      .returning();
+
+    if (row) {
+      await new EventService().systemEvent(
+        WebhookCategory.PriceFeed,
+        RecordStatus.Deleted,
+        row,
+      );
+    }
   };
 }

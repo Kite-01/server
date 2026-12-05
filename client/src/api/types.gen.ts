@@ -920,7 +920,7 @@ export type Webhook = {
   appId: string | null;
   url: string;
   label: string;
-  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
+  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout' | 'App' | 'PriceFeed' | 'Fee'>;
   signingKeyHint: string;
   maxRetries: number;
   retryIntervalInSeconds: number;
@@ -942,7 +942,7 @@ export type CreatedWebhook = {
   appId: string | null;
   url: string;
   label: string;
-  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
+  categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout' | 'App' | 'PriceFeed' | 'Fee'>;
   signingKeyHint: string;
   maxRetries: number;
   retryIntervalInSeconds: number;
@@ -982,7 +982,7 @@ export type Event = {
   id: string;
   sourceId: string | null;
   appId: string | null;
-  category: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout';
+  category: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout' | 'App' | 'PriceFeed' | 'Fee';
   previousCategoryStatus: string | null;
   currentCategoryStatus: string;
   data: unknown;
@@ -2272,7 +2272,7 @@ export type OverviewEventsData = {
   body?: never;
   path?: never;
   query?: {
-    category?: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout';
+    category?: 'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout' | 'App' | 'PriceFeed' | 'Fee';
     system?: boolean;
     page?: string | number;
     pageSize?: string | number;
@@ -2794,7 +2794,7 @@ export type WebhooksCreateData = {
   body: {
     url: string;
     label: string;
-    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
+    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout' | 'App' | 'PriceFeed' | 'Fee'>;
     maxRetries?: string | number;
     retryIntervalInSeconds?: string | number;
     timeoutInSeconds?: string | number;
@@ -2837,7 +2837,7 @@ export type WebhooksCreateSystemData = {
   body: {
     url: string;
     label: string;
-    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
+    categories: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout' | 'App' | 'PriceFeed' | 'Fee'>;
     maxRetries?: string | number;
     retryIntervalInSeconds?: string | number;
     timeoutInSeconds?: string | number;
@@ -2878,7 +2878,7 @@ export type WebhooksUpdateSystemData = {
   body: {
     url?: string;
     label?: string;
-    categories?: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout'>;
+    categories?: Array<'Transfer' | 'Deposit' | 'Recovery' | 'ExcessRefund' | 'Chain' | 'Payout' | 'App' | 'PriceFeed' | 'Fee'>;
     maxRetries?: string | number;
     retryIntervalInSeconds?: string | number;
     timeoutInSeconds?: string | number;
