@@ -143,8 +143,6 @@ const storedImports = (): Record<string, Token[]> => {
 };
 const Final = ["Settled", "Refunded", "Failed", "Cancelled"];
 
-// Opened with ?embed by @kite-01/js, which shows this page in a frame and
-// listens for these messages.
 const embedded =
   new URLSearchParams(window.location.search).has("embed") &&
   window.parent !== window;
@@ -1627,7 +1625,6 @@ const PayFlow = () => {
     {
       type: "Near",
       name: "NEAR",
-      badge: "Beta",
       icon: (
         <IconTile className="bg-ink">
           {nearChain && (
@@ -1640,7 +1637,6 @@ const PayFlow = () => {
     {
       type: "Stellar",
       name: "Stellar",
-      badge: "Beta",
       icon: (
         <IconTile className="bg-white">
           {stellarChain && (
@@ -1657,7 +1653,6 @@ const PayFlow = () => {
     {
       type: "Gno",
       name: "Gno.land",
-      badge: "Beta",
       icon: (
         <IconTile className="bg-white">
           {gnoChain && (
@@ -1943,7 +1938,6 @@ const PayFlow = () => {
                 key={family.type}
                 icon={family.icon}
                 title={family.name}
-                badge={"badge" in family ? family.badge : undefined}
                 onClick={family.connect}
                 disabled={!!busy}
                 busy={
