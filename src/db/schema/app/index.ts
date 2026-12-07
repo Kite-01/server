@@ -6,15 +6,15 @@ import {
   boolean,
   check,
 } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
 import { appX402Chain } from "../appX402Chain";
 import { paymentLink } from "../paymentLink";
-import { relations, sql } from "drizzle-orm";
-import { chain } from "../chain";
 import { customer } from "../customer";
 import { transfer } from "../transfer";
 import { appChain } from "../appChain";
 import { webhook } from "../webhook";
 import { apiKey } from "../apiKey";
+import { chain } from "../chain";
 import { quote } from "../quote";
 import { event } from "../event";
 import { fee } from "../fee";
@@ -64,5 +64,6 @@ export const appRelations = relations(app, ({ one, many }) => ({
   payoutChain: one(chain, {
     fields: [app.payoutChainId],
     references: [chain.id],
+    relationName: "app_payout_chain",
   }),
 }));

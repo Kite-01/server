@@ -9,6 +9,7 @@ import { env } from "../shared/env";
 
 // routes
 import { clientRoutes, dashboardDevRoutes } from "./routes/dashboard";
+import { x402DiscoveryRoutes } from "./routes/x402Discovery";
 import { paymentLinkRoutes } from "./routes/paymentLinks";
 import { priceFeedRoutes } from "./routes/priceFeeds";
 import { callbackRoutes } from "./routes/callbacks";
@@ -44,6 +45,7 @@ const api = new Elysia({ prefix: "/api" })
   .use(quoteRoutes)
   .use(transferRoutes)
   .use(webhookRoutes)
+  .use(x402DiscoveryRoutes)
   .use(x402Routes);
 
 export const createApp = (options = { client: true }) => {

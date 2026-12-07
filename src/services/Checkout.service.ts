@@ -9,11 +9,18 @@ import {
   x402_MaxTimeoutSeconds,
   x402_SettlementReserveSeconds,
 } from "../shared/constants";
-import { AppError, NotFoundError, PreconditionError } from "../shared/errors";
-import { and, desc, eq, gt, gte, isNull } from "drizzle-orm";
+import {
+  AppError,
+  HttpError,
+  NotFoundError,
+  PreconditionError,
+} from "../shared/errors";
 import { paymentLink, quote, transfer } from "../db/schema";
+import { and, desc, eq, gt, gte, isNull } from "drizzle-orm";
 import { x402_RequirementSchema } from "../schemas/x402.schema";
 import { PaymentLinkService } from "./PaymentLink.service";
+import { x402AccessService } from "./x402Access.service";
+import { getOnchainActor } from "../shared/onchainActor";
 import { NearNativeToken } from "../shared/nearAccount";
 import { TransferService } from "./Transfer.service";
 import { GnoNativeToken } from "../shared/gnoAddress";
@@ -21,7 +28,6 @@ import { QuoteService } from "./Quote.service";
 import { TokenService } from "./Token.service";
 import { ChainService } from "./Chain.service";
 import { x402Service } from "./x402.service";
-import { x402AccessService } from "./x402Access.service";
 import { AppService } from "./App.service";
 import { Scheduler } from "../shared/scheduler";
 import { getChain } from "../shared/chains";
@@ -96,7 +102,6 @@ export class CheckoutService {
     ]);
 
     const tokenService = new TokenService();
-
     const options = await Promise.all(
       chains.map(async (chain) => {
         if (!chain.config || !accepted.has(chain.id)) {
@@ -402,9 +407,34 @@ export class CheckoutService {
       throw new PreconditionError("This link can't be paid with x402");
     }
 
+    const networks = Object.fromEntries(
+      chains
+        .filter(
+          (chain) =>
+            chain.config &&
+            accepts.some((accepted) => accepted.network === chain.caip2Id),
+        )
+        .map((chain) => {
+          const meta = getChain(chain.caip2Id);
+          const settlementToken = chain.config!.settlementToken;
+          return [
+            chain.caip2Id,
+            {
+              name: meta.name,
+              icon: meta.icon,
+              symbol: settlementToken.symbol,
+              decimals: settlementToken.decimals,
+            },
+          ];
+        }),
+    );
+
     return {
       title: link.title,
+      price: link.amount,
+      currency: link.currency,
       accepts,
+      networks,
     };
   };
 
@@ -412,6 +442,15 @@ export class CheckoutService {
     paymentLinkId: string,
     paymentPayload: PaymentPayload,
     paymentRequirements: PaymentRequirements,
+    resource?: {
+      url: string;
+      description?: string;
+      serviceName?: string;
+      tags?: string[];
+      iconUrl?: string;
+      accepts: unknown[];
+      extensions: Record<string, unknown>;
+    },
   ) => {
     const link = await this.requireLink(paymentLinkId);
     const { payTo } = x402_RequirementSchema.parse(paymentRequirements);
@@ -429,6 +468,7 @@ export class CheckoutService {
       paymentPayload,
       paymentRequirements,
       () => new PaymentLinkService().assertPayable(link),
+      resource,
     );
   };
 

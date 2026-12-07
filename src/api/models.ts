@@ -512,6 +512,7 @@ const Transfer = t.Object(
     settlementCallId: Nullable(t.String()),
     x402SettlementCallId: Nullable(t.String()),
     x402BlockchainHash: Nullable(t.String()),
+    x402PaymentId: Nullable(t.String()),
     x402LeaseExpiresAt: Nullable(Timestamp),
     x402SettledAt: Nullable(Timestamp),
     x402Offer: t.Boolean(),
@@ -824,6 +825,43 @@ const x402SettleResult = t.Object(
   { ...named("x402SettleResult"), additionalProperties: true },
 );
 
+const x402DiscoveryQuality = t.Object({
+  l24HoursTotalCalls: Int,
+  l24HoursUniquePayers: Int,
+  l7DaysTotalCalls: Int,
+  l7DaysUniquePayers: Int,
+  l30DaysTotalCalls: Int,
+  l30DaysUniquePayers: Int,
+  l30DaysReturningPayers: Int,
+  l30DaysVolumeUsd: t.String(),
+  listedAt: Timestamp,
+  lastCalledAt: Timestamp,
+});
+
+const x402DiscoveryResource = t.Object({
+  resource: t.String(),
+  type: t.Literal("http"),
+  x402Version: t.Literal(2),
+  description: t.Optional(t.String()),
+  serviceName: t.Optional(t.String()),
+  tags: t.Optional(t.Array(t.String())),
+  iconUrl: t.Optional(t.String()),
+  accepts: t.Array(t.Unknown()),
+  extensions: Json,
+  lastUpdated: Timestamp,
+  quality: x402DiscoveryQuality,
+});
+
+const x402DiscoveryResources = t.Object({
+  x402Version: t.Literal(2),
+  items: t.Array(x402DiscoveryResource),
+  pagination: t.Object({
+    limit: Int,
+    offset: Int,
+    total: Int,
+  }),
+});
+
 const Checkout = t.Object(
   {
     paymentLink: t.Object({
@@ -962,6 +1000,7 @@ export const models = new Elysia({ name: "Models" }).model({
   x402PaymentRequirements,
   x402VerifyResult,
   x402SettleResult,
+  x402DiscoveryResources,
   Checkout,
   CheckoutTransfer,
 });

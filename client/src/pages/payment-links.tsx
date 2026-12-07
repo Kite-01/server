@@ -38,6 +38,7 @@ const trimAmount = (value: string) =>
   value.includes(".") ? value.replace(/0+$/, "").replace(/\.$/, "") : value;
 
 const payUrl = (id: string) => `${window.location.origin}/pay/${id}`;
+const x402PayUrl = (id: string) => `${payUrl(id)}?channel=x402`;
 
 const LinkForm = ({
   link,
@@ -244,6 +245,15 @@ export const PaymentLinks = () => {
                   variant="default"
                   value={payUrl(row.id)}
                   label="Copy"
+                />
+                <CopyButton
+                  variant="secondary"
+                  value={x402PayUrl(row.id)}
+                  label={
+                    <span>
+                      Copy <span className="text-muted">(x402)</span>
+                    </span>
+                  }
                 />
                 <Button
                   variant="ghost"
