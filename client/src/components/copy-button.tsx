@@ -1,5 +1,5 @@
 import { IconCheck, IconCopy } from "@tabler/icons-react";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 export const CopyButton = ({
@@ -9,7 +9,7 @@ export const CopyButton = ({
   variant = "ghost",
 }: {
   value: string;
-  label?: string;
+  label?: ReactNode;
   className?: string;
   variant?: "default" | "danger" | "secondary" | "outline" | "ghost";
 }) => {
@@ -19,7 +19,7 @@ export const CopyButton = ({
     <Button
       variant={variant}
       size={label ? "sm" : "iconSm"}
-      aria-label={label ?? "Copy"}
+      aria-label={"Copy"}
       className={className}
       onClick={async () => {
         await navigator.clipboard.writeText(value);

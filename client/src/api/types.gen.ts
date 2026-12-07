@@ -491,6 +491,7 @@ export type Transfer = {
   settlementCallId: string | null;
   x402SettlementCallId: string | null;
   x402BlockchainHash: string | null;
+  x402PaymentId: string | null;
   x402LeaseExpiresAt: string | null;
   x402SettledAt: string | null;
   x402Offer: boolean;
@@ -639,6 +640,7 @@ export type TransferDetails = {
   settlementCallId: string | null;
   x402SettlementCallId: string | null;
   x402BlockchainHash: string | null;
+  x402PaymentId: string | null;
   x402LeaseExpiresAt: string | null;
   x402SettledAt: string | null;
   x402Offer: boolean;
@@ -764,6 +766,7 @@ export type TransferListItem = {
   settlementCallId: string | null;
   x402SettlementCallId: string | null;
   x402BlockchainHash: string | null;
+  x402PaymentId: string | null;
   x402LeaseExpiresAt: string | null;
   x402SettledAt: string | null;
   x402Offer: boolean;
@@ -901,6 +904,7 @@ export type CreatedTransfer = {
   settlementCallId: string | null;
   x402SettlementCallId: string | null;
   x402BlockchainHash: string | null;
+  x402PaymentId: string | null;
   x402LeaseExpiresAt: string | null;
   x402SettledAt: string | null;
   x402Offer: boolean;
@@ -1148,6 +1152,41 @@ export type X402SettleResult = {
     [key: string]: unknown;
   };
   [key: string]: unknown;
+};
+
+export type X402DiscoveryResources = {
+  x402Version: 2;
+  items: Array<{
+    resource: string;
+    type: 'http';
+    x402Version: 2;
+    description?: string;
+    serviceName?: string;
+    tags?: Array<string>;
+    iconUrl?: string;
+    accepts: Array<unknown>;
+    extensions: {
+      [key: string]: unknown;
+    };
+    lastUpdated: string;
+    quality: {
+      l24HoursTotalCalls: number;
+      l24HoursUniquePayers: number;
+      l7DaysTotalCalls: number;
+      l7DaysUniquePayers: number;
+      l30DaysTotalCalls: number;
+      l30DaysUniquePayers: number;
+      l30DaysReturningPayers: number;
+      l30DaysVolumeUsd: string;
+      listedAt: string;
+      lastCalledAt: string;
+    };
+  }>;
+  pagination: {
+    limit: number;
+    offset: number;
+    total: number;
+  };
 };
 
 export type Checkout = {
@@ -2959,6 +2998,27 @@ export type WebhooksDeleteResponses = {
 
 export type WebhooksDeleteResponse = WebhooksDeleteResponses[keyof WebhooksDeleteResponses];
 
+export type X402DiscoveryResourcesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    type?: 'http';
+    limit?: string | number;
+    offset?: string | number;
+    appId?: string;
+  };
+  url: '/api/x402/discovery/resources';
+};
+
+export type X402DiscoveryResourcesResponses = {
+  /**
+   * Response for status 200
+   */
+  200: X402DiscoveryResources;
+};
+
+export type X402DiscoveryResourcesResponse = X402DiscoveryResourcesResponses[keyof X402DiscoveryResourcesResponses];
+
 export type X402SupportedData = {
   body?: never;
   path?: never;
@@ -3016,6 +3076,17 @@ export type X402VerifyData = {
     x402Version?: number;
     paymentPayload: unknown;
     paymentRequirements: unknown;
+    resource?: {
+      url: string;
+      description?: string;
+      serviceName?: string;
+      tags?: Array<string>;
+      iconUrl?: string;
+      accepts: Array<unknown>;
+      extensions: {
+        [key: string]: unknown;
+      };
+    };
   };
   path?: never;
   query?: never;
@@ -3036,6 +3107,17 @@ export type X402SettleData = {
     x402Version?: number;
     paymentPayload: unknown;
     paymentRequirements: unknown;
+    resource?: {
+      url: string;
+      description?: string;
+      serviceName?: string;
+      tags?: Array<string>;
+      iconUrl?: string;
+      accepts: Array<unknown>;
+      extensions: {
+        [key: string]: unknown;
+      };
+    };
   };
   path?: never;
   query?: never;

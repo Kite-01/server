@@ -36,7 +36,6 @@ import {
   PreconditionError,
   QuoteExpiredError,
 } from "../../shared/errors";
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   app,
   appX402Chain,
@@ -44,6 +43,8 @@ import {
   quote,
   transfer,
 } from "../../db/schema";
+import { declarePaymentIdentifierExtension } from "@x402/extensions/payment-identifier";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TransferStatus } from "../../shared/constants";
 import { ChainService } from "../Chain.service";
 import { x402Service } from "../x402.service";
@@ -123,23 +124,39 @@ const payloadFor = (
     validBefore: string;
     nonce: string;
     signature: string;
+    paymentId: string;
   }> = {},
-) => ({
-  x402Version: 2 as const,
-  accepted: requirements,
-  payload: {
-    signature: overrides.signature ?? SIGNATURE,
-    authorization: {
-      from: overrides.from ?? PAYER,
-      to: overrides.to ?? requirements.payTo,
-      value: overrides.value ?? requirements.amount,
-      validAfter: "0",
-      validBefore:
-        overrides.validBefore ?? String(Math.floor(Date.now() / 1000) + 60),
-      nonce: overrides.nonce ?? NONCE,
+) => {
+  return {
+    x402Version: 2 as const,
+    accepted: requirements,
+    payload: {
+      signature: overrides.signature ?? SIGNATURE,
+      authorization: {
+        from: overrides.from ?? PAYER,
+        to: overrides.to ?? requirements.payTo,
+        value: overrides.value ?? requirements.amount,
+        validAfter: "0",
+        validBefore:
+          overrides.validBefore ?? String(Math.floor(Date.now() / 1000) + 60),
+        nonce: overrides.nonce ?? NONCE,
+      },
     },
-  },
-});
+    ...(overrides.paymentId
+      ? {
+          extensions: {
+            "payment-identifier": {
+              ...declarePaymentIdentifierExtension(false),
+              info: {
+                required: false,
+                id: overrides.paymentId,
+              },
+            },
+          },
+        }
+      : {}),
+  };
+};
 
 const transferLog = (row: { payinAddress: string }, amount = 1_000_000n) => ({
   address: USDC,
@@ -198,11 +215,13 @@ describe("x402Service", () => {
   const open = async (
     values: Partial<Parameters<typeof createTransferRow>[0]> & {
       expiresAt?: Date;
+      appId?: string;
     } = {},
   ) => {
+    const appId_ = values.appId ?? appId;
     const q = await createQuoteRow({
       channel: QuoteChannel.x402,
-      appId,
+      appId: appId_,
       chainId,
       sourceTokenId: usdcId,
       targetTokenId: usdcId,
@@ -210,7 +229,7 @@ describe("x402Service", () => {
     });
 
     return createTransferRow({
-      appId,
+      appId: appId_,
       quote: q,
       refundAddress: operatorAddress,
       ...values,
@@ -240,6 +259,7 @@ describe("x402Service", () => {
           extra: { asset: USDC, name: "USD Coin", version: "2" },
         },
       ]);
+      expect(supported.extensions).toEqual(["bazaar", "payment-identifier"]);
       expect(supported.signers).toEqual({
         "eip155:*": [operatorAddress],
         "near:*": [nearOperator],
@@ -547,6 +567,208 @@ describe("x402Service", () => {
       });
       expect((await reload(row.id)).x402SettledAt).toBeInstanceOf(Date);
       expect(schedulerMock.enqueueSettle).toHaveBeenCalledWith(row.id);
+    });
+
+    it("stores a payment id on its transfer", async () => {
+      const row = await open();
+      const paymentId = "pay_1234567890123456";
+
+      await attempt(row, { paymentId });
+
+      expect((await reload(row.id)).x402PaymentId).toBe(paymentId);
+    });
+
+    it("rejects a payment id already used by another transfer in the app", async () => {
+      const first = await open();
+      const second = await open();
+      const paymentId = "pay_1234567890123456";
+      await attempt(first, { paymentId });
+
+      await expect(attempt(second, { paymentId })).rejects.toMatchObject({
+        status: 409,
+        code: "Conflict",
+      });
+      expect(facilitator.settle).toHaveBeenCalledTimes(1);
+    });
+
+    it("scopes payment ids to the app", async () => {
+      const first = await open();
+      const otherAppId = (await createApp()).id;
+      await acceptChain(otherAppId, chainId);
+      await enableX402(otherAppId, chainId);
+      const second = await open({ appId: otherAppId });
+      const paymentId = "pay_1234567890123456";
+      await attempt(first, { paymentId });
+
+      const requirements = requirementsFor(second);
+      const result = await service.settle(
+        otherAppId,
+        payloadFor(requirements, {
+          paymentId,
+          nonce: `0x${"22".repeat(32)}`,
+          signature: `0x${"cd".repeat(65)}`,
+        }) as never,
+        requirements as never,
+      );
+
+      expect(result.success).toBe(true);
+      expect((await reload(second.id)).x402PaymentId).toBe(paymentId);
+    });
+
+    it("catalogs bazaar resources and refreshes the same app URL", async () => {
+      const resource = {
+        url: "https://api.example.com/weather",
+        description: "Current weather",
+        serviceName: "Weather Now",
+        tags: ["weather", "geo"],
+        iconUrl: "https://api.example.com/icon.png",
+        accepts: [{ network: CAIP2 }],
+        extensions: { bazaar: { info: { input: { type: "http" } } } },
+      };
+      const first = await open();
+      await service.settle(
+        appId,
+        payloadFor(requirementsFor(first)) as never,
+        requirementsFor(first) as never,
+        undefined,
+        resource,
+      );
+      const firstCatalog = await db.query.x402Resource.findFirst();
+      expect(firstCatalog).toMatchObject({
+        appId,
+        url: resource.url,
+        description: resource.description,
+        serviceName: resource.serviceName,
+        tags: resource.tags,
+        iconUrl: resource.iconUrl,
+        accepts: resource.accepts,
+        extensions: resource.extensions,
+      });
+      expect((await reload(first.id)).x402ResourceId).toBe(firstCatalog!.id);
+
+      const second = await open();
+      const updatedResource = {
+        ...resource,
+        description: "Updated forecast",
+        accepts: [{ network: CAIP2, amount: "2000000" }],
+      };
+      await service.settle(
+        appId,
+        payloadFor(requirementsFor(second), {
+          nonce: `0x${"22".repeat(32)}`,
+          signature: `0x${"cd".repeat(65)}`,
+        }) as never,
+        requirementsFor(second) as never,
+        undefined,
+        updatedResource,
+      );
+
+      const resources = await db.query.x402Resource.findMany();
+      expect(resources).toHaveLength(1);
+      expect(resources[0]).toMatchObject({
+        id: firstCatalog!.id,
+        description: "Updated forecast",
+        accepts: updatedResource.accepts,
+      });
+      expect((await reload(second.id)).x402ResourceId).toBe(firstCatalog!.id);
+    });
+
+    it("drops invalid catalog metadata without failing settlement", async () => {
+      const row = await open();
+      const resource = {
+        url: "https://api.example.com/weather",
+        serviceName: "x".repeat(33),
+        tags: [
+          "valid",
+          "VALID",
+          "bad\nvalue",
+          "tag1",
+          "tag2",
+          "tag3",
+          "tag4",
+          "tag5",
+          "tag6",
+        ],
+        iconUrl: "https://192.0.2.1/icon.png",
+        accepts: [],
+        extensions: { bazaar: {} },
+      };
+
+      const result = await service.settle(
+        appId,
+        payloadFor(requirementsFor(row)) as never,
+        requirementsFor(row) as never,
+        undefined,
+        resource,
+      );
+
+      expect(result.success).toBe(true);
+      expect(await db.query.x402Resource.findFirst()).toMatchObject({
+        serviceName: null,
+        tags: ["valid", "tag1", "tag2", "tag3", "tag4"],
+        iconUrl: null,
+      });
+    });
+
+    it.each([
+      "https://icons.local/icon.png",
+      "https://icons.local./icon.png",
+      "https://localhost./icon.png",
+      "https://api.internal./icon.png",
+    ])("rejects non-public icon host %s", async (iconUrl) => {
+      const row = await open();
+      const resource = {
+        url: "https://api.example.com/weather",
+        iconUrl,
+        accepts: [],
+        extensions: { bazaar: {} },
+      };
+
+      await service.settle(
+        appId,
+        payloadFor(requirementsFor(row)) as never,
+        requirementsFor(row) as never,
+        undefined,
+        resource,
+      );
+
+      expect(await db.query.x402Resource.findFirst()).toMatchObject({
+        iconUrl: null,
+      });
+    });
+
+    it("does not catalog failed or non-bazaar settlements", async () => {
+      const noBazaar = await open();
+      await service.settle(
+        appId,
+        payloadFor(requirementsFor(noBazaar)) as never,
+        requirementsFor(noBazaar) as never,
+        undefined,
+        {
+          url: "https://api.example.com/no-bazaar",
+          accepts: [],
+          extensions: {},
+        },
+      );
+
+      const rejected = await open();
+      facilitator.verify.mockResolvedValueOnce({
+        isValid: false,
+        invalidMessage: "invalid",
+      });
+      await service.settle(
+        appId,
+        payloadFor(requirementsFor(rejected)) as never,
+        requirementsFor(rejected) as never,
+        undefined,
+        {
+          url: "https://api.example.com/failed",
+          accepts: [],
+          extensions: { bazaar: {} },
+        },
+      );
+
+      expect(await db.query.x402Resource.findMany()).toEqual([]);
     });
 
     it("does not touch the chain when the facilitator rejects the payment", async () => {

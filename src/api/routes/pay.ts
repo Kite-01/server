@@ -13,7 +13,9 @@ import {
   PreconditionError,
   QuoteExpiredError,
 } from "../../shared/errors";
+import { declarePaymentIdentifierExtension } from "@x402/extensions/payment-identifier";
 import { CheckoutService } from "../../services/Checkout.service";
+import { paywall } from "@kite-01/paywall";
 import { Elysia } from "elysia";
 import { env } from "../../shared/env";
 
@@ -28,18 +30,9 @@ const x402LinkId = (request: Request) => {
   }
 
   const id = PayPath.exec(new URL(request.url).pathname)?.[1];
-  if (!id) {
-    return null;
-  }
-
-  // browsers only GET the link, for the checkout page
-  const accept = request.headers.get("accept") ?? "";
-  const isX402 =
-    request.method === "POST" ||
-    request.headers.has("PAYMENT-SIGNATURE") ||
-    !accept.includes("text/html");
-
-  return isX402 ? id.toLowerCase() : null;
+  return new URL(request.url).searchParams.get("channel") === "x402"
+    ? (id?.toLowerCase() ?? null)
+    : null;
 };
 
 const json = (
@@ -58,7 +51,9 @@ const json = (
 };
 
 const resourceUrl = (id: string) => {
-  return new URL(`/pay/${id}`, env.KITE_PUBLIC_BASE_URL).toString();
+  const url = new URL(`/pay/${id}`, env.KITE_PUBLIC_BASE_URL);
+  url.searchParams.set("channel", "x402");
+  return url.toString();
 };
 
 const statusUrl = (id: string, transferId: string) => {
@@ -78,7 +73,13 @@ const completedUrl = (returnUrl: string, transferId: string) => {
   return url.toString();
 };
 
-const challenge = async (id: string, error?: string) => {
+const isBrowser = (request: Request) => {
+  const accept = request.headers.get("accept") ?? "";
+  const userAgent = request.headers.get("user-agent") ?? "";
+  return accept.includes("text/html") && userAgent.includes("Mozilla");
+};
+
+const challenge = async (request: Request, id: string, error?: string) => {
   const offer = await checkoutService.offerX402(id);
   const required: PaymentRequired = {
     x402Version: 2,
@@ -88,15 +89,40 @@ const challenge = async (id: string, error?: string) => {
       mimeType: "application/json",
     },
     accepts: offer.accepts,
+    extensions: {
+      "payment-identifier": declarePaymentIdentifierExtension(false),
+    },
     ...(error ? { error } : {}),
   };
+
+  if (isBrowser(request)) {
+    return new Response(
+      paywall().generateHtml(required, {
+        price: offer.price,
+        currency: offer.currency,
+        networks: offer.networks,
+      }),
+      {
+        status: 402,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "PAYMENT-REQUIRED": encodePaymentRequiredHeader(required),
+        },
+      },
+    );
+  }
 
   return json(402, required, {
     "PAYMENT-REQUIRED": encodePaymentRequiredHeader(required),
   });
 };
 
-const settle = async (id: string, payment: PaymentPayload) => {
+const settle = async (
+  request: Request,
+  id: string,
+  payment: PaymentPayload,
+) => {
   const transferId = await checkoutService.getX402TransferId(
     id,
     payment.accepted.payTo,
@@ -152,13 +178,13 @@ const settle = async (id: string, payment: PaymentPayload) => {
     return json(402, {}, headers);
   }
 
-  return challenge(id, result.errorMessage ?? result.errorReason);
+  return challenge(request, id, result.errorMessage ?? result.errorReason);
 };
 
 const pay = async (request: Request, id: string) => {
   const signature = request.headers.get("PAYMENT-SIGNATURE");
   if (!signature) {
-    return challenge(id);
+    return challenge(request, id);
   }
 
   let payment: PaymentPayload;
@@ -175,22 +201,22 @@ const pay = async (request: Request, id: string) => {
   }
 
   if (payment.x402Version !== 2 || !payment.accepted) {
-    return challenge(id, "Only x402 version 2 payments are accepted");
+    return challenge(request, id, "Only x402 version 2 payments are accepted");
   }
 
   if (payment.resource && payment.resource.url !== resourceUrl(id)) {
-    return challenge(id, "Payment resource mismatch");
+    return challenge(request, id, "Payment resource mismatch");
   }
 
   try {
-    return await settle(id, payment);
+    return await settle(request, id, payment);
   } catch (error) {
     if (
       error instanceof PreconditionError ||
       error instanceof QuoteExpiredError ||
       (error instanceof NotFoundError && error.resource === "transfer")
     ) {
-      return challenge(id, error.message);
+      return challenge(request, id, error.message);
     }
 
     throw error;
@@ -201,5 +227,20 @@ export const payLinkRoutes = new Elysia({ name: "PayLinkRoute" }).onRequest(
   ({ request }) => {
     const id = x402LinkId(request);
     if (id) return pay(request, id);
+
+    const url = new URL(request.url);
+    const pathId = PayPath.exec(url.pathname)?.[1];
+    if (
+      pathId &&
+      url.searchParams.get("channel") !== "x402" &&
+      (request.method === "POST" || request.headers.has("PAYMENT-SIGNATURE"))
+    ) {
+      return json(400, {
+        error: {
+          code: "BadRequest",
+          message: "Add ?channel=x402 to pay this link with x402",
+        },
+      });
+    }
   },
 );

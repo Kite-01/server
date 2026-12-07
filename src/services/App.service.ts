@@ -9,19 +9,18 @@ import {
   chainName,
   chainStatusOf,
 } from "./x402Access.service";
-import { and, asc, eq, isNull, desc, count, ilike, inArray } from "drizzle-orm";
-import { app, appChain, appX402Chain, chain as chainTable } from "../db/schema";
-import { AppError, NotFoundError } from "../shared/errors";
-import { whyCantReceive } from "../shared/recipients";
-import { ChainService } from "./Chain.service";
 import {
   ChainStatus,
   RecordStatus,
   WebhookCategory,
 } from "../shared/constants";
+import { and, asc, eq, isNull, desc, count, ilike, inArray } from "drizzle-orm";
+import { app, appChain, appX402Chain, chain as chainTable } from "../db/schema";
+import { AppError, HttpError, NotFoundError } from "../shared/errors";
+import { whyCantReceive } from "../shared/recipients";
+import { ChainService } from "./Chain.service";
 import { EventService } from "./Event.service";
 import { CCTPPayout } from "../shared/cctp";
-import { HttpError } from "../shared/errors";
 import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
 import { db } from "../db";
@@ -32,7 +31,9 @@ type PayoutInput = {
 };
 
 type AppRow = typeof app.$inferSelect & {
-  x402Chains: { chainId: string }[];
+  x402Chains: {
+    chainId: string;
+  }[];
 };
 
 const appChainColumns = {
@@ -130,7 +131,10 @@ export class AppService {
     const payout = await this.payoutValues({ payoutChainId, payoutAddress });
     const [row] = await db
       .insert(app)
-      .values({ ...rest, ...payout })
+      .values({
+        ...rest,
+        ...payout,
+      })
       .returning();
 
     await new EventService().systemEvent(
@@ -160,8 +164,8 @@ export class AppService {
       PayoutInput,
   ) => {
     const { payoutChainId, payoutAddress, ...rest } = update;
-
     const payout = await this.payoutValues({ payoutChainId, payoutAddress });
+
     const [row] = await db
       .update(app)
       .set({ ...rest, ...payout })
@@ -257,7 +261,7 @@ export class AppService {
           with: this.withX402Chains,
         });
 
-        return rows.map(this.toApp);
+        return rows.map((row) => this.toApp(row));
       },
 
       async () => {

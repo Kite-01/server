@@ -14,18 +14,19 @@ import {
   operatorAddress,
   resetMocks,
 } from "../../../test/mocks";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { client, rootCredentials } from "../../../test/api";
 import {
   createQuoteRow,
   createTransferRow,
   payinFor,
 } from "../../../test/transfers";
-import { ApiKeyScope, QuoteChannel } from "../../../shared/constants";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { declarePaymentIdentifierExtension } from "@x402/extensions/payment-identifier";
 import { enableChainX402, enableX402 } from "../../../test/factories";
+import { ApiKeyScope, QuoteChannel } from "../../../shared/constants";
 import { transfer as transferTable } from "../../../db/schema";
-import { kite } from "../../../shared/kiteContract";
+import { client, rootCredentials } from "../../../test/api";
 import { common } from "../../../shared/common";
+import { kite } from "../../../shared/kiteContract";
 import { eq } from "drizzle-orm";
 import { db } from "../../../db";
 
@@ -53,6 +54,7 @@ const PAYER = address(0x9a7);
 describe("x402 API", () => {
   let appId: string;
   let chainId: string;
+  let tokenId: string;
   let transferRow: Awaited<ReturnType<typeof createTransferRow>>;
   let key: Awaited<ReturnType<typeof createApiKey>>;
 
@@ -82,6 +84,7 @@ describe("x402 API", () => {
 
     const { chain, usdc } = await createConfiguredChain();
     chainId = chain.id;
+    tokenId = usdc.id;
     await acceptChain(appId, chainId);
     await enableX402(appId, chainId);
     const quote = await createQuoteRow({
@@ -158,6 +161,7 @@ describe("x402 API", () => {
       "near:*": [nearOperator],
       "stellar:*": [fakeStellarActor.keypair(1).publicKey()],
     });
+    expect(res.json.extensions).toEqual(["bazaar", "payment-identifier"]);
   });
 
   it("advertises every chain with x402 on to the root key", async () => {
@@ -214,6 +218,64 @@ describe("x402 API", () => {
         transaction: "0xsettled",
       },
     });
+  });
+
+  it("returns 409 when an app reuses a payment id on another transfer", async () => {
+    const makeBody = (row: typeof transferRow) => {
+      const request = body();
+      const requirements = {
+        ...request.paymentRequirements,
+        payTo: row.payinAddress,
+      };
+
+      return {
+        ...request,
+        paymentRequirements: requirements,
+        paymentPayload: {
+          ...request.paymentPayload,
+          accepted: requirements,
+          payload: {
+            ...request.paymentPayload.payload,
+            authorization: {
+              ...request.paymentPayload.payload.authorization,
+              to: row.payinAddress,
+            },
+          },
+          extensions: {
+            "payment-identifier": {
+              ...declarePaymentIdentifierExtension(false),
+              info: {
+                required: false,
+                id: "pay_1234567890123456",
+              },
+            },
+          },
+        },
+      };
+    };
+
+    const api = client(key.credentials);
+    const first = await api.post("/api/x402/settle", makeBody(transferRow));
+    expect(first.status).toBe(200);
+
+    const quote = await createQuoteRow({
+      channel: QuoteChannel.x402,
+      appId,
+      chainId,
+      sourceTokenId: tokenId,
+      targetTokenId: tokenId,
+    });
+
+    const second = await createTransferRow({
+      appId,
+      quote,
+      refundAddress: operatorAddress,
+    });
+
+    const duplicate = await api.post("/api/x402/settle", makeBody(second));
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.json.error.code).toBe("Conflict");
+    expect(facilitator.settle).toHaveBeenCalledTimes(1);
   });
 
   it("requires the x402 scope", async () => {

@@ -18,6 +18,7 @@ export { paymentLink, paymentLinksRelations } from "./paymentLink";
 export { payout, payoutRelations } from "./payout";
 export { token, tokenRelations } from "./token";
 export { transfer, transferRelations } from "./transfer";
+export { x402Resource, x402ResourceRelations } from "./x402Resource";
 export {
   transferTimeline,
   transferTimelineRelations,

@@ -2304,7 +2304,7 @@ export class TransferService {
         })
         .returning();
 
-      const created = omit(inserted, ["trackedBy"]);
+      const created = omit(inserted, ["trackedBy", "x402ResourceId"]);
       const [createdEvent] = x402Offer
         ? []
         : await transaction
@@ -3180,7 +3180,10 @@ export class TransferService {
   getTransfer = async (appId: string, transferId: string) => {
     const row = await db.query.transfer.findFirst({
       where: and(eq(transfer.appId, appId), eq(transfer.id, transferId)),
-      columns: { trackedBy: false },
+      columns: {
+        trackedBy: false,
+        x402ResourceId: false,
+      },
       with: {
         timeline: true,
         payout: this.payoutWith,
@@ -3208,6 +3211,7 @@ export class TransferService {
       ),
       columns: {
         trackedBy: false,
+        x402ResourceId: false,
       },
       with: {
         timeline: true,
@@ -3285,7 +3289,10 @@ export class TransferService {
           orderBy: desc(transfer.createdAt),
           limit,
           offset,
-          columns: { trackedBy: false },
+          columns: {
+            trackedBy: false,
+            x402ResourceId: false,
+          },
           with: {
             app: {
               columns: {
