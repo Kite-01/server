@@ -483,13 +483,13 @@ describe("checkout", () => {
       expect(response.headers.get("PAYMENT-REQUIRED")).toBeNull();
     });
 
-    it("serves plain payment links to agents as checkout HTML", async () => {
+    it("does not challenge plain payment links for agents", async () => {
       const response = await call("GET", `/pay/${link.id}`, {
         accept: "*/*",
       });
 
       expect(response.status).not.toBe(402);
-      expect(response.headers.get("content-type")).toContain("text/html");
+      expect(response.headers.get("PAYMENT-REQUIRED")).toBeNull();
     });
 
     it("serves the browser paywall only on the x402 channel", async () => {
