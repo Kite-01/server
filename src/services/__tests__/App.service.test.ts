@@ -1,5 +1,4 @@
 import {
-  acceptChain,
   address,
   createChain,
   createConfiguredChain,
@@ -10,7 +9,7 @@ import {
   STELLAR_USDC,
   setupStellarChain,
 } from "../../test/stellar";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { setupNearChain } from "../../test/near";
 import { NotFoundError } from "../../shared/errors";
 import { ChainService } from "../Chain.service";
