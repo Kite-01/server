@@ -51,7 +51,7 @@
     "@gnolang/gno-js-client": "3.1.0",
     "@gnolang/tm2-js-client": "3.3.0",
     "@kite-01/contracts": "3.0.0",
-    "@kite-01/paywall": "0.4.1",
+    "@kite-01/paywall": "0.4.4",
     "@noble/curves": "1.9.1",
     "@noble/hashes": "2.4.0",
     "@opentelemetry/api": "1.9.1",

@@ -14,8 +14,10 @@ import {
   QuoteExpiredError,
 } from "../../shared/errors";
 import { declarePaymentIdentifierExtension } from "@x402/extensions/payment-identifier";
+import { paymentComplete, paywall } from "@kite-01/paywall";
 import { CheckoutService } from "../../services/Checkout.service";
-import { paywall } from "@kite-01/paywall";
+import { formatUnits } from "viem";
+import { ChainType } from "../../shared/constants";
 import { Elysia } from "elysia";
 import { env } from "../../shared/env";
 
@@ -71,6 +73,58 @@ const completedUrl = (returnUrl: string, transferId: string) => {
   url.searchParams.set("transferId", transferId);
 
   return url.toString();
+};
+
+const safeReturnUrl = (returnUrl: string) => {
+  const url = new URL(returnUrl);
+  return !url.username &&
+    !url.password &&
+    (url.protocol === "https:" || url.protocol === "http:")
+    ? returnUrl
+    : null;
+};
+
+const explorerLink = (
+  network: {
+    type: ChainType;
+    explorerUrl?: string;
+  },
+  entity: "address" | "transaction",
+  value: string,
+) => {
+  if (!network.explorerUrl) {
+    return undefined;
+  }
+
+  const url = new URL(network.explorerUrl);
+  const path =
+    entity === "transaction"
+      ? network.type === ChainType.Near
+        ? "txns"
+        : "tx"
+      : network.type === ChainType.Stellar || network.type === ChainType.Gno
+        ? "account"
+        : "address";
+
+  url.pathname = `${url.pathname.replace(/\/$/, "")}/${path}/${encodeURIComponent(value)}`;
+  return url.toString();
+};
+
+const quoteAmount = (amount: string, currency: string) => {
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount)) {
+    return `${amount} ${currency}`;
+  }
+
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 8,
+    }).format(numericAmount);
+  } catch {
+    return `${amount} ${currency}`;
+  }
 };
 
 const isBrowser = (request: Request) => {
@@ -134,7 +188,7 @@ const settle = async (
     payment.accepted,
   );
 
-  // Once more, as x402 servers do: it reconciles with what was broadcast.
+  // once more, as x402 servers do: it reconciles with what was broadcast
   if (!result.success && result.errorReason === "settlement_pending") {
     result = await checkoutService.settleX402Payment(
       id,
@@ -149,7 +203,49 @@ const settle = async (
   };
 
   if (result.success) {
-    const receipt = await checkoutService.getReceipt(id);
+    const receipt = await checkoutService.getReceipt(id, transferId);
+    const returnUrl = receipt.returnUrl
+      ? completedUrl(receipt.returnUrl, transferId)
+      : null;
+
+    if (isBrowser(request)) {
+      const { network, token } = receipt;
+
+      return new Response(
+        paymentComplete({
+          title: receipt.title,
+          amount: `${formatUnits(BigInt(payment.accepted.amount), token.decimals)} ${token.symbol}`,
+          quote: quoteAmount(receipt.amount, receipt.currency),
+          network: {
+            name: network.name,
+            icon: network.icon,
+          },
+          payer: {
+            address: result.payer,
+            explorerUrl: result.payer
+              ? explorerLink(network, "address", result.payer)
+              : undefined,
+          },
+          transaction: {
+            hash: result.transaction,
+            explorerUrl: explorerLink(
+              network,
+              "transaction",
+              result.transaction,
+            ),
+          },
+          returnUrl: returnUrl ? safeReturnUrl(returnUrl) : null,
+        }),
+        {
+          status: 200,
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "no-store",
+            ...headers,
+          },
+        },
+      );
+    }
 
     return json(
       200,
@@ -165,15 +261,13 @@ const settle = async (
         network: result.network,
         payer: result.payer,
         status: statusUrl(id, transferId),
-        returnUrl: receipt.returnUrl
-          ? completedUrl(receipt.returnUrl, transferId)
-          : null,
+        returnUrl,
       },
       headers,
     );
   }
 
-  // still pending: retrying with the same signature picks it up.
+  // still pending? retrying with the same signature picks it up
   if (result.errorReason === "settlement_pending") {
     return json(402, {}, headers);
   }

@@ -223,8 +223,18 @@ export class CheckoutService {
     );
   };
 
-  getReceipt = async (paymentLinkId: string) => {
+  getReceipt = async (paymentLinkId: string, transferId: string) => {
     const link = await this.requireLink(paymentLinkId);
+    const transfer = await new TransferService().getTransfer(
+      link.appId,
+      transferId,
+    );
+
+    if (!transfer || transfer.quote.paymentLinkId !== link.id) {
+      throw new NotFoundError("transfer", transferId);
+    }
+
+    const chain = getChain(transfer.quote.chain.caip2Id);
 
     return {
       merchant: {
@@ -236,6 +246,16 @@ export class CheckoutService {
       currency: link.currency,
       lineItems: link.lineItems,
       returnUrl: link.returnUrl,
+      token: {
+        symbol: transfer.quote.targetToken.symbol,
+        decimals: transfer.quote.targetToken.decimals,
+      },
+      network: {
+        name: chain.name,
+        icon: chain.icon,
+        type: chain.type,
+        explorerUrl: chain.blockExplorer?.url,
+      },
     };
   };
 
@@ -418,6 +438,7 @@ export class CheckoutService {
               icon: meta.icon,
               symbol: settlementToken.symbol,
               decimals: settlementToken.decimals,
+              rpcUrls: [...meta.publicRpcUrls],
             },
           ];
         }),

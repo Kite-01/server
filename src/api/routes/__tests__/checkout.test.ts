@@ -502,6 +502,7 @@ describe("checkout", () => {
       expect(response.headers.get("content-type")).toContain("text/html");
       expect(response.headers.get("PAYMENT-REQUIRED")).toBeTruthy();
       expect(response.text).toContain("kite-paywall");
+      expect(response.text).toContain('"rpcUrls":[');
     });
 
     it("requires the x402 channel for POST payments", async () => {
@@ -696,6 +697,45 @@ describe("checkout", () => {
 
       const next = await challengeFor(link.id);
       expect(next.accepts[0].payTo).not.toBe(required.accepts[0].payTo);
+    });
+
+    it("shows a browser receipt when a payment link has no return URL", async () => {
+      const required = await challengeFor(link.id);
+      const paid = await call("GET", `/pay/${link.id}?channel=x402`, {
+        accept: "text/html,application/xhtml+xml,*/*;q=0.8",
+        "user-agent": "Mozilla/5.0",
+        "PAYMENT-SIGNATURE": sign(required),
+      });
+
+      expect(paid.status).toBe(200);
+      expect(paid.headers.get("content-type")).toContain("text/html");
+      expect(paid.headers.get("PAYMENT-RESPONSE")).toBeTruthy();
+      expect(paid.text).toContain("Payment complete");
+      expect(paid.text).toContain("USDC</strong>");
+      expect(paid.text).not.toContain("Continue to app");
+      expect(paid.text).toContain("0xsettled");
+    });
+
+    it("offers a return link and redirects after five seconds for browsers", async () => {
+      await db
+        .update(paymentLinkTable)
+        .set({ returnUrl: "https://shop.example/thanks?order=42" })
+        .where(eq(paymentLinkTable.id, link.id));
+
+      const required = await challengeFor(link.id);
+      const paid = await call("GET", `/pay/${link.id}?channel=x402`, {
+        accept: "text/html,application/xhtml+xml,*/*;q=0.8",
+        "user-agent": "Mozilla/5.0",
+        "PAYMENT-SIGNATURE": sign(required),
+      });
+
+      expect(paid.status).toBe(200);
+      expect(paid.text).toContain("Continue to app");
+      expect(paid.text).toContain('<span id="countdown">5s</span>');
+      expect(paid.text).toContain("location.replace(destination)");
+      expect(paid.text).toContain(
+        'href="https://shop.example/thanks?order=42&amp;status=completed&amp;transferId=',
+      );
     });
 
     it("takes the same payment over POST", async () => {
