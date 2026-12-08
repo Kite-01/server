@@ -13,7 +13,6 @@ import {
   checkoutIntentsTokensOptions,
 } from "@/api/@tanstack/react-query.gen";
 import {
-  checkoutCancelTransfer,
   checkoutGetTransfer,
   checkoutReportPaid,
   checkoutOpenIntents,
@@ -71,7 +70,6 @@ import {
 import {
   IconAlertCircleFilled,
   IconArrowBackUp,
-  IconArrowLeft,
   IconArrowUpRight,
   IconCheck,
   IconChevronDown,
@@ -85,7 +83,6 @@ import {
   IconLoader2,
   IconPaywall,
   IconSearch,
-  IconWallet,
   IconWorld,
   IconX,
   IconAlertTriangle,
@@ -285,6 +282,35 @@ const ChainLogo = ({
       )}
     />
   );
+
+const ChainStack = ({
+  chains,
+  max = 3,
+}: {
+  chains: ChainFace[];
+  max?: number;
+}) => (
+  <span className="flex shrink-0 items-center">
+    {chains.slice(0, max).map((chain) => (
+      <span
+        key={chain.id}
+        className="-ml-3 flex rounded-full border-3 border-white bg-soft first:ml-0"
+      >
+        <ChainLogo
+          chain={chain}
+          className="size-10 border border-solid border-ink/15 text-sm"
+        />
+      </span>
+    ))}
+    {chains.length > max && (
+      <span className="-ml-3 flex rounded-full border-3 border-white">
+        <span className="flex size-10 items-center justify-center rounded-full border border-ink/15 bg-soft text-[15px] text-muted">
+          +{chains.length - max}
+        </span>
+      </span>
+    )}
+  </span>
+);
 
 const BetaTag = () => (
   <Badge variant="pending" className="shrink-0 px-2 py-0.5 text-[10px]">
@@ -717,31 +743,22 @@ const Layout = ({
 
 const Shell = ({
   checkout,
-  cancel,
   children,
 }: {
   checkout: Checkout;
-  cancel?: { label: string; busy: boolean; onClick: () => void };
   children: ReactNode;
 }) => {
   const { app, paymentLink: link } = checkout;
 
   const merchant = (
     <>
-      {app.icon ? (
+      {app.icon && (
         <SmartImage
           url={app.icon}
           alt=""
           className="size-8 rounded-[10px] border-none"
-          fallbackComponent={() => (
-            <Monogram
-              label={app.name}
-              className="size-8 bg-none bg-ink text-xs"
-            />
-          )}
+          fallbackComponent={() => null}
         />
-      ) : (
-        <Monogram label={app.name} className="size-8 bg-none bg-ink text-xs" />
       )}
       <span className="font-display text-[15px] font-semibold">{app.name}</span>
     </>
@@ -752,23 +769,6 @@ const Shell = ({
       left={
         <>
           <div className="flex items-center gap-1">
-            {cancel && (
-              <button
-                type="button"
-                aria-label={cancel.label}
-                title={cancel.label}
-                onClick={cancel.onClick}
-                disabled={cancel.busy}
-                className="-ml-2 flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-soft hover:text-ink"
-              >
-                {cancel.busy ? (
-                  <IconLoader2 className="size-4 animate-spin" />
-                ) : (
-                  <IconArrowLeft className="size-4" />
-                )}
-              </button>
-            )}
-
             {app.websiteUrl ? (
               <a
                 href={app.websiteUrl}
@@ -1043,7 +1043,6 @@ const InstructionsStep = ({
 }) => {
   const pay = transfer.paymentInstructions;
   const amount = formatUnits(BigInt(pay.amount), token.decimals);
-  const [view, setView] = useState<"address" | "qr">("qr");
 
   return (
     <div>
@@ -1073,54 +1072,30 @@ const InstructionsStep = ({
         />
       </div>
 
-      <div className="mt-8 rounded-2xl bg-soft p-4">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-medium text-muted">To this address</p>
-          <div className="flex gap-0.5 rounded-full bg-ink/5 p-0.5">
-            {(["qr", "address"] as const).map((item) => (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={view === item}
-                onClick={() => setView(item)}
-                className={cn(
-                  "rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                  view === item
-                    ? "bg-white text-ink shadow-sm"
-                    : "text-muted hover:text-ink",
-                )}
-              >
-                {item === "qr" ? "QR code" : "Address"}
-              </button>
-            ))}
-          </div>
+      <div className="mt-8 flex flex-col items-center gap-2 rounded-2xl bg-soft p-4">
+        <p className="self-start text-xs font-medium text-muted">
+          To this address
+        </p>
+        <div className="rounded-xl bg-white p-3">
+          <QRCodeSVG
+            value={
+              isNear(chain) || chain.chainId === null
+                ? pay.address
+                : paymentUri(pay, chain.chainId)
+            }
+            size={176}
+            marginSize={0}
+            title={pay.address}
+          />
         </div>
-        {view === "qr" ? (
-          <div className="mt-3 flex flex-col items-center gap-2">
-            <div className="rounded-xl bg-white p-3">
-              <QRCodeSVG
-                value={
-                  isNear(chain) || chain.chainId === null
-                    ? pay.address
-                    : paymentUri(pay, chain.chainId)
-                }
-                size={176}
-                marginSize={0}
-                title={pay.address}
-              />
-            </div>
-            <p className="text-xs text-muted">{shortAddress(pay.address)}</p>
-          </div>
-        ) : (
-          <p className="mt-1.5 text-[13px] leading-relaxed break-all">
-            {pay.address}
-          </p>
-        )}
+        <p className="text-center text-[13px] leading-relaxed break-all">
+          {pay.address}
+        </p>
         <CopyButton
           value={pay.address}
           label="Copy"
           variant="outline"
-          className="mt-3"
+          className="mt-1"
         />
       </div>
 
@@ -1353,7 +1328,7 @@ const statusView = (
       icon: <IconLoader2 className="size-8 animate-spin" />,
       tone: "bg-brand-soft text-brand",
       title: "Moving your payment",
-      text: "NEAR Intents is bringing it across chains. This can take a few minutes, and this page updates by itself.",
+      text: "This can take a few minutes, and this page updates by itself.",
     };
   }
 
@@ -1531,7 +1506,7 @@ const IntentsDepositStep = ({
           title={deposit.depositAddress}
         />
       </div>
-      <p className="text-[13px] leading-relaxed break-all">
+      <p className="text-center text-[13px] leading-relaxed break-all">
         {deposit.depositAddress}
       </p>
       <CopyButton
@@ -1664,7 +1639,6 @@ const PayFlow = () => {
   const [account, setAccount] = useState<string | null>(null);
   const [refundAddress, setRefundAddress] = useState("");
   // the transfer this page opened that nobody has paid yet
-  const [openedId, setOpenedId] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -1775,7 +1749,6 @@ const PayFlow = () => {
     setToken(null);
     setWallet(null);
     setAccount(null);
-    setOpenedId(null);
     go({ kind: "method" });
     // The next attempt prices afresh.
     queryClient.removeQueries({ queryKey: ["checkout-quote"] });
@@ -1849,6 +1822,7 @@ const PayFlow = () => {
     {
       type: "Evm",
       name: "EVM",
+      logo: EthereumLogo,
       icon: (
         <img
           src={EthereumLogo}
@@ -1861,6 +1835,7 @@ const PayFlow = () => {
     {
       type: "Near",
       name: "NEAR",
+      logo: nearChain?.icon,
       icon: (
         <IconTile className="bg-ink">
           {nearChain && (
@@ -1873,6 +1848,7 @@ const PayFlow = () => {
     {
       type: "Stellar",
       name: "Stellar",
+      logo: stellarChain?.icon,
       icon: (
         <IconTile className="bg-white">
           {stellarChain && (
@@ -1889,6 +1865,7 @@ const PayFlow = () => {
     {
       type: "Gno",
       name: "Gno.land",
+      logo: gnoChain?.icon,
       icon: (
         <IconTile className="bg-white">
           {gnoChain && (
@@ -1919,32 +1896,10 @@ const PayFlow = () => {
       path: { id },
       body: { quoteId: q.id, refundAddress: refund },
     });
-    setOpenedId(data.id);
     return data;
   };
 
   const returnUrl = checkout.data?.paymentLink.returnUrl ?? null;
-
-  // Leaves the checkout; an open transfer is cancelled first so it can't be
-  // paid later.
-  const cancel = () =>
-    run("cancel", async (progress) => {
-      progress("Cancelling…");
-      if (openedId) {
-        await checkoutCancelTransfer({
-          path: { id, transferId: openedId },
-        });
-      }
-
-      if (returnUrl) {
-        window.location.assign(
-          returnTo(returnUrl, "cancelled", openedId ?? undefined),
-        );
-        return;
-      }
-
-      restart();
-    });
 
   // The wallet sends the chosen token straight to the transfer's pay-in
   // address; refunds go back to it.
@@ -2119,9 +2074,13 @@ const PayFlow = () => {
             <Group>
               <Option
                 icon={
-                  <IconTile className="bg-ink">
-                    <IconWallet />
-                  </IconTile>
+                  <ChainStack
+                    chains={families.map((family) => ({
+                      id: family.type,
+                      name: family.name,
+                      icon: family.logo,
+                    }))}
+                  />
                 }
                 title="Connect wallet"
                 onClick={connect}
@@ -2479,21 +2438,7 @@ const PayFlow = () => {
   }
 
   return (
-    <Shell
-      checkout={checkout.data}
-      cancel={
-        // embeds are left to the page around them; a sent payment can't be undone
-        !embedded &&
-        step.kind !== "status" &&
-        (!!returnUrl || step.kind !== "method")
-          ? {
-              label: returnUrl ? `Back to ${app.name}` : "Cancel payment",
-              busy: busy?.on === "cancel",
-              onClick: cancel,
-            }
-          : undefined
-      }
-    >
+    <Shell checkout={checkout.data}>
       <div
         key={step.kind}
         className="flex flex-1 flex-col justify-between animate-[rise-in_260ms_cubic-bezier(0.2,0.8,0.2,1)]"
