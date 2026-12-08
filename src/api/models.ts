@@ -103,6 +103,7 @@ const Chain = t.Object(
     id: Uuid,
     isActive: t.Boolean(),
     caip2Id: t.String(),
+    icon: Nullable(t.String()),
     deletedAt: Nullable(Timestamp),
     createdAt: Timestamp,
     updatedAt: Timestamp,

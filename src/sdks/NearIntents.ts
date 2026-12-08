@@ -102,8 +102,11 @@ export class NearIntents implements BaseSdk {
     return response.data;
   };
 
-  // each token with its chain's name and icon, and its own logo
-  getTokensWithIcons = async (options: SdkOptions) => {
+  // each token with its chain's name and icon, and its own logo; `icons` are Kite's own chain icons by CAIP-2 id
+  getTokensWithIcons = async (
+    options: SdkOptions,
+    icons: Partial<Record<Caip2Id, string>> = {},
+  ) => {
     const list = await this.getTokens(options);
     const logo = (id?: string | null) =>
       (images as Record<string, string>)[id ?? ""] ?? null;
@@ -111,7 +114,7 @@ export class NearIntents implements BaseSdk {
       getSupportedChains().flatMap((chain) => {
         const code = chain.descriptors?.[Provider.NearIntents];
         return typeof code === "string" && !chain.testnet
-          ? [[code, chain.icon] as const]
+          ? [[code, icons[chain.caip2Id] ?? chain.icon] as const]
           : [];
       }),
     );

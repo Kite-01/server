@@ -266,7 +266,7 @@ export const chainsDelete = <ThrowOnError extends boolean = true>(options: Optio
 });
 
 /**
- * Turn a chain on or off, or its x402
+ * Turn a chain or its x402 on or off, or set its icon
  */
 export const chainsUpdate = <ThrowOnError extends boolean = true>(options: Options<ChainsUpdateData, ThrowOnError>): RequestResult<ChainsUpdateResponses, unknown, ThrowOnError> => (options.client ?? client).patch<ChainsUpdateResponses, unknown, ThrowOnError>({
   security: [{ name: 'x-kite-root-key', type: 'apiKey' }],

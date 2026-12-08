@@ -61,6 +61,17 @@ export class ChainService {
     return row;
   };
 
+  // null goes back to the registry's icon
+  setChainIcon = async (chainId: string, icon: string | null) => {
+    const [row] = await db
+      .update(chain)
+      .set({ icon })
+      .where(and(eq(chain.id, chainId), isNull(chain.deletedAt)))
+      .returning();
+
+    return row;
+  };
+
   setChainX402 = async (chainId: string, x402Enabled: boolean) => {
     const [row] = await db
       .update(chainConfig)

@@ -6,7 +6,7 @@ import {
 } from "../shared/constants";
 import { FinalIntentsStatuses, NearIntents } from "../sdks/NearIntents";
 import { AppError, NotFoundError, PreconditionError } from "../shared/errors";
-import { app, intentsSwap, transfer } from "../db/schema";
+import { app, chain as chainTable, intentsSwap, transfer } from "../db/schema";
 import { TransferService } from "./Transfer.service";
 import { CheckoutService } from "./Checkout.service";
 import { ChainService } from "./Chain.service";
@@ -16,7 +16,7 @@ import { getChain } from "../shared/chains";
 import { KvService } from "./Kv.service";
 import { common } from "../shared/common";
 import { env } from "../shared/env";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "../db";
 
 // time left after 1Click's deadline for the delivery to settle on Kite
@@ -89,7 +89,14 @@ export class IntentsService {
       options,
     );
 
-    const tokens = await this.sdk.getTokensWithIcons(options);
+    const icons = await db
+      .select({ caip2Id: chainTable.caip2Id, icon: chainTable.icon })
+      .from(chainTable)
+      .where(and(isNotNull(chainTable.icon), isNull(chainTable.deletedAt)));
+    const tokens = await this.sdk.getTokensWithIcons(
+      options,
+      Object.fromEntries(icons.map((row) => [row.caip2Id, row.icon!])),
+    );
     return tokens.filter((token) => token.assetId !== destination);
   };
 

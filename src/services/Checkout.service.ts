@@ -25,7 +25,7 @@ import { x402Service } from "./x402.service";
 import { IntentsService } from "./Intents.service";
 import { AppService } from "./App.service";
 import { Scheduler } from "../shared/scheduler";
-import { getChain } from "../shared/chains";
+import { chainIcon, getChain } from "../shared/chains";
 import { kiteGno } from "../shared/kiteGnoContract";
 import { common } from "../shared/common";
 import { db } from "../db";
@@ -129,7 +129,7 @@ export class CheckoutService {
           id: chain.id,
           caip2Id: chain.caip2Id,
           name: meta.name,
-          icon: meta.icon,
+          icon: chainIcon(chain),
           chainType: meta.type,
           chainId: "chainId" in meta ? meta.chainId : null,
           testnet: !!meta.testnet,
@@ -256,7 +256,7 @@ export class CheckoutService {
       },
       network: {
         name: chain.name,
-        icon: chain.icon,
+        icon: chainIcon(transfer.quote.chain),
         type: chain.type,
         explorerUrl: chain.blockExplorer?.url,
       },
@@ -446,7 +446,7 @@ export class CheckoutService {
             chain.caip2Id,
             {
               name: meta.name,
-              icon: meta.icon,
+              icon: chainIcon(chain),
               symbol: settlementToken.symbol,
               decimals: settlementToken.decimals,
               rpcUrls: [...meta.publicRpcUrls],

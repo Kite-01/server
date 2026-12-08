@@ -536,7 +536,7 @@ export const chainsDeleteMutation = (options?: Partial<Options<ChainsDeleteData>
 };
 
 /**
- * Turn a chain on or off, or its x402
+ * Turn a chain or its x402 on or off, or set its icon
  */
 export const chainsUpdateMutation = (options?: Partial<Options<ChainsUpdateData>>): UseMutationOptions<ChainsUpdateResponse, DefaultError, Options<ChainsUpdateData>> => {
   const mutationOptions: UseMutationOptions<ChainsUpdateResponse, DefaultError, Options<ChainsUpdateData>> = {

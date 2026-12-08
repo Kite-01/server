@@ -66,6 +66,7 @@ export type Chain = {
   id: string;
   isActive: boolean;
   caip2Id: string;
+  icon: string | null;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -92,6 +93,7 @@ export type ChainWithConfig = {
   id: string;
   isActive: boolean;
   caip2Id: string;
+  icon: string | null;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -1727,6 +1729,7 @@ export type ChainsUpdateData = {
   body: {
     isActive?: boolean;
     x402Enabled?: boolean;
+    icon?: string | null;
   };
   path: {
     id: string;
