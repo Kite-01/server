@@ -6,6 +6,7 @@ export enum Queue {
   WebhookDelivery = "WebhookDelivery",
   WebhookDeliveryDlq = "WebhookDeliveryDlq",
   SettleTransfer = "SettleTransfer",
+  x402SettlementFollowUp = "x402SettlementFollowUp",
   RefundTransfer = "RefundTransfer",
   RecoverTransfer = "RecoverTransfer",
   OperatorForward = "OperatorForward",

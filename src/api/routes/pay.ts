@@ -18,6 +18,7 @@ import { paymentComplete, paywall } from "@kite-01/paywall";
 import { CheckoutService } from "../../services/Checkout.service";
 import { formatUnits } from "viem";
 import { ChainType } from "../../shared/constants";
+import { getChain } from "../../shared/chains";
 import { Elysia } from "elysia";
 import { env } from "../../shared/env";
 
@@ -205,32 +206,52 @@ const settle = async (
         ? completedUrl(receipt.returnUrl, transferId)
         : null;
 
-    if (isBrowser(request) && receipt) {
-      const { network, token } = receipt;
-
+    if (isBrowser(request)) {
       try {
+        const chain = (() => {
+          try {
+            return getChain(result.network as Caip2Id);
+          } catch {
+            return undefined;
+          }
+        })();
+
+        const network =
+          receipt?.network ??
+          (chain
+            ? {
+                name: chain.name,
+                icon: chain.icon,
+                type: chain.type,
+                explorerUrl: chain.blockExplorer?.url,
+              }
+            : undefined);
+
         return new Response(
           paymentComplete({
-            title: receipt.title,
-            amount: `${formatUnits(BigInt(payment.accepted.amount), token.decimals)} ${token.symbol}`,
-            quote: quoteAmount(receipt.amount, receipt.currency),
+            title: receipt?.title,
+            amount: receipt
+              ? `${formatUnits(BigInt(payment.accepted.amount), receipt.token.decimals)} ${receipt.token.symbol}`
+              : undefined,
+            quote: receipt
+              ? quoteAmount(receipt.amount, receipt.currency)
+              : undefined,
             network: {
-              name: network.name,
-              icon: network.icon,
+              name: network?.name,
+              icon: network?.icon,
             },
             payer: {
               address: result.payer,
-              explorerUrl: result.payer
-                ? explorerLink(network, "address", result.payer)
-                : undefined,
+              explorerUrl:
+                result.payer && network
+                  ? explorerLink(network, "address", result.payer)
+                  : undefined,
             },
             transaction: {
               hash: result.transaction,
-              explorerUrl: explorerLink(
-                network,
-                "transaction",
-                result.transaction,
-              ),
+              explorerUrl: network
+                ? explorerLink(network, "transaction", result.transaction)
+                : undefined,
             },
             returnUrl,
           }),
@@ -246,9 +267,7 @@ const settle = async (
       } catch {
         // the settlement still stands; show the plain confirmation below
       }
-    }
 
-    if (isBrowser(request)) {
       return new Response(
         `<!doctype html><meta charset="utf-8"><title>Payment complete</title><p>Your payment was received.</p>${returnUrl ? `<p><a href="${returnUrl}">Continue</a></p>` : ""}`,
         {

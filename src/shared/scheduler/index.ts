@@ -42,6 +42,17 @@ export class Scheduler {
     );
   };
 
+  static enqueueX402SettlementFollowUp = (
+    data: { transferId: string } & Record<string, unknown>,
+    db?: PgBossDb,
+  ) => {
+    return Scheduler.send(Queue.x402SettlementFollowUp, data, {
+      singletonKey: data.transferId,
+      startAfter: 5,
+      db,
+    });
+  };
+
   static enqueueRefund = (transferId: string, db?: PgBossDb) => {
     return Scheduler.send(
       Queue.RefundTransfer,
@@ -142,6 +153,15 @@ export class Scheduler {
       retryLimit: 60,
       retryDelay: 15,
       retryDelayMax: 5 * OneMinute,
+    });
+
+    await boss.createQueue(Queue.x402SettlementFollowUp, {
+      policy: "stately",
+      retryLimit: 120,
+      retryDelay: 5,
+      expireInSeconds: 2 * OneMinute,
+      retentionSeconds: OneHour,
+      deleteAfterSeconds: OneHour,
     });
 
     await boss.createQueue(Queue.TransferSweep, {

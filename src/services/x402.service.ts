@@ -78,6 +78,7 @@ import { ChainService } from "./Chain.service";
 import { Scheduler } from "../shared/scheduler";
 import { KvService } from "./Kv.service";
 import { getChain } from "../shared/chains";
+import { ZodError } from "zod";
 import { common } from "../shared/common";
 import { kite } from "../shared/kiteContract";
 import { db } from "../db";
@@ -92,6 +93,16 @@ type x402ResourceInput = {
   iconUrl?: string;
   accepts: unknown[];
   extensions: Record<string, unknown>;
+};
+
+export type x402SettlementFollowUp = {
+  appId: string;
+  transferId: string;
+  paymentPayload: PaymentPayload;
+  paymentRequirements: PaymentRequirements;
+  paymentId: string | null;
+  resource?: x402ResourceInput;
+  deadline: number;
 };
 
 const hasControlCharacters = (value: string) => {
@@ -1131,53 +1142,84 @@ export class x402Service {
     };
   };
 
-  private static readonly followedTransfers = new Set<string>();
-
-  private followSettlement = (
+  private enqueueSettlementFollowUp = async (
     ctx: ValidatedPayment,
     paymentId: string | null,
     resource?: x402ResourceInput,
   ) => {
-    const transferId = ctx.payment.transfer.id;
-
-    if (x402Service.followedTransfers.has(transferId)) {
-      return;
-    }
-
-    x402Service.followedTransfers.add(transferId);
-
-    const follow = async () => {
-      const deadline = Math.min(
+    await Scheduler.enqueueX402SettlementFollowUp({
+      appId: ctx.payment.transfer.appId,
+      transferId: ctx.payment.transfer.id,
+      paymentPayload: ctx.paymentPayload,
+      paymentRequirements: ctx.paymentRequirements,
+      paymentId,
+      resource,
+      deadline: Math.min(
         this.x402SettlementDeadline(ctx.payment.transfer.quote.expiresAt) *
           1000,
         Date.now() + x402_SettlementFollowUpMs,
+      ),
+    });
+  };
+
+  followUpSettlement = async (followUp: x402SettlementFollowUp) => {
+    let ctx: ValidatedPayment;
+
+    try {
+      ctx = await this.validatePayment(
+        followUp.appId,
+        followUp.paymentPayload,
+        followUp.paymentRequirements,
+        true,
       );
-
-      for (;;) {
-        const outcome = await this.resolveReservation(ctx, false);
-
-        if (outcome.kind === "settled") {
-          await this.acceptSettlement(
-            ctx,
-            outcome.transactionHash,
-            paymentId,
-            resource,
-          );
-
-          return;
-        }
-
-        if (outcome.kind === "unpaid" || Date.now() >= deadline) {
-          return;
-        }
-
-        await new Promise((resolve) => setTimeout(resolve, 5_000));
+    } catch (error) {
+      if (
+        error instanceof HttpError ||
+        error instanceof PreconditionError ||
+        error instanceof NotFoundError ||
+        error instanceof QuoteExpiredError ||
+        error instanceof ZodError
+      ) {
+        return;
       }
-    };
 
-    void follow()
-      .catch(() => undefined)
-      .finally(() => x402Service.followedTransfers.delete(transferId));
+      throw error;
+    }
+
+    if (
+      !ctx.payment.matchesReservation ||
+      ctx.payment.transfer.id !== followUp.transferId ||
+      ctx.payment.transfer.x402SettledAt
+    ) {
+      return;
+    }
+
+    const outcome = await this.resolveReservation(ctx, false);
+
+    if (outcome.kind === "settled") {
+      try {
+        await this.acceptSettlement(
+          ctx,
+          outcome.transactionHash,
+          followUp.paymentId,
+          followUp.resource,
+        );
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 409) {
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    if (outcome.kind === "unpaid" || Date.now() >= followUp.deadline) {
+      return;
+    }
+
+    throw new Error("x402 settlement is still pending");
   };
 
   x402SettlementDeadline = (expiresAt: Date) => {
@@ -1608,7 +1650,9 @@ export class x402Service {
         })
         .catch(() => undefined);
 
-      this.followSettlement(ctx, paymentId, resource);
+      void this.enqueueSettlementFollowUp(ctx, paymentId, resource).catch(
+        () => undefined,
+      );
 
       const row = await db.query.transfer.findFirst({
         where: eq(transfer.id, transfer_.id),
