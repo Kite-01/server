@@ -1086,7 +1086,6 @@ export class x402Service {
         return updated;
       });
     } catch (error) {
-      // the same identifier settled against another transfer concurrently
       if (paymentId && postgresErrorCode(error) === "23505") {
         throw new HttpError(
           409,
@@ -1134,16 +1133,16 @@ export class x402Service {
 
   private static readonly followedTransfers = new Set<string>();
 
-  // A settlement can outlive its request, the payer's retries and a slow
-  // sponsor, so keep reconciling its reservation until the transfer's window
-  // closes. Without this, funds would land with nothing marking the transfer paid.
   private followSettlement = (
     ctx: ValidatedPayment,
     paymentId: string | null,
     resource?: x402ResourceInput,
   ) => {
     const transferId = ctx.payment.transfer.id;
-    if (x402Service.followedTransfers.has(transferId)) return;
+
+    if (x402Service.followedTransfers.has(transferId)) {
+      return;
+    }
 
     x402Service.followedTransfers.add(transferId);
 
@@ -1164,6 +1163,7 @@ export class x402Service {
             paymentId,
             resource,
           );
+
           return;
         }
 
@@ -1594,7 +1594,6 @@ export class x402Service {
       clearTimeout(timer!);
     }
 
-    // answer before the proxy gives up, but don't abandon the settlement
     if (expired) {
       void settlement
         .then(async (settled) => {

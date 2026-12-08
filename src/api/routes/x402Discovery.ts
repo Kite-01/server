@@ -21,9 +21,18 @@ export const x402DiscoveryRoutes = new Elysia({
       query: t.Object({
         type: t.Optional(t.Literal("http")),
         limit: t.Optional(
-          t.Numeric({ minimum: 1, maximum: 100, multipleOf: 1 }),
+          t.Numeric({
+            minimum: 1,
+            maximum: 100,
+            multipleOf: 1,
+          }),
         ),
-        offset: t.Optional(t.Numeric({ minimum: 0, multipleOf: 1 })),
+        offset: t.Optional(
+          t.Numeric({
+            minimum: 0,
+            multipleOf: 1,
+          }),
+        ),
         appId: t.Optional(Uuid),
       }),
       response: {

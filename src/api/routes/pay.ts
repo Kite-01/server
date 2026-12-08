@@ -347,7 +347,6 @@ export const payLinkRoutes = new Elysia({ name: "PayLinkRoute" }).onRequest(
       return;
     }
 
-    // make the x402 URL discoverable from the plain checkout page
     if (request.method === "GET" && !request.headers.has("PAYMENT-SIGNATURE")) {
       set.headers["x-kite-x402-url"] = resourceUrl(pathId.toLowerCase());
       return;
