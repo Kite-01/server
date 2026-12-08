@@ -45,6 +45,19 @@ export class AppError extends Error {
   }
 }
 
+export const postgresErrorCode = (error: unknown): string | undefined => {
+  const candidate = error as null | {
+    code?: unknown;
+    cause?: unknown;
+  };
+
+  if (typeof candidate?.code === "string") {
+    return candidate.code;
+  }
+
+  return candidate?.cause ? postgresErrorCode(candidate.cause) : undefined;
+};
+
 type Resource = keyof typeof schema;
 
 export class NotFoundError extends Error {

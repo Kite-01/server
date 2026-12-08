@@ -14,12 +14,12 @@ const PaymentBody = t.Object({
   paymentRequirements: t.Any(),
   resource: t.Optional(
     t.Object({
-      url: t.String({ format: "uri" }),
-      description: t.Optional(t.String()),
-      serviceName: t.Optional(t.String()),
-      tags: t.Optional(t.Array(t.String())),
-      iconUrl: t.Optional(t.String()),
-      accepts: t.Array(t.Unknown()),
+      url: t.String({ pattern: "^https?://", maxLength: 2048 }),
+      description: t.Optional(t.String({ maxLength: 2048 })),
+      serviceName: t.Optional(t.String({ maxLength: 32 })),
+      tags: t.Optional(t.Array(t.String({ maxLength: 32 }), { maxItems: 5 })),
+      iconUrl: t.Optional(t.String({ maxLength: 2048 })),
+      accepts: t.Array(t.Unknown(), { maxItems: 20 }),
       extensions: t.Record(t.String(), t.Unknown()),
     }),
   ),

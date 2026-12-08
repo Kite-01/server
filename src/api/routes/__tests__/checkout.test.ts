@@ -490,6 +490,9 @@ describe("checkout", () => {
 
       expect(response.status).not.toBe(402);
       expect(response.headers.get("PAYMENT-REQUIRED")).toBeNull();
+      expect(response.headers.get("x-kite-x402-url")).toBe(
+        `http://localhost:3000/pay/${link.id}?channel=x402`,
+      );
     });
 
     it("serves the browser paywall only on the x402 channel", async () => {
@@ -714,6 +717,36 @@ describe("checkout", () => {
       expect(paid.text).toContain("USDC</strong>");
       expect(paid.text).not.toContain("Continue to app");
       expect(paid.text).toContain("0xsettled");
+    });
+
+    it("still shows the branded confirmation when the receipt can't be read", async () => {
+      const required = await challengeFor(link.id);
+      facilitator.settle.mockImplementationOnce(async () => {
+        await db
+          .update(appTable)
+          .set({ deletedAt: new Date() })
+          .where(eq(appTable.id, appId));
+
+        return {
+          success: true,
+          payer: PAYER,
+          transaction: "0xsettled",
+          network: chain.chain.caip2Id,
+        };
+      });
+
+      const paid = await call("GET", `/pay/${link.id}?channel=x402`, {
+        accept: "text/html,application/xhtml+xml,*/*;q=0.8",
+        "user-agent": "Mozilla/5.0",
+        "PAYMENT-SIGNATURE": sign(required),
+      });
+
+      expect(paid.status).toBe(200);
+      expect(paid.headers.get("PAYMENT-RESPONSE")).toBeTruthy();
+      expect(paid.text).toContain("Payment complete");
+      expect(paid.text).toContain('class="sheet"');
+      expect(paid.text).toContain("0xsettled");
+      expect(paid.text).not.toContain("Your payment was received.");
     });
 
     it("offers a return link and redirects after five seconds for browsers", async () => {

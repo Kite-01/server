@@ -1,3 +1,7 @@
+import {
+  x402Service,
+  type x402SettlementFollowUp,
+} from "../../services/x402.service";
 import { OperatorForwardService } from "../../services/OperatorForward.service";
 import { OneMinute, Queue } from "../constants";
 import { TransferService } from "../../services/Transfer.service";
@@ -186,6 +190,18 @@ export const startWorkers = async (boss: PgBoss) => {
     { localConcurrency: 5 },
     async ([job]) => {
       return transferService.settleTransfer(forTransfer(job.data.transferId));
+    },
+  );
+
+  await boss.work<x402SettlementFollowUp>(
+    Queue.x402SettlementFollowUp,
+    { localConcurrency: 5 },
+    async ([job]) => {
+      trace
+        .getActiveSpan()
+        ?.setAttribute("kite.transfer.id", job.data.transferId);
+
+      return new x402Service().followUpSettlement(job.data);
     },
   );
 

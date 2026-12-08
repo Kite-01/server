@@ -1,4 +1,4 @@
-import { count, gt, and, eq, sql as drizzleSql } from "drizzle-orm";
+import { count, and, eq, sql as drizzleSql } from "drizzle-orm";
 import { x402Resource } from "../db/schema";
 import { db } from "../db";
 
@@ -25,8 +25,6 @@ type ResourceMetrics = {
 };
 
 export class X402DiscoveryService {
-  thirtyDaysAgo = () => new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-
   getResources = async (input: {
     limit?: number;
     offset?: number;
@@ -112,7 +110,7 @@ export class X402DiscoveryService {
         .from(x402Resource)
         .where(
           and(
-            gt(x402Resource.lastSettledAt, this.thirtyDaysAgo()),
+            drizzleSql`${x402Resource.lastSettledAt} >= now() - interval '30 days'`,
             input.appId ? eq(x402Resource.appId, input.appId) : undefined,
           ),
         )

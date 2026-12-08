@@ -18,6 +18,7 @@ import { paymentComplete, paywall } from "@kite-01/paywall";
 import { CheckoutService } from "../../services/Checkout.service";
 import { formatUnits } from "viem";
 import { ChainType } from "../../shared/constants";
+import { getChain } from "../../shared/chains";
 import { Elysia } from "elysia";
 import { env } from "../../shared/env";
 
@@ -182,20 +183,11 @@ const settle = async (
     payment.accepted.payTo,
   );
 
-  let result: SettleResponse = await checkoutService.settleX402Payment(
+  const result: SettleResponse = await checkoutService.settleX402Payment(
     id,
     payment,
     payment.accepted,
   );
-
-  // once more, as x402 servers do: it reconciles with what was broadcast
-  if (!result.success && result.errorReason === "settlement_pending") {
-    result = await checkoutService.settleX402Payment(
-      id,
-      payment,
-      payment.accepted,
-    );
-  }
 
   const headers = {
     "PAYMENT-RESPONSE": encodePaymentResponseHeader(result),
@@ -203,39 +195,81 @@ const settle = async (
   };
 
   if (result.success) {
-    const receipt = await checkoutService.getReceipt(id, transferId);
-    const returnUrl = receipt.returnUrl
-      ? completedUrl(receipt.returnUrl, transferId)
-      : null;
+    // the payment has already moved: an unreadable receipt must not turn a
+    // successful settlement into an error
+    const receipt = await checkoutService
+      .getReceipt(id, transferId)
+      .catch(() => null);
+
+    const returnUrl =
+      receipt?.returnUrl && safeReturnUrl(receipt.returnUrl)
+        ? completedUrl(receipt.returnUrl, transferId)
+        : null;
 
     if (isBrowser(request)) {
-      const { network, token } = receipt;
+      try {
+        const chain = (() => {
+          try {
+            return getChain(result.network as Caip2Id);
+          } catch {
+            return undefined;
+          }
+        })();
+
+        const network =
+          receipt?.network ??
+          (chain
+            ? {
+                name: chain.name,
+                icon: chain.icon,
+                type: chain.type,
+                explorerUrl: chain.blockExplorer?.url,
+              }
+            : undefined);
+
+        return new Response(
+          paymentComplete({
+            title: receipt?.title,
+            amount: receipt
+              ? `${formatUnits(BigInt(payment.accepted.amount), receipt.token.decimals)} ${receipt.token.symbol}`
+              : undefined,
+            quote: receipt
+              ? quoteAmount(receipt.amount, receipt.currency)
+              : undefined,
+            network: {
+              name: network?.name,
+              icon: network?.icon,
+            },
+            payer: {
+              address: result.payer,
+              explorerUrl:
+                result.payer && network
+                  ? explorerLink(network, "address", result.payer)
+                  : undefined,
+            },
+            transaction: {
+              hash: result.transaction,
+              explorerUrl: network
+                ? explorerLink(network, "transaction", result.transaction)
+                : undefined,
+            },
+            returnUrl,
+          }),
+          {
+            status: 200,
+            headers: {
+              "content-type": "text/html; charset=utf-8",
+              "cache-control": "no-store",
+              ...headers,
+            },
+          },
+        );
+      } catch {
+        // the settlement still stands; show the plain confirmation below
+      }
 
       return new Response(
-        paymentComplete({
-          title: receipt.title,
-          amount: `${formatUnits(BigInt(payment.accepted.amount), token.decimals)} ${token.symbol}`,
-          quote: quoteAmount(receipt.amount, receipt.currency),
-          network: {
-            name: network.name,
-            icon: network.icon,
-          },
-          payer: {
-            address: result.payer,
-            explorerUrl: result.payer
-              ? explorerLink(network, "address", result.payer)
-              : undefined,
-          },
-          transaction: {
-            hash: result.transaction,
-            explorerUrl: explorerLink(
-              network,
-              "transaction",
-              result.transaction,
-            ),
-          },
-          returnUrl: returnUrl ? safeReturnUrl(returnUrl) : null,
-        }),
+        `<!doctype html><meta charset="utf-8"><title>Payment complete</title><p>Your payment was received.</p>${returnUrl ? `<p><a href="${returnUrl}">Continue</a></p>` : ""}`,
         {
           status: 200,
           headers: {
@@ -252,11 +286,15 @@ const settle = async (
       {
         paymentLinkId: id,
         transferId,
-        merchant: receipt.merchant,
-        title: receipt.title,
-        amount: receipt.amount,
-        currency: receipt.currency,
-        lineItems: receipt.lineItems,
+        ...(receipt
+          ? {
+              merchant: receipt.merchant,
+              title: receipt.title,
+              amount: receipt.amount,
+              currency: receipt.currency,
+              lineItems: receipt.lineItems,
+            }
+          : {}),
         transaction: result.transaction,
         network: result.network,
         payer: result.payer,
@@ -318,17 +356,22 @@ const pay = async (request: Request, id: string) => {
 };
 
 export const payLinkRoutes = new Elysia({ name: "PayLinkRoute" }).onRequest(
-  ({ request }) => {
+  ({ request, set }) => {
     const id = x402LinkId(request);
     if (id) return pay(request, id);
 
     const url = new URL(request.url);
     const pathId = PayPath.exec(url.pathname)?.[1];
-    if (
-      pathId &&
-      url.searchParams.get("channel") !== "x402" &&
-      (request.method === "POST" || request.headers.has("PAYMENT-SIGNATURE"))
-    ) {
+    if (!pathId || url.searchParams.get("channel") === "x402") {
+      return;
+    }
+
+    if (request.method === "GET" && !request.headers.has("PAYMENT-SIGNATURE")) {
+      set.headers["x-kite-x402-url"] = resourceUrl(pathId.toLowerCase());
+      return;
+    }
+
+    if (request.method === "POST" || request.headers.has("PAYMENT-SIGNATURE")) {
       return json(400, {
         error: {
           code: "BadRequest",

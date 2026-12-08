@@ -878,6 +878,73 @@ describe("x402Service", () => {
       expect((await reload(row.id)).status).toBe(TransferStatus.x402Settled);
     });
 
+    it("follow-up settles a payment from its recorded transaction", async () => {
+      const row = await open();
+      const requirements = requirementsFor(row);
+
+      await db
+        .update(transfer)
+        .set({
+          x402Payer: PAYER,
+          x402AuthorizationNonce: NONCE,
+          x402AuthorizationHash: keccak256(SIGNATURE),
+          x402BlockchainHash: "0xpaid",
+          x402LeaseExpiresAt: new Date(Date.now() + 60_000),
+        })
+        .where(eq(transfer.id, row.id));
+
+      client.getTransactionReceipt.mockResolvedValue({
+        status: "success",
+        logs: [transferLog(row)],
+      });
+
+      await service.followUpSettlement({
+        appId,
+        transferId: row.id,
+        paymentPayload: payloadFor(requirements) as never,
+        paymentRequirements: requirements as never,
+        paymentId: null,
+        deadline: Date.now() + 60_000,
+      });
+
+      expect((await reload(row.id)).status).toBe(TransferStatus.x402Settled);
+      expect(schedulerMock.enqueueSettle).toHaveBeenCalledWith(row.id);
+    });
+
+    it("follow-up asks to be retried while the settlement is pending", async () => {
+      const row = await open();
+      const requirements = requirementsFor(row);
+
+      await db
+        .update(transfer)
+        .set({
+          x402Payer: PAYER,
+          x402AuthorizationNonce: NONCE,
+          x402AuthorizationHash: keccak256(SIGNATURE),
+          x402LeaseExpiresAt: new Date(Date.now() + 60_000),
+        })
+        .where(eq(transfer.id, row.id));
+
+      client.readContract.mockResolvedValue(false);
+
+      await expect(
+        service.followUpSettlement({
+          appId,
+          transferId: row.id,
+          paymentPayload: payloadFor(requirements) as never,
+          paymentRequirements: requirements as never,
+          paymentId: null,
+          deadline: Date.now() + 60_000,
+        }),
+      ).rejects.toThrow("x402 settlement is still pending");
+
+      expect((await reload(row.id)).status).toBe(
+        TransferStatus.AwaitingDeposit,
+      );
+
+      expect((await reload(row.id)).x402AuthorizationNonce).toBe(NONCE);
+    });
+
     it("tells a retry to wait while another worker holds the lease", async () => {
       const row = await open();
       const requirements = requirementsFor(row);

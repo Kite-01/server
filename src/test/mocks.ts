@@ -19,6 +19,7 @@ export const operatorAddress = getAddress(
 export const schedulerMock = {
   enqueueEvent: vi.fn(async () => undefined),
   enqueueSettle: vi.fn(async () => undefined),
+  enqueueX402SettlementFollowUp: vi.fn(async () => undefined),
   enqueueRefund: vi.fn(async () => undefined),
   enqueueRecover: vi.fn(async () => undefined),
   enqueueForward: vi.fn(async () => undefined),
