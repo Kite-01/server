@@ -35,6 +35,13 @@ const Fields = {
   payoutAddress: t.Union([ChainAddress, t.Null()]),
 };
 
+const UpdateFields = t.Partial(
+  t.Object({
+    ...Fields,
+    nearIntentsChainId: t.Union([Uuid, t.Null()]),
+  }),
+);
+
 const ChainParams = t.Object({ chainId: Uuid });
 const AppParams = t.Object({ appId: Uuid });
 const AppChainParams = t.Object({ appId: Uuid, chainId: Uuid });
@@ -116,7 +123,7 @@ export const appRoutes = new Elysia({ name: "AppsRoute" })
     },
     {
       parse: "json",
-      body: t.Partial(t.Object(Fields)),
+      body: UpdateFields,
       response: {
         200: "App",
       },

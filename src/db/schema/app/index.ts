@@ -33,6 +33,10 @@ export const app = pgTable(
       onDelete: "restrict",
     }),
     payoutAddress: text("payout_address"),
+    nearIntentsChainId: uuid("near_intents_chain_id").references(
+      () => chain.id,
+      { onDelete: "restrict" },
+    ),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -65,5 +69,10 @@ export const appRelations = relations(app, ({ one, many }) => ({
     fields: [app.payoutChainId],
     references: [chain.id],
     relationName: "app_payout_chain",
+  }),
+  nearIntentsChain: one(chain, {
+    fields: [app.nearIntentsChainId],
+    references: [chain.id],
+    relationName: "app_near_intents_chain",
   }),
 }));

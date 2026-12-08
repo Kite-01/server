@@ -22,6 +22,7 @@ import { QuoteService } from "./Quote.service";
 import { TokenService } from "./Token.service";
 import { ChainService } from "./Chain.service";
 import { x402Service } from "./x402.service";
+import { IntentsService } from "./Intents.service";
 import { AppService } from "./App.service";
 import { Scheduler } from "../shared/scheduler";
 import { getChain } from "../shared/chains";
@@ -177,6 +178,7 @@ export class CheckoutService {
         (option): option is NonNullable<typeof option> =>
           !!option?.tokens.length,
       ),
+      nearIntents: await new IntentsService().isOn(link.appId),
     };
   };
 
@@ -186,6 +188,7 @@ export class CheckoutService {
       chainId: string;
       sourceTokenAddress: string;
       channel?: QuoteChannel;
+      ttlSeconds?: number;
     },
   ) => {
     const link = await this.requireLink(paymentLinkId);
@@ -206,6 +209,7 @@ export class CheckoutService {
       chainId: input.chainId,
       sourceTokenAddress: sourceToken.address,
       channel: input.channel,
+      ttlSeconds: input.ttlSeconds,
     });
   };
 
@@ -270,6 +274,13 @@ export class CheckoutService {
 
     if (row.status !== TransferStatus.AwaitingDeposit) {
       throw new PreconditionError("This transfer can no longer be cancelled");
+    }
+
+    // 1Click may still deliver to it; left alone it settles or expires
+    if (await new IntentsService().getSwap(transferId)) {
+      throw new PreconditionError(
+        "A payment from another chain can't be cancelled",
+      );
     }
 
     const balance = await transferService.getRecoveryBalance(
@@ -523,6 +534,8 @@ export class CheckoutService {
       await Scheduler.enqueueSettle(transfer.id);
     }
 
+    const swap = await new IntentsService().getSwap(transfer.id);
+
     return {
       id: transfer.id,
       status: transfer.status,
@@ -532,7 +545,30 @@ export class CheckoutService {
       refundBlockchainHash: transfer.refundBlockchainHash,
       expiresAt: transfer.quote.expiresAt,
       updatedAt: transfer.updatedAt,
+      intents: swap
+        ? {
+            depositAddress: swap.depositAddress,
+            amountInFormatted: swap.amountInFormatted,
+            deadline: swap.deadline,
+            status: swap.status,
+          }
+        : null,
     };
+  };
+
+  getIntentsTokens = async (paymentLinkId: string) => {
+    const link = await this.requireLink(paymentLinkId);
+    await new PaymentLinkService().assertPayable(link);
+    return new IntentsService().getTokens(link.appId);
+  };
+
+  openIntents = async (
+    paymentLinkId: string,
+    input: { originAsset: string; refundTo: string },
+  ) => {
+    const link = await this.requireLink(paymentLinkId);
+    await new PaymentLinkService().assertPayable(link);
+    return new IntentsService().open(link.id, link.appId, input);
   };
 
   reportPaid = async (paymentLinkId: string, transferId: string) => {

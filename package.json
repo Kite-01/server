@@ -15,7 +15,8 @@
     "db:studio": "bunx --bun drizzle-kit studio",
     "db:migrate": "bunx --bun drizzle-kit migrate",
     "migrate": "bun src/db/migrate.ts",
-    "spec": "bun src/spec.ts"
+    "spec": "bun src/spec.ts",
+    "coingecko": "bun scripts/coingecko.ts"
   },
   "repository": {
     "type": "git",

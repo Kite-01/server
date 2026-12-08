@@ -2,17 +2,21 @@ import type {
   Checkout,
   CheckoutTransfer,
   CreatedTransfer,
+  IntentsDeposit,
+  IntentsToken,
   Quote,
   TokenWithChain,
 } from "@/api";
 import {
   checkoutGetOptions,
   checkoutGetTransferOptions,
+  checkoutIntentsTokensOptions,
 } from "@/api/@tanstack/react-query.gen";
 import {
   checkoutCancelTransfer,
   checkoutGetTransfer,
   checkoutReportPaid,
+  checkoutOpenIntents,
   checkoutOpenTransfer,
   checkoutQuote,
 } from "@/api/sdk.gen";
@@ -82,6 +86,7 @@ import {
   IconPaywall,
   IconSearch,
   IconWallet,
+  IconWorld,
   IconX,
   IconAlertTriangle,
 } from "@tabler/icons-react";
@@ -122,6 +127,9 @@ type Step =
   | { kind: "token" }
   | { kind: "review" }
   | { kind: "instructions"; transfer: CreatedTransfer }
+  | { kind: "intentsToken" }
+  | { kind: "intentsReview"; token: IntentsToken }
+  | { kind: "intentsDeposit"; token: IntentsToken; deposit: IntentsDeposit }
   | {
       kind: "status";
       transferId: string;
@@ -248,25 +256,35 @@ const TokenIcon = ({
   <SmartImage url={token.icon} alt="" className={cn("size-8", className)} />
 );
 
+type ChainFace = Pick<CheckoutChain, "id" | "name"> & {
+  icon?: string | null;
+  beta?: boolean;
+};
+
+const AllNetworks: ChainFace = { id: "", name: "All networks" };
+
 const ChainLogo = ({
   chain,
   className,
 }: {
-  chain: CheckoutChain;
+  chain: ChainFace;
   className?: string;
-}) => (
-  <SmartImage
-    url={chain.icon}
-    alt=""
-    className={cn("size-5 rounded-full border-none", className)}
-    fallbackComponent={() => (
-      <Monogram
-        label={chain.name}
-        className={cn("size-5 text-[10px]", className)}
-      />
-    )}
-  />
-);
+}) =>
+  !chain.id ? (
+    <IconWorld className={cn("size-5 text-muted", className)} />
+  ) : (
+    <SmartImage
+      url={chain.icon}
+      alt=""
+      className={cn("size-5 rounded-full border-none", className)}
+      fallbackComponent={() => (
+        <Monogram
+          label={chain.name}
+          className={cn("size-5 text-[10px]", className)}
+        />
+      )}
+    />
+  );
 
 const BetaTag = () => (
   <Badge variant="pending" className="shrink-0 px-2 py-0.5 text-[10px]">
@@ -274,7 +292,7 @@ const BetaTag = () => (
   </Badge>
 );
 
-const ChainLabel = ({ chain }: { chain: CheckoutChain }) => (
+const ChainLabel = ({ chain }: { chain: ChainFace }) => (
   <span className="inline-flex min-w-0 items-center gap-2">
     <ChainLogo chain={chain} />
     <span className="truncate">{chain.name}</span>
@@ -468,7 +486,7 @@ const ChainSwitcher = ({
   onChange,
   compact,
 }: {
-  chains: CheckoutChain[];
+  chains: ChainFace[];
   value: string;
   onChange: (chainId: string) => void;
   compact?: boolean;
@@ -535,6 +553,7 @@ const ChainSwitcher = ({
               onClick={() => {
                 onChange(chain.id);
                 setOpen(false);
+                setSearch("");
               }}
               className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left font-sans text-sm transition-colors hover:bg-soft"
             >
@@ -922,7 +941,7 @@ const TokenStep = ({
   });
 
   return (
-    <div>
+    <div className="flex flex-1 flex-col">
       <SheetHeader title="Select a token" onBack={onBack} />
 
       <div className="mt-6 flex gap-2">
@@ -946,48 +965,50 @@ const TokenStep = ({
         />
       </div>
 
-      <div className="mt-4 -mx-2 max-h-88 overflow-y-auto">
-        {matches.map((token) => (
-          <TokenRow
-            key={token.address}
-            token={token}
-            imported={imported.includes(token)}
-            onClick={() => onPick(token)}
-          />
-        ))}
-
-        {unknown &&
-          (lookup.isLoading ? (
-            <div className="flex items-center gap-3 px-2 py-2.5">
-              <Skeleton className="size-9 shrink-0" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-3.5 w-16" />
-                <Skeleton className="h-3 w-28" />
-              </div>
-            </div>
-          ) : lookup.data ? (
+      <div className="relative -mx-2 mt-4 min-h-88 flex-1">
+        <div className="absolute inset-0 overflow-y-auto">
+          {matches.map((token) => (
             <TokenRow
-              token={lookup.data}
-              onClick={() => onImport(lookup.data)}
-              action={
-                <span className="rounded-full bg-ink px-3.75 py-1.75 font-display text-xs font-medium text-white">
-                  Import
-                </span>
-              }
-            />
-          ) : (
-            <Empty
-              title="No token at this address"
-              text={`Check that it's a token contract on ${chain.name}.`}
+              key={token.address}
+              token={token}
+              imported={imported.includes(token)}
+              onClick={() => onPick(token)}
             />
           ))}
 
-        {!matches.length && !address && (
-          <Empty
-            title="No tokens found"
-            text="Paste the token's contract address to import it."
-          />
-        )}
+          {unknown &&
+            (lookup.isLoading ? (
+              <div className="flex items-center gap-3 px-2 py-2.5">
+                <Skeleton className="size-9 shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3.5 w-16" />
+                  <Skeleton className="h-3 w-28" />
+                </div>
+              </div>
+            ) : lookup.data ? (
+              <TokenRow
+                token={lookup.data}
+                onClick={() => onImport(lookup.data)}
+                action={
+                  <span className="rounded-full bg-ink px-3.75 py-1.75 font-display text-xs font-medium text-white">
+                    Import
+                  </span>
+                }
+              />
+            ) : (
+              <Empty
+                title="No token at this address"
+                text={`Check that it's a token contract on ${chain.name}.`}
+              />
+            ))}
+
+          {!matches.length && !address && (
+            <Empty
+              title="No tokens found"
+              text="Paste the token's contract address to import it."
+            />
+          )}
+        </div>
       </div>
 
       {unknown && lookup.data && (
@@ -1296,6 +1317,15 @@ const statusView = (
     };
   }
 
+  if (data.status === "Cancelled" && data.intents?.status === "REFUNDED") {
+    return {
+      icon: <IconArrowBackUp className="size-9" />,
+      tone: "bg-warning/15 text-amber-600",
+      title: "Payment refunded",
+      text: "NEAR Intents couldn't complete the swap and sent your payment back to your refund address.",
+    };
+  }
+
   if (data.status === "Failed" || data.status === "Cancelled") {
     return {
       icon: <IconCircleXFilled className="size-10" />,
@@ -1311,6 +1341,19 @@ const statusView = (
       tone: "bg-warning/15 text-amber-600",
       title: "Payment window closed",
       text: "No payment arrived in time. Anything sent late is returned to your refund address.",
+    };
+  }
+
+  if (
+    Waiting.includes(data.status) &&
+    data.intents &&
+    data.intents.status !== "PENDING_DEPOSIT"
+  ) {
+    return {
+      icon: <IconLoader2 className="size-8 animate-spin" />,
+      tone: "bg-brand-soft text-brand",
+      title: "Moving your payment",
+      text: "NEAR Intents is bringing it across chains. This can take a few minutes, and this page updates by itself.",
     };
   }
 
@@ -1339,6 +1382,193 @@ const statusView = (
     text: "We're finalising it now. You can close this page.",
   };
 };
+
+const Popular = ["BTC", "ETH", "SOL", "USDC", "USDT"];
+const rank = (token: IntentsToken) => {
+  const at = Popular.indexOf(token.symbol);
+  return at === -1 ? Popular.length : at;
+};
+
+const IntentsTokenStep = ({
+  tokens,
+  loading,
+  onBack,
+  onPick,
+}: {
+  tokens: IntentsToken[];
+  loading: boolean;
+  onBack: () => void;
+  onPick: (token: IntentsToken) => void;
+}) => {
+  const [search, setSearch] = useState("");
+  const [chainId, setChainId] = useState("");
+  const needle = search.trim().toLowerCase();
+  const chains = [
+    AllNetworks,
+    ...[
+      ...new Map(tokens.map((token) => [token.chain.id, token.chain])).values(),
+    ].sort((a, b) => a.name.localeCompare(b.name)),
+  ];
+  const matches = tokens
+    .filter(
+      (token) =>
+        (!chainId || token.chain.id === chainId) &&
+        (!needle ||
+          token.symbol.toLowerCase().includes(needle) ||
+          token.chain.name.toLowerCase().includes(needle)),
+    )
+    .sort((a, b) => rank(a) - rank(b));
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <SheetHeader title="Pay with NEAR Intents" onBack={onBack} />
+
+      <div className="mt-6 flex gap-2">
+        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-ink/20 bg-white px-3 ring-ink/10 transition-shadow focus-within:ring-2">
+          <IconSearch className="size-4 shrink-0 text-muted" />
+          <input
+            autoFocus
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search a token or chain"
+            spellCheck={false}
+            autoComplete="off"
+            className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+          />
+        </label>
+        <ChainSwitcher
+          chains={chains}
+          value={chainId}
+          onChange={setChainId}
+          compact
+        />
+      </div>
+
+      <div className="relative -mx-2 mt-4 min-h-88 flex-1">
+        <div className="absolute inset-0 overflow-y-auto">
+          {loading &&
+            [0, 1, 2, 3].map((item) => (
+              <div key={item} className="flex items-center gap-3 px-2 py-2.5">
+                <Skeleton className="size-8 shrink-0 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3.5 w-16" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+              </div>
+            ))}
+
+          {matches.map((token) => (
+            <button
+              key={token.assetId}
+              type="button"
+              onClick={() => onPick(token)}
+              className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left font-sans transition-colors hover:bg-soft"
+            >
+              <TokenIcon token={token} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">
+                  {token.symbol}
+                </span>
+                <span className="block truncate text-[11px] text-muted">
+                  {token.chain.name}
+                </span>
+              </span>
+            </button>
+          ))}
+
+          {!loading && !matches.length && (
+            <Empty title="No tokens found" text="Try another token or chain." />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const IntentsDepositStep = ({
+  deposit,
+  token,
+}: {
+  deposit: IntentsDeposit;
+  token: IntentsToken;
+}) => (
+  <div>
+    <SheetHeader
+      title="Send payment"
+      accessory={
+        <span className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-xs font-medium">
+          <IconClockHour4 className="size-3.5 text-muted" />
+          <Countdown until={deposit.deadline} />
+        </span>
+      }
+    />
+
+    <div className="mt-8 text-center">
+      <p className="text-sm text-muted">Send exactly</p>
+      <p className="mt-1 font-display text-4xl font-semibold tracking-tight break-all tabular-nums">
+        {deposit.amountInFormatted}{" "}
+        <span className="text-muted break-normal whitespace-nowrap">
+          {token.symbol}
+        </span>
+      </p>
+      <CopyButton
+        value={deposit.amountInFormatted}
+        label="Copy"
+        variant="secondary"
+        className="mt-4"
+      />
+    </div>
+
+    <div className="mt-8 flex flex-col items-center gap-2 rounded-2xl bg-soft p-4">
+      <p className="self-start text-xs font-medium text-muted">
+        To this address
+      </p>
+      <div className="rounded-xl bg-white p-3">
+        <QRCodeSVG
+          value={deposit.depositAddress}
+          size={176}
+          marginSize={0}
+          title={deposit.depositAddress}
+        />
+      </div>
+      <p className="text-[13px] leading-relaxed break-all">
+        {deposit.depositAddress}
+      </p>
+      <CopyButton
+        value={deposit.depositAddress}
+        label="Copy"
+        variant="outline"
+        className="mt-1"
+      />
+    </div>
+
+    <Rows className="mt-5">
+      <Row label="Network">
+        <SmartImage
+          url={token.chain.icon}
+          alt=""
+          className="size-5 rounded-full border-none"
+          fallbackComponent={() => (
+            <Monogram label={token.chain.name} className="size-5 text-[10px]" />
+          )}
+        />
+        {token.chain.name}
+      </Row>
+      <Row label="Token">
+        <SmartImage url={token.icon} alt="" className="size-5" />
+        {token.symbol}
+      </Row>
+    </Rows>
+
+    <p className="mt-3 flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-3 text-[13px] text-blue-700">
+      <IconInfoCircle className="size-4 shrink-0" />
+      <span>
+        Only send {token.symbol} on {token.chain.name}. NEAR Intents swaps it
+        and delivers the payment; anything else is refunded.
+      </span>
+    </p>
+  </div>
+);
 
 const Loading = () => (
   <Layout
@@ -1472,6 +1702,12 @@ const PayFlow = () => {
     enabled: !!chain && !!payToken,
     staleTime: Infinity,
     gcTime: 0,
+  });
+
+  const intentsTokens = useQuery({
+    ...checkoutIntentsTokensOptions({ path: { id } }),
+    enabled: step.kind === "intentsToken",
+    staleTime: 5 * 60_000,
   });
 
   const now = useNow();
@@ -1797,6 +2033,16 @@ const PayFlow = () => {
       setStep({ kind: "instructions", transfer });
     });
 
+  const openIntents = (picked: IntentsToken) =>
+    run("pay", async (progress) => {
+      progress("Getting a price from NEAR Intents…");
+      const { data } = await checkoutOpenIntents({
+        path: { id },
+        body: { originAsset: picked.assetId, refundTo: refundAddress.trim() },
+      });
+      go({ kind: "intentsDeposit", token: picked, deposit: data });
+    });
+
   const pickToken = (picked: Token) => {
     setToken(picked);
     go({ kind: wallet ? "wallet" : "review" });
@@ -1900,6 +2146,20 @@ const PayFlow = () => {
                 onClick={() => go({ kind: "token" })}
                 disabled={!!busy}
               />
+              {checkout.data.nearIntents && (
+                <Option
+                  icon={
+                    <img
+                      src="/images/near-intents.png"
+                      alt=""
+                      className="size-10 shrink-0 rounded-full"
+                    />
+                  }
+                  title="Pay with NEAR Intents"
+                  onClick={() => go({ kind: "intentsToken" })}
+                  disabled={!!busy}
+                />
+              )}
             </Group>
 
             {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
@@ -2113,6 +2373,87 @@ const PayFlow = () => {
           onClick={() =>
             go({ kind: "status", transferId: transfer.id, paid: transfer })
           }
+        >
+          I've sent the payment
+        </Primary>
+      </>
+    );
+  } else if (step.kind === "intentsToken") {
+    body = (
+      <div className="flex flex-1 flex-col">
+        <IntentsTokenStep
+          tokens={intentsTokens.data ?? []}
+          loading={intentsTokens.isLoading}
+          onBack={() => go({ kind: "method" })}
+          onPick={(picked) => go({ kind: "intentsReview", token: picked })}
+        />
+        {intentsTokens.error && (
+          <ErrorNote className="mt-4">{intentsTokens.error.message}</ErrorNote>
+        )}
+      </div>
+    );
+  } else if (step.kind === "intentsReview") {
+    const picked = step.token;
+    body = (
+      <>
+        <div>
+          <SheetHeader
+            title="Review"
+            onBack={() => go({ kind: "intentsToken" })}
+          />
+
+          <Rows className="mt-6">
+            <Row label="Pay with" onClick={() => go({ kind: "intentsToken" })}>
+              <TokenIcon token={picked} className="size-6" />
+              {picked.symbol}
+            </Row>
+            <Row label="Network">
+              <ChainLabel chain={picked.chain} />
+            </Row>
+            <Row label={`Pay ${app.name}`}>
+              {formatMoney(
+                checkout.data.paymentLink.amount,
+                checkout.data.paymentLink.currency,
+              )}
+            </Row>
+          </Rows>
+
+          <div className="mt-6">
+            <Field
+              label={`Refund address on ${picked.chain.name}`}
+              hint="If the swap can't be completed, your funds are sent back here. Use a wallet you control, not an exchange deposit address."
+            >
+              <Input
+                value={refundAddress}
+                onChange={(event) => setRefundAddress(event.target.value)}
+                spellCheck={false}
+                className="h-10.5"
+                autoComplete="off"
+              />
+            </Field>
+          </div>
+
+          {error && <ErrorNote className="mt-5">{error}</ErrorNote>}
+        </div>
+
+        <Primary
+          className="mt-6"
+          busy={busy?.on === "pay"}
+          disabled={!refundAddress.trim()}
+          onClick={() => openIntents(picked)}
+        >
+          Show payment details
+        </Primary>
+      </>
+    );
+  } else if (step.kind === "intentsDeposit") {
+    const { deposit, token: picked } = step;
+    body = (
+      <>
+        <IntentsDepositStep deposit={deposit} token={picked} />
+        <Primary
+          className="mt-6"
+          onClick={() => go({ kind: "status", transferId: deposit.transferId })}
         >
           I've sent the payment
         </Primary>

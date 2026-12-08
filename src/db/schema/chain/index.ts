@@ -43,4 +43,5 @@ export const chainRelations = relations(chain, ({ one, many }) => ({
   quotes: many(quote),
   fees: many(fee),
   payoutApps: many(app, { relationName: "app_payout_chain" }),
+  nearIntentsApps: many(app, { relationName: "app_near_intents_chain" }),
 }));

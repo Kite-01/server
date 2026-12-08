@@ -15,6 +15,7 @@ export type App = {
   x402Chains: Array<string>;
   payoutChainId: string | null;
   payoutAddress: string | null;
+  nearIntentsChainId: string | null;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -77,8 +78,8 @@ export type ChainConfig = {
   kiteFactoryAddress: string;
   usdPeggedTokenId: string;
   settlementTokenId: string;
-  onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
-  gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
+  onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
+  gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
   maxGasPrice: string | null;
   x402Enabled: boolean;
   createdAt: string;
@@ -1011,11 +1012,11 @@ export type KvEntry = {
 export type KvEntryList = Array<KvEntry>;
 
 export type ProviderStatus = {
-  provider: 'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet';
-  action: 'GasSponsor' | 'OnchainNotifier';
+  provider: 'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents';
+  action: 'GasSponsor' | 'OnchainNotifier' | 'CrossChainCheckout';
   configured: boolean;
   keys: Array<{
-    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey';
+    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | 'NearIntentsApiKey';
     type: 'String' | 'SecureString';
     required: boolean;
     set: boolean;
@@ -1247,6 +1248,7 @@ export type Checkout = {
       x402: boolean;
     }>;
   }>;
+  nearIntents: boolean;
 };
 
 export type CheckoutTransfer = {
@@ -1258,6 +1260,35 @@ export type CheckoutTransfer = {
   refundBlockchainHash: string | null;
   expiresAt: string;
   updatedAt: string;
+  intents: {
+    depositAddress: string;
+    amountInFormatted: string;
+    deadline: string;
+    status: string;
+  } | null;
+};
+
+export type IntentsToken = {
+  assetId: string;
+  symbol: string;
+  decimals: number;
+  price: number | null;
+  icon: string | null;
+  chain: {
+    id: string;
+    name: string;
+    icon: string | null;
+  };
+};
+
+export type IntentsTokenList = Array<IntentsToken>;
+
+export type IntentsDeposit = {
+  transferId: string;
+  depositAddress: string;
+  amountIn: string;
+  amountInFormatted: string;
+  deadline: string;
 };
 
 export type AppsListData = {
@@ -1321,6 +1352,7 @@ export type AppsUpdateData = {
     privacyPolicyUrl?: string | null;
     payoutChainId?: string | null;
     payoutAddress?: string | null;
+    nearIntentsChainId?: string | null;
   };
   path?: never;
   query?: never;
@@ -1719,8 +1751,8 @@ export type ChainsConfigureData = {
     kiteFactoryAddress: string;
     usdPeggedTokenId: string;
     settlementTokenId: string;
-    onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
-    gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet'>;
+    onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
+    gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
     maxGasPrice?: string | null;
     x402Enabled?: boolean;
   };
@@ -1856,6 +1888,45 @@ export type CheckoutQuoteResponses = {
 };
 
 export type CheckoutQuoteResponse = CheckoutQuoteResponses[keyof CheckoutQuoteResponses];
+
+export type CheckoutIntentsTokensData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/checkout/{id}/intents/tokens';
+};
+
+export type CheckoutIntentsTokensResponses = {
+  /**
+   * Response for status 200
+   */
+  200: IntentsTokenList;
+};
+
+export type CheckoutIntentsTokensResponse = CheckoutIntentsTokensResponses[keyof CheckoutIntentsTokensResponses];
+
+export type CheckoutOpenIntentsData = {
+  body: {
+    originAsset: string;
+    refundTo: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/checkout/{id}/intents';
+};
+
+export type CheckoutOpenIntentsResponses = {
+  /**
+   * Response for status 201
+   */
+  201: IntentsDeposit;
+};
+
+export type CheckoutOpenIntentsResponse = CheckoutOpenIntentsResponses[keyof CheckoutOpenIntentsResponses];
 
 export type CheckoutOpenTransferData = {
   body: {
@@ -2239,7 +2310,7 @@ export type KvSetData = {
     value: string | null;
   };
   path: {
-    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | string;
+    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | 'NearIntentsApiKey' | string;
   };
   query?: never;
   url: '/api/kv/{key}';

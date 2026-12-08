@@ -55,6 +55,15 @@ export const ProviderKeyVars: Record<
     ],
   },
   [Provider.TrustWallet]: null,
+  [Provider.NearIntents]: {
+    [ProviderAction.CrossChainCheckout]: [
+      {
+        key: KeyVars.NearIntentsApiKey,
+        type: KeyType.SecureString,
+        required: true,
+      },
+    ],
+  },
 };
 
 export const SettableKeyVars = Object.fromEntries(
