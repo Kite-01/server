@@ -4,6 +4,7 @@ import {
   PreconditionError,
   QuoteExpiredError,
   NotFoundError,
+  postgresErrorCode,
 } from "../shared/errors";
 import {
   x402_PaymentPayloadSchema,
@@ -23,6 +24,8 @@ import {
   x402_SettlementReserveSeconds,
   x402_MinTimeoutSeconds,
   x402_SettlementLeaseSeconds,
+  x402_SettleRequestBudgetMs,
+  x402_SettlementFollowUpMs,
   x402_StellarMaxFeeStroops,
 } from "../shared/constants";
 import {
@@ -1011,41 +1014,33 @@ export class x402Service {
     const transferId = ctx.payment.transfer.id;
     const caip2Id = ctx.payment.transfer.quote.chain.caip2Id;
 
-    const accepted = await db.transaction(async (tx) => {
-      let resourceId: string | null = null;
-      const bazaar =
-        resource?.extensions &&
-        Object.hasOwn(resource.extensions, "bazaar") &&
-        resource.extensions.bazaar !== undefined;
+    let accepted: { status: TransferStatus } | undefined;
 
-      if (resource && bazaar) {
-        const serviceName = safeServiceName(resource.serviceName);
-        const tags = safeTags(resource.tags);
-        const iconUrl =
-          resource.iconUrl && isSafeIconUrl(resource.iconUrl)
-            ? resource.iconUrl
-            : null;
+    try {
+      accepted = await db.transaction(async (tx) => {
+        let resourceId: string | null = null;
+        const bazaar =
+          resource?.extensions &&
+          Object.hasOwn(resource.extensions, "bazaar") &&
+          resource.extensions.bazaar !== undefined;
 
-        const extensions = {
-          bazaar: resource.extensions.bazaar,
-        };
+        if (resource && bazaar) {
+          const serviceName = safeServiceName(resource.serviceName);
+          const tags = safeTags(resource.tags);
+          const iconUrl =
+            resource.iconUrl && isSafeIconUrl(resource.iconUrl)
+              ? resource.iconUrl
+              : null;
 
-        const [catalogued] = await tx
-          .insert(x402Resource)
-          .values({
-            appId: ctx.payment.transfer.appId,
-            url: resource.url,
-            description: resource.description ?? null,
-            serviceName,
-            tags,
-            iconUrl,
-            accepts: resource.accepts,
-            extensions,
-            lastSettledAt: new Date(),
-          })
-          .onConflictDoUpdate({
-            target: [x402Resource.appId, x402Resource.url],
-            set: {
+          const extensions = {
+            bazaar: resource.extensions.bazaar,
+          };
+
+          const [catalogued] = await tx
+            .insert(x402Resource)
+            .values({
+              appId: ctx.payment.transfer.appId,
+              url: resource.url,
               description: resource.description ?? null,
               serviceName,
               tags,
@@ -1053,32 +1048,55 @@ export class x402Service {
               accepts: resource.accepts,
               extensions,
               lastSettledAt: new Date(),
-            },
-          })
-          .returning({ id: x402Resource.id });
+            })
+            .onConflictDoUpdate({
+              target: [x402Resource.appId, x402Resource.url],
+              set: {
+                description: resource.description ?? null,
+                serviceName,
+                tags,
+                iconUrl,
+                accepts: resource.accepts,
+                extensions,
+                lastSettledAt: new Date(),
+              },
+            })
+            .returning({ id: x402Resource.id });
 
-        resourceId = catalogued.id;
+          resourceId = catalogued.id;
+        }
+
+        const [updated] = await tx
+          .update(transfer)
+          .set({
+            x402BlockchainHash: transactionHash,
+            x402LeaseExpiresAt: null,
+            x402SettledAt: sql`coalesce(${transfer.x402SettledAt}, now())`,
+            ...(paymentId ? { x402PaymentId: paymentId } : {}),
+            ...(resourceId ? { x402ResourceId: resourceId } : {}),
+          })
+          .where(
+            and(
+              eq(transfer.id, transferId),
+              eq(transfer.x402AuthorizationNonce, ctx.payment.nonce),
+            ),
+          )
+          .returning({ status: transfer.status });
+
+        return updated;
+      });
+    } catch (error) {
+      // the same identifier settled against another transfer concurrently
+      if (paymentId && postgresErrorCode(error) === "23505") {
+        throw new HttpError(
+          409,
+          "Conflict",
+          "Payment identifier is already used",
+        );
       }
 
-      const [updated] = await tx
-        .update(transfer)
-        .set({
-          x402BlockchainHash: transactionHash,
-          x402LeaseExpiresAt: null,
-          x402SettledAt: sql`coalesce(${transfer.x402SettledAt}, now())`,
-          ...(paymentId ? { x402PaymentId: paymentId } : {}),
-          ...(resourceId ? { x402ResourceId: resourceId } : {}),
-        })
-        .where(
-          and(
-            eq(transfer.id, transferId),
-            eq(transfer.x402AuthorizationNonce, ctx.payment.nonce),
-          ),
-        )
-        .returning({ status: transfer.status });
-
-      return updated;
-    });
+      throw error;
+    }
 
     if (accepted?.status === TransferStatus.AwaitingDeposit) {
       await new TransferService().transitionTransferStatus(
@@ -1112,6 +1130,54 @@ export class x402Service {
       transaction: transactionHash ?? "",
       network: ctx.payment.transfer.quote.chain.caip2Id,
     };
+  };
+
+  private static readonly followedTransfers = new Set<string>();
+
+  // A settlement can outlive its request, the payer's retries and a slow
+  // sponsor, so keep reconciling its reservation until the transfer's window
+  // closes. Without this, funds would land with nothing marking the transfer paid.
+  private followSettlement = (
+    ctx: ValidatedPayment,
+    paymentId: string | null,
+    resource?: x402ResourceInput,
+  ) => {
+    const transferId = ctx.payment.transfer.id;
+    if (x402Service.followedTransfers.has(transferId)) return;
+
+    x402Service.followedTransfers.add(transferId);
+
+    const follow = async () => {
+      const deadline = Math.min(
+        this.x402SettlementDeadline(ctx.payment.transfer.quote.expiresAt) *
+          1000,
+        Date.now() + x402_SettlementFollowUpMs,
+      );
+
+      for (;;) {
+        const outcome = await this.resolveReservation(ctx, false);
+
+        if (outcome.kind === "settled") {
+          await this.acceptSettlement(
+            ctx,
+            outcome.transactionHash,
+            paymentId,
+            resource,
+          );
+          return;
+        }
+
+        if (outcome.kind === "unpaid" || Date.now() >= deadline) {
+          return;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 5_000));
+      }
+    };
+
+    void follow()
+      .catch(() => undefined)
+      .finally(() => x402Service.followedTransfers.delete(transferId));
   };
 
   x402SettlementDeadline = (expiresAt: Date) => {
@@ -1492,27 +1558,67 @@ export class x402Service {
 
     let result: SettleResponse | undefined;
     let failure: unknown;
+    let expired = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const budget = new Promise<null>((resolve) => {
+      timer = setTimeout(() => {
+        expired = true;
+        resolve(null);
+      }, x402_SettleRequestBudgetMs);
+    });
+
+    const settlement = withX402Observer(
+      {
+        onSubmitted: async (callId) => {
+          await db
+            .update(transfer)
+            .set({ x402SettlementCallId: callId })
+            .where(reservation);
+        },
+        onBroadcast: async (transactionHash) => {
+          await db
+            .update(transfer)
+            .set({ x402BlockchainHash: transactionHash })
+            .where(and(reservation, isNull(transfer.x402BlockchainHash)));
+        },
+      },
+      () => facilitator.settle(ctx.paymentPayload, ctx.paymentRequirements),
+    );
 
     try {
-      result = await withX402Observer(
-        {
-          onSubmitted: async (callId) => {
-            await db
-              .update(transfer)
-              .set({ x402SettlementCallId: callId })
-              .where(reservation);
-          },
-          onBroadcast: async (transactionHash) => {
-            await db
-              .update(transfer)
-              .set({ x402BlockchainHash: transactionHash })
-              .where(and(reservation, isNull(transfer.x402BlockchainHash)));
-          },
-        },
-        () => facilitator.settle(ctx.paymentPayload, ctx.paymentRequirements),
-      );
+      result = (await Promise.race([settlement, budget])) ?? undefined;
     } catch (error) {
       failure = error;
+    } finally {
+      clearTimeout(timer!);
+    }
+
+    // answer before the proxy gives up, but don't abandon the settlement
+    if (expired) {
+      void settlement
+        .then(async (settled) => {
+          if (settled?.success) {
+            await this.acceptSettlement(
+              ctx,
+              settled.transaction,
+              paymentId,
+              resource,
+            );
+          }
+        })
+        .catch(() => undefined);
+
+      this.followSettlement(ctx, paymentId, resource);
+
+      const row = await db.query.transfer.findFirst({
+        where: eq(transfer.id, transfer_.id),
+        columns: {
+          x402BlockchainHash: true,
+        },
+      });
+
+      return this.pendingResponse(ctx, row?.x402BlockchainHash ?? undefined);
     }
 
     if (result?.success) {

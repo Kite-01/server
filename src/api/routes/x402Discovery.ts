@@ -10,20 +10,30 @@ export const x402DiscoveryRoutes = new Elysia({
   prefix: "/x402/discovery",
 })
   .use(models)
-  .get("/resources", ({ query }) => discovery.getResources(query), {
-    query: t.Object({
-      type: t.Optional(t.Literal("http")),
-      limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, multipleOf: 1 })),
-      offset: t.Optional(t.Numeric({ minimum: 0, multipleOf: 1 })),
-      appId: t.Optional(Uuid),
-    }),
-    response: {
-      200: "x402DiscoveryResources",
+  .get(
+    "/resources",
+    ({ query, set }) => {
+      set.headers["cache-control"] =
+        "public, max-age=30, stale-while-revalidate=60";
+      return discovery.getResources(query);
     },
-    detail: {
-      operationId: "x402.discovery.resources",
-      security: [],
-      tags: ["x402"],
-      summary: "Discover recently paid x402 HTTP resources",
+    {
+      query: t.Object({
+        type: t.Optional(t.Literal("http")),
+        limit: t.Optional(
+          t.Numeric({ minimum: 1, maximum: 100, multipleOf: 1 }),
+        ),
+        offset: t.Optional(t.Numeric({ minimum: 0, multipleOf: 1 })),
+        appId: t.Optional(Uuid),
+      }),
+      response: {
+        200: "x402DiscoveryResources",
+      },
+      detail: {
+        operationId: "x402.discovery.resources",
+        security: [],
+        tags: ["x402"],
+        summary: "Discover recently paid x402 HTTP resources",
+      },
     },
-  });
+  );

@@ -490,6 +490,9 @@ describe("checkout", () => {
 
       expect(response.status).not.toBe(402);
       expect(response.headers.get("PAYMENT-REQUIRED")).toBeNull();
+      expect(response.headers.get("x-kite-x402-url")).toBe(
+        `http://localhost:3000/pay/${link.id}?channel=x402`,
+      );
     });
 
     it("serves the browser paywall only on the x402 channel", async () => {

@@ -73,7 +73,7 @@ export const createApp = (options = { client: true }) => {
         "access-control-allow-headers":
           "content-type, payment-signature, x-kite-root-key, x-kite-api-key-id, x-kite-signature, x-kite-timestamp, x-kite-nonce, x-kite-app-id",
         "access-control-expose-headers":
-          "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-Kite-Transfer-Id",
+          "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-Kite-Transfer-Id, X-Kite-X402-URL",
       };
 
       Object.assign(set.headers, headers);

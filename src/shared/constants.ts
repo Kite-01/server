@@ -216,6 +216,10 @@ export const x402_MaxTimeoutSeconds = 120;
 export const x402_MinTimeoutSeconds = 15;
 export const x402_SettlementReserveSeconds = 30;
 export const x402_SettlementLeaseSeconds = 3 * OneMinute;
+// a settle request must answer before the proxy in front of the server gives up
+export const x402_SettleRequestBudgetMs = 15_000;
+// how long a settlement that outlived its request keeps being reconciled
+export const x402_SettlementFollowUpMs = common.toMs(10 * OneMinute);
 export const x402_StellarMaxFeeStroops = 1_000_000; // paying a fresh deposit address creates its token balance entry: ~443k stroops on mainnet
 
 export const KiteContractEventTopics = (
