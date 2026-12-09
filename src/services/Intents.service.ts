@@ -4,7 +4,14 @@ import {
   OneMinute,
   TransferStatus,
 } from "../shared/constants";
-import { app, chain as chainTable, intentsSwap, transfer } from "../db/schema";
+import {
+  app,
+  chain as chainTable,
+  intentsSwap,
+  transfer,
+  transferTimeline,
+} from "../db/schema";
+import { Blockchains } from "../sdks/NearIntentsChains";
 import { AppError, NotFoundError, PreconditionError } from "../shared/errors";
 import { FinalIntentsStatuses, NearIntents } from "../sdks/NearIntents";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
@@ -119,7 +126,8 @@ export class IntentsService {
     );
 
     const tokens = await this.sdk.getTokens(options);
-    if (!tokens.some((token) => token.assetId === input.originAsset)) {
+    const origin = tokens.find((token) => token.assetId === input.originAsset);
+    if (!origin) {
       throw new NotFoundError("token", input.originAsset);
     }
 
@@ -186,6 +194,11 @@ export class IntentsService {
       })
       .returning();
 
+    await db.insert(transferTimeline).values({
+      transferId: transfer.id,
+      description: `NEAR Intents swap opened: the payer sends ${swap.amountInFormatted} ${origin.symbol} on ${Blockchains[origin.blockchain]?.name ?? origin.blockchain}`,
+    });
+
     await Scheduler.enqueueIntentsStatus(transfer.id);
 
     return {
@@ -215,10 +228,25 @@ export class IntentsService {
     );
 
     if (status !== swap.status) {
-      await db
-        .update(intentsSwap)
-        .set({ status })
-        .where(eq(intentsSwap.transferId, transferId));
+      const step = {
+        KNOWN_DEPOSIT_TX: "NEAR Intents saw the payer's deposit",
+        INCOMPLETE_DEPOSIT:
+          "NEAR Intents received less than quoted; waiting for the rest or a refund",
+        PROCESSING: "NEAR Intents is swapping and delivering",
+        SUCCESS: `NEAR Intents delivered to the transfer${swapDetails?.destinationChainTxHashes?.[0] ? ` (${swapDetails.destinationChainTxHashes[0].hash})` : ""}`,
+      }[status as string];
+
+      await db.transaction(async (tx) => {
+        await tx
+          .update(intentsSwap)
+          .set({ status })
+          .where(eq(intentsSwap.transferId, transferId));
+        if (step) {
+          await tx
+            .insert(transferTimeline)
+            .values({ transferId, description: step });
+        }
+      });
     }
 
     if (status === "SUCCESS") {

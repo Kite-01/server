@@ -62,6 +62,8 @@ export type NearIntentsStatus = {
     | "FAILED";
   swapDetails?: {
     refundReason?: string;
+    originChainTxHashes?: { hash: string }[];
+    destinationChainTxHashes?: { hash: string }[];
   };
 };
 

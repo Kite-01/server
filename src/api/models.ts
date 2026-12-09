@@ -956,6 +956,7 @@ const CheckoutTransfer = t.Object(
   {
     id: Uuid,
     status: t.Enum(TransferStatus),
+    chainId: Uuid,
     payinAddress: ChainAddress,
     x402BlockchainHash: Nullable(t.String()),
     settlementBlockchainHash: Nullable(t.String()),

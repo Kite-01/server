@@ -18,6 +18,7 @@ import {
   appsUpdateMutation,
   appsCreateMutation,
   appsListChainsOptions,
+  appsIntentsChainsOptions,
   chainsListFullOptions,
   kvListProvidersOptions,
 } from "@/api/@tanstack/react-query.gen";
@@ -136,6 +137,10 @@ const NearIntentsField = ({
     appsListChainsOptions({ headers: { "x-kite-app-id": app.id } }),
   );
   const providers = useQuery(kvListProvidersOptions());
+  const delivers = useQuery({
+    ...appsIntentsChainsOptions({ headers: { "x-kite-app-id": app.id } }),
+    enabled: !isTestnet,
+  });
   const supported = useSupportedChains();
   const keySet = providers.data?.some(
     (item) => item.provider === "NearIntents" && item.configured,
@@ -145,15 +150,28 @@ const NearIntentsField = ({
       const chain = chains.data?.find((c) => c.id === item.chainId);
       if (!chain) return [];
       const option = chainOption(chain.id, chain.caip2Id, supported.data);
-      return chain.id === payoutChainId
-        ? [{ ...option, label: `${option.label} · No payout leg` }]
-        : [option];
+      const off = delivers.data?.data.find(
+        (row) => row.chainId === chain.id,
+      )?.reason;
+      return [
+        {
+          ...option,
+          label:
+            chain.id === payoutChainId
+              ? `${option.label} (No payout leg)`
+              : option.label,
+          disabled: !!off,
+        },
+      ];
     })
     .sort(
       (a, b) =>
         Number(b.value === payoutChainId) - Number(a.value === payoutChainId),
     );
 
+  const picked = delivers.data?.data.find(
+    (row) => row.chainId === value,
+  )?.reason;
   const reason = isTestnet
     ? "NEAR Intents is mainnet only."
     : keySet === false
@@ -173,10 +191,10 @@ const NearIntentsField = ({
         onChange={onChange}
         options={options}
       />
-      {reason && (
+      {(reason || picked) && (
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-warning">
           <IconAlertTriangle className="size-3.5 shrink-0" />
-          {reason}
+          {reason ?? `${picked}.`}
         </p>
       )}
     </Field>

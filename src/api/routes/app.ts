@@ -1,6 +1,7 @@
 import { ChainAddress, PageQuery, t, Uuid } from "../schema";
 import { ApiKeyScope } from "../../shared/constants";
 import { AppService } from "../../services/App.service";
+import { IntentsService } from "../../services/Intents.service";
 import { HttpError } from "../../shared/errors";
 import { models } from "../models";
 import { Elysia } from "elysia";
@@ -171,6 +172,41 @@ export const appRoutes = new Elysia({ name: "AppsRoute" })
         operationId: "apps.listChains",
         tags: ["Apps"],
         summary: "Chains the app takes payments on",
+      },
+    },
+  )
+  .get(
+    "/apps/intents/chains",
+    async ({ actor }) => {
+      const appId = Auth.requireAppId(actor);
+      const intents = new IntentsService();
+      const chains = await appService.getChains(appId);
+      const data = await Promise.all(
+        chains.map(async ({ chainId }) => ({
+          chainId,
+          reason: await intents
+            .whyOff(appId, chainId)
+            .catch(() => "NEAR Intents can't be reached right now"),
+        })),
+      );
+
+      return { data };
+    },
+    {
+      response: {
+        200: t.Object({
+          data: t.Array(
+            t.Object({
+              chainId: Uuid,
+              reason: t.Union([t.String(), t.Null()]),
+            }),
+          ),
+        }),
+      },
+      detail: {
+        operationId: "apps.intentsChains",
+        tags: ["Apps"],
+        summary: "Whether NEAR Intents can deliver to each of the app's chains",
       },
     },
   )

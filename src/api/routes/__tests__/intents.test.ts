@@ -11,7 +11,11 @@ import {
   resetMocks,
   schedulerMock,
 } from "../../../test/mocks";
-import { intentsSwap, transfer as transferTable } from "../../../db/schema";
+import {
+  intentsSwap,
+  transfer as transferTable,
+  transferTimeline,
+} from "../../../db/schema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { call, client, rootCredentials } from "../../../test/api";
 import { KeyVars, TransferStatus } from "../../../shared/constants";
@@ -67,7 +71,9 @@ describe("NEAR Intents checkout", () => {
     vi.spyOn(kite, "simulateFactoryCall").mockResolvedValue({ ok: true });
     vi.spyOn(kite, "getImplementation").mockResolvedValue(IMPLEMENTATION);
     nearIntentsMock.getAssetId.mockResolvedValue(BASE_USDC);
-    nearIntentsMock.getTokens.mockResolvedValue([{ assetId: BTC }]);
+    nearIntentsMock.getTokens.mockResolvedValue([
+      { assetId: BTC, symbol: "BTC", blockchain: "btc" },
+    ]);
 
     await new KvService().setKey(KeyVars.NearIntentsApiKey, "test-key");
 
@@ -271,6 +277,34 @@ describe("NEAR Intents checkout", () => {
 
       await new IntentsService().track(transferId);
       expect(schedulerMock.enqueueSettle).toHaveBeenCalledWith(transferId);
+    });
+
+    it("records each step 1Click reports on the timeline", async () => {
+      const transferId = await open();
+      nearIntentsMock.getStatus.mockResolvedValueOnce({
+        status: "PROCESSING",
+      });
+      await new IntentsService().track(transferId).catch(() => {});
+      nearIntentsMock.getStatus.mockResolvedValueOnce({
+        status: "PROCESSING",
+      });
+      await new IntentsService().track(transferId).catch(() => {});
+      nearIntentsMock.getStatus.mockResolvedValueOnce({
+        status: "SUCCESS",
+        swapDetails: { destinationChainTxHashes: [{ hash: "0xabc" }] },
+      });
+      await new IntentsService().track(transferId);
+
+      const steps = await db.query.transferTimeline.findMany({
+        where: eq(transferTimeline.transferId, transferId),
+        orderBy: (row, { asc }) => asc(row.createdAt),
+      });
+      expect(steps.map((step) => step.description)).toEqual([
+        "Transfer created; awaiting deposit",
+        "NEAR Intents swap opened: the payer sends 0.00041 BTC on Bitcoin",
+        "NEAR Intents is swapping and delivering",
+        "NEAR Intents delivered to the transfer (0xabc)",
+      ]);
     });
 
     it("cancels the transfer when 1Click refunds the payer", async () => {

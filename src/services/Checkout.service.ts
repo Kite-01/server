@@ -539,6 +539,7 @@ export class CheckoutService {
     return {
       id: transfer.id,
       status: transfer.status,
+      chainId: transfer.quote.chain.id,
       payinAddress: transfer.payinAddress,
       x402BlockchainHash: transfer.x402BlockchainHash,
       settlementBlockchainHash: transfer.settlementBlockchainHash,
