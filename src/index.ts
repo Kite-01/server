@@ -13,7 +13,7 @@ const main = async () => {
   const port = env.KITE_PORT;
   let stopServer: (() => void) | undefined;
 
-  app.listen(port, (server) => {
+  app.listen({ port, idleTimeout: 30 }, (server) => {
     stopServer = () => server.stop();
   });
 
