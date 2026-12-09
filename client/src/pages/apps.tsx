@@ -1,5 +1,6 @@
 import {
   IconAiAgent,
+  IconAlertTriangle,
   IconAppWindow,
   IconEye,
   IconPencil,
@@ -172,7 +173,12 @@ const NearIntentsField = ({
         onChange={onChange}
         options={options}
       />
-      {reason && <p className="mt-1.5 text-xs text-muted">{reason}</p>}
+      {reason && (
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-warning">
+          <IconAlertTriangle className="size-3.5 shrink-0" />
+          {reason}
+        </p>
+      )}
     </Field>
   );
 };

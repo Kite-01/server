@@ -298,13 +298,13 @@ const ChainStack = ({
       >
         <ChainLogo
           chain={chain}
-          className="size-10 border border-solid border-ink/15 text-sm bg-white"
+          className="size-10 border border-solid border-ink/15 bg-white text-sm max-sm:size-9"
         />
       </span>
     ))}
     {chains.length > max && (
       <span className="-ml-3 flex rounded-full border-3 border-white">
-        <span className="flex size-10 items-center justify-center rounded-full border border-ink/15 bg-soft text-[15px] text-muted">
+        <span className="flex size-10 items-center justify-center rounded-full border border-ink/15 bg-soft text-[15px] font-semibold text-ink/60 max-sm:size-9">
           +{chains.length - max}
         </span>
       </span>
@@ -413,7 +413,7 @@ const Option = ({
   >
     {icon}
     <span className="min-w-0 flex-1">
-      <span className="flex items-center gap-2 text-[15px] font-medium">
+      <span className="flex items-center gap-2 text-[15px] font-medium whitespace-nowrap">
         {title}
         {badge && (
           <Badge variant={"pending"} className="px-2 py-0.5 text-[10px]">

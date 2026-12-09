@@ -713,7 +713,7 @@ export const ChainDetail = () => {
         action={
           <div className="flex gap-2">
             <Button
-              variant="secondary"
+              variant="outline"
               className="h-9.25"
               onClick={() => setEditingIcon(true)}
             >
