@@ -61,6 +61,7 @@ const App = t.Object(
     x402Chains: t.Array(Uuid),
     payoutChainId: Nullable(Uuid),
     payoutAddress: Nullable(t.String()),
+    nearIntentsChainId: Nullable(Uuid),
     deletedAt: Nullable(Timestamp),
     createdAt: Timestamp,
     updatedAt: Timestamp,
@@ -102,6 +103,7 @@ const Chain = t.Object(
     id: Uuid,
     isActive: t.Boolean(),
     caip2Id: t.String(),
+    icon: Nullable(t.String()),
     deletedAt: Nullable(Timestamp),
     createdAt: Timestamp,
     updatedAt: Timestamp,
@@ -918,8 +920,36 @@ const Checkout = t.Object(
         ),
       }),
     ),
+    nearIntents: t.Boolean(),
   },
   named("Checkout"),
+);
+
+const IntentsToken = t.Object(
+  {
+    assetId: t.String(),
+    symbol: t.String(),
+    decimals: Int,
+    price: Nullable(t.Number()),
+    icon: Nullable(t.String()),
+    chain: t.Object({
+      id: t.String(),
+      name: t.String(),
+      icon: Nullable(t.String()),
+    }),
+  },
+  named("IntentsToken"),
+);
+
+const IntentsDeposit = t.Object(
+  {
+    transferId: Uuid,
+    depositAddress: t.String(),
+    amountIn: Digits,
+    amountInFormatted: t.String(),
+    deadline: Timestamp,
+  },
+  named("IntentsDeposit"),
 );
 
 const CheckoutTransfer = t.Object(
@@ -932,6 +962,14 @@ const CheckoutTransfer = t.Object(
     refundBlockchainHash: Nullable(t.String()),
     expiresAt: Timestamp,
     updatedAt: Timestamp,
+    intents: Nullable(
+      t.Object({
+        depositAddress: t.String(),
+        amountInFormatted: t.String(),
+        deadline: Timestamp,
+        status: t.String(),
+      }),
+    ),
   },
   named("CheckoutTransfer"),
 );
@@ -1003,4 +1041,7 @@ export const models = new Elysia({ name: "Models" }).model({
   x402DiscoveryResources,
   Checkout,
   CheckoutTransfer,
+  IntentsToken,
+  IntentsTokenList: List("IntentsTokenList", IntentsToken),
+  IntentsDeposit,
 });

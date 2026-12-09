@@ -40,6 +40,7 @@ const keyTypes: Record<ProviderStatus["keys"][number]["key"], KeyType> = {
   QuickNodeEvmContractEvents_EventHashesListName: "String",
   QuickNodeWebhookSecurityToken: "SecureString",
   ThirdwebSecretKey: "SecureString",
+  NearIntentsApiKey: "SecureString",
 };
 
 // Stored as `<prefix>:<network>`, with the provider's name for the network.

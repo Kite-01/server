@@ -155,6 +155,20 @@
       "when": 1796595091754,
       "tag": "0021_flowery_umar",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796735942813,
+      "tag": "0022_near_intents",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796744195109,
+      "tag": "0023_chain_icon",
+      "breakpoints": true
     }
   ]
 }

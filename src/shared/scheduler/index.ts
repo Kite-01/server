@@ -1,5 +1,10 @@
+import {
+  IntentsQuoteTTLSeconds,
+  OneHour,
+  OneMinute,
+  Queue,
+} from "../constants";
 import { PgBoss, type Db as PgBossDb, type SendOptions } from "pg-boss";
-import { OneHour, OneMinute, Queue } from "../constants";
 import { startWorkers } from "./workers";
 import { pgSSLOptions } from "../pgSSL";
 import { env } from "../env";
@@ -109,6 +114,14 @@ export class Scheduler {
     );
   };
 
+  static enqueueIntentsStatus = (transferId: string) => {
+    return Scheduler.send(
+      Queue.IntentsStatus,
+      { transferId },
+      { singletonKey: transferId, startAfter: 30 },
+    );
+  };
+
   private static connect = async () => {
     const boss = new PgBoss({
       connectionString: env.KITE_PG_DB_URL,
@@ -153,6 +166,13 @@ export class Scheduler {
       retryLimit: 60,
       retryDelay: 15,
       retryDelayMax: 5 * OneMinute,
+    });
+
+    await boss.createQueue(Queue.IntentsStatus, {
+      policy: "stately",
+      retryLimit: (2 * IntentsQuoteTTLSeconds) / 30,
+      retryDelay: 30,
+      expireInSeconds: OneMinute,
     });
 
     await boss.createQueue(Queue.x402SettlementFollowUp, {

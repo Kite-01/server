@@ -129,7 +129,7 @@ export type GnoChain = ChainBase & {
 
 export type Chain = EvmChain | NearChain | StellarChain | GnoChain;
 
-const icon = (folder: string) => {
+export const icon = (folder: string) => {
   return `https://cdn.jsdelivr.net/gh/trustwallet/assets@master/blockchains/${folder}/info/logo.png`;
 };
 
@@ -152,6 +152,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: mainnet.nativeCurrency,
     descriptors: {
+      NearIntents: "eth",
       TrustWallet: "ethereum",
       Alchemy: "ETH_MAINNET",
       QuickNode: "ethereum-mainnet",
@@ -187,6 +188,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: optimism.nativeCurrency,
     descriptors: {
+      NearIntents: "op",
       TrustWallet: "optimism",
       Alchemy: "OPT_MAINNET",
       QuickNode: "optimism-mainnet",
@@ -227,6 +229,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: bsc.nativeCurrency,
     descriptors: {
+      NearIntents: "bsc",
       TrustWallet: "binance",
       Alchemy: "BNB_MAINNET",
       QuickNode: "bnbchain-mainnet",
@@ -254,6 +257,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: polygon.nativeCurrency,
     descriptors: {
+      NearIntents: "pol",
       TrustWallet: "polygon",
       Alchemy: "MATIC_MAINNET",
       QuickNode: "polygon-mainnet",
@@ -289,6 +293,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: robinhood.nativeCurrency,
     descriptors: {
+      NearIntents: "hood",
       TrustWallet: "robinhoodchain",
       Alchemy: "ROBINHOOD_MAINNET",
       QuickNode: "robinhood-mainnet",
@@ -316,6 +321,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: base.nativeCurrency,
     descriptors: {
+      NearIntents: "base",
       TrustWallet: "base",
       Alchemy: "BASE_MAINNET",
       QuickNode: "base-mainnet",
@@ -351,6 +357,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: arbitrum.nativeCurrency,
     descriptors: {
+      NearIntents: "arb",
       TrustWallet: "arbitrum",
       Alchemy: "ARB_MAINNET",
       QuickNode: "arbitrum-mainnet",
@@ -386,6 +393,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: monad.nativeCurrency,
     descriptors: {
+      NearIntents: "monad",
       TrustWallet: "monad",
       Alchemy: "MONAD_MAINNET",
       QuickNode: "monad-mainnet",
@@ -543,6 +551,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: avalanche.nativeCurrency,
     descriptors: {
+      NearIntents: "avax",
       TrustWallet: "avalanchec",
       Alchemy: "AVAX_MAINNET",
       QuickNode: "avalanche-mainnet",
@@ -578,6 +587,7 @@ export const Chains: Record<Caip2Id, Chain> = {
     },
     nativeCurrency: xLayer.nativeCurrency,
     descriptors: {
+      NearIntents: "xlayer",
       QuickNode: "xlayer-mainnet",
       CCTP: {
         domain: 37,
@@ -616,6 +626,7 @@ export const Chains: Record<Caip2Id, Chain> = {
       decimals: 24,
     },
     descriptors: {
+      NearIntents: "near",
       TrustWallet: "near",
     },
     contracts: {
@@ -645,6 +656,7 @@ export const Chains: Record<Caip2Id, Chain> = {
       decimals: 7,
     },
     descriptors: {
+      NearIntents: "stellar",
       TrustWallet: "stellar",
       CCTP: {
         domain: 27,

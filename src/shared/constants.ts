@@ -15,6 +15,7 @@ export enum Queue {
   ApiNonceCleanup = "ApiNonceCleanup",
   PayoutAttest = "PayoutAttest",
   PayoutMint = "PayoutMint",
+  IntentsStatus = "IntentsStatus",
 }
 
 export enum ChainType {
@@ -161,11 +162,13 @@ export enum Provider {
   QuickNode = "QuickNode",
   Thirdweb = "Thirdweb",
   TrustWallet = "TrustWallet",
+  NearIntents = "NearIntents",
 }
 
 export enum ProviderAction {
   GasSponsor = "GasSponsor",
   OnchainNotifier = "OnchainNotifier",
+  CrossChainCheckout = "CrossChainCheckout",
 }
 
 export enum KeyType {
@@ -183,6 +186,7 @@ export enum KeyVars {
   QuickNodeEvmContractEvents_EventHashesListName = "QuickNodeEvmContractEvents_EventHashesListName",
   QuickNodeWebhookSecurityToken = "QuickNodeWebhookSecurityToken",
   ThirdwebSecretKey = "ThirdwebSecretKey",
+  NearIntentsApiKey = "NearIntentsApiKey",
 }
 
 export enum KeyVarPrefix {
@@ -202,6 +206,7 @@ export const OneHour = 60 * OneMinute;
 export const OneDay = 24 * OneHour;
 
 export const QuoteTTLSeconds = 7 * OneMinute;
+export const IntentsQuoteTTLSeconds = OneHour;
 export const CancelledTransferWatchSeconds = 12 * OneHour;
 export const UniswapFeeTiers = [100, 500, 3000, 10000] as const;
 export const UniswapTwapWindowsSeconds = [

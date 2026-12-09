@@ -73,3 +73,17 @@ vi.mock("../shared/onchainActor", async () => {
     OnchainActorMap: {},
   };
 });
+
+vi.mock("../sdks/NearIntents", async (original) => {
+  const { nearIntentsMock } = await import("./mocks.js");
+  return {
+    ...(await original<object>()),
+    NearIntents: class {
+      getTokens = nearIntentsMock.getTokens;
+      getTokensWithIcons = nearIntentsMock.getTokensWithIcons;
+      getAssetId = nearIntentsMock.getAssetId;
+      quote = nearIntentsMock.quote;
+      getStatus = nearIntentsMock.getStatus;
+    },
+  };
+});

@@ -1,5 +1,5 @@
 import { Digits, ChainAddress, t, Uuid, UuidIdParams } from "../schema";
-import { getChain, getSupportedChains } from "../../shared/chains";
+import { chainIcon, getChain, getSupportedChains } from "../../shared/chains";
 import { CCTPPayout, CCTPRoute } from "../../shared/cctp";
 import { ChainService } from "../../services/Chain.service";
 import { HttpError } from "../../shared/errors";
@@ -30,7 +30,7 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
                   id: chain.id,
                   caip2Id: chain.caip2Id,
                   name: getChain(chain.caip2Id).name,
-                  icon: getChain(chain.caip2Id).icon,
+                  icon: chainIcon(chain),
                   settlementToken: chain.config.settlementToken,
                   usdPeggedToken: chain.config.usdPeggedToken,
                   CCTPPayout: CCTPPayout(
@@ -141,13 +141,16 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
       if (body.x402Enabled !== undefined)
         await chainService.setChainX402(params.id, body.x402Enabled);
 
-      const chain =
+      let chain =
         body.isActive === undefined
           ? current
           : await chainService.updateChainActiveStatus(
               params.id,
               body.isActive,
             );
+
+      if (chain && body.icon !== undefined)
+        chain = await chainService.setChainIcon(params.id, body.icon);
 
       if (!chain) throw new HttpError(404, "NotFound", "Chain not found");
       return chain;
@@ -158,6 +161,12 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
       body: t.Object({
         isActive: t.Optional(t.Boolean()),
         x402Enabled: t.Optional(t.Boolean()),
+        icon: t.Optional(
+          t.Union([
+            t.String({ format: "uri", pattern: "^https?://", maxLength: 2048 }),
+            t.Null(),
+          ]),
+        ),
       }),
       response: {
         200: "Chain",
@@ -167,7 +176,7 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
         operationId: "chains.update",
         security: [{ rootKey: [] }],
         tags: ["Chains"],
-        summary: "Turn a chain on or off, or its x402",
+        summary: "Turn a chain or its x402 on or off, or set its icon",
       },
     },
   )

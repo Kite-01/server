@@ -10,21 +10,22 @@ import {
   x402_SettlementReserveSeconds,
 } from "../shared/constants";
 import { AppError, NotFoundError, PreconditionError } from "../shared/errors";
-import { paymentLink, quote, transfer } from "../db/schema";
 import { and, desc, eq, gt, gte, isNull } from "drizzle-orm";
+import { paymentLink, quote, transfer } from "../db/schema";
 import { x402_RequirementSchema } from "../schemas/x402.schema";
+import { chainIcon, getChain } from "../shared/chains";
 import { PaymentLinkService } from "./PaymentLink.service";
 import { x402AccessService } from "./x402Access.service";
 import { NearNativeToken } from "../shared/nearAccount";
 import { TransferService } from "./Transfer.service";
 import { GnoNativeToken } from "../shared/gnoAddress";
+import { IntentsService } from "./Intents.service";
 import { QuoteService } from "./Quote.service";
 import { TokenService } from "./Token.service";
 import { ChainService } from "./Chain.service";
 import { x402Service } from "./x402.service";
 import { AppService } from "./App.service";
 import { Scheduler } from "../shared/scheduler";
-import { getChain } from "../shared/chains";
 import { kiteGno } from "../shared/kiteGnoContract";
 import { common } from "../shared/common";
 import { db } from "../db";
@@ -128,7 +129,7 @@ export class CheckoutService {
           id: chain.id,
           caip2Id: chain.caip2Id,
           name: meta.name,
-          icon: meta.icon,
+          icon: chainIcon(chain),
           chainType: meta.type,
           chainId: "chainId" in meta ? meta.chainId : null,
           testnet: !!meta.testnet,
@@ -177,6 +178,7 @@ export class CheckoutService {
         (option): option is NonNullable<typeof option> =>
           !!option?.tokens.length,
       ),
+      nearIntents: await new IntentsService().isOn(link.appId),
     };
   };
 
@@ -186,6 +188,7 @@ export class CheckoutService {
       chainId: string;
       sourceTokenAddress: string;
       channel?: QuoteChannel;
+      ttlSeconds?: number;
     },
   ) => {
     const link = await this.requireLink(paymentLinkId);
@@ -206,6 +209,7 @@ export class CheckoutService {
       chainId: input.chainId,
       sourceTokenAddress: sourceToken.address,
       channel: input.channel,
+      ttlSeconds: input.ttlSeconds,
     });
   };
 
@@ -252,7 +256,7 @@ export class CheckoutService {
       },
       network: {
         name: chain.name,
-        icon: chain.icon,
+        icon: chainIcon(transfer.quote.chain),
         type: chain.type,
         explorerUrl: chain.blockExplorer?.url,
       },
@@ -270,6 +274,13 @@ export class CheckoutService {
 
     if (row.status !== TransferStatus.AwaitingDeposit) {
       throw new PreconditionError("This transfer can no longer be cancelled");
+    }
+
+    // 1Click may still deliver to it; left alone it settles or expires
+    if (await new IntentsService().getSwap(transferId)) {
+      throw new PreconditionError(
+        "A payment from another chain can't be cancelled",
+      );
     }
 
     const balance = await transferService.getRecoveryBalance(
@@ -435,7 +446,7 @@ export class CheckoutService {
             chain.caip2Id,
             {
               name: meta.name,
-              icon: meta.icon,
+              icon: chainIcon(chain),
               symbol: settlementToken.symbol,
               decimals: settlementToken.decimals,
               rpcUrls: [...meta.publicRpcUrls],
@@ -523,6 +534,8 @@ export class CheckoutService {
       await Scheduler.enqueueSettle(transfer.id);
     }
 
+    const swap = await new IntentsService().getSwap(transfer.id);
+
     return {
       id: transfer.id,
       status: transfer.status,
@@ -532,7 +545,30 @@ export class CheckoutService {
       refundBlockchainHash: transfer.refundBlockchainHash,
       expiresAt: transfer.quote.expiresAt,
       updatedAt: transfer.updatedAt,
+      intents: swap
+        ? {
+            depositAddress: swap.depositAddress,
+            amountInFormatted: swap.amountInFormatted,
+            deadline: swap.deadline,
+            status: swap.status,
+          }
+        : null,
     };
+  };
+
+  getIntentsTokens = async (paymentLinkId: string) => {
+    const link = await this.requireLink(paymentLinkId);
+    await new PaymentLinkService().assertPayable(link);
+    return new IntentsService().getTokens(link.appId);
+  };
+
+  openIntents = async (
+    paymentLinkId: string,
+    input: { originAsset: string; refundTo: string },
+  ) => {
+    const link = await this.requireLink(paymentLinkId);
+    await new PaymentLinkService().assertPayable(link);
+    return new IntentsService().open(link.id, link.appId, input);
   };
 
   reportPaid = async (paymentLinkId: string, transferId: string) => {

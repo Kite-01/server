@@ -1,0 +1,1 @@
+ALTER TABLE "kite_chain" ADD COLUMN "icon" text;

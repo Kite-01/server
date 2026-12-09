@@ -30,6 +30,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json tsconfig.json LICENSE NOTICE.md ./
 COPY drizzle ./drizzle
 COPY src ./src
+COPY scripts ./scripts
+RUN bun scripts/coingecko.ts
 COPY --from=client /app/client/dist ./client/dist
 
 USER bun
