@@ -477,9 +477,24 @@ describe("CCTP payouts", () => {
       ]);
 
       expect((await payoutRow(created.id)).status).toBe(PayoutStatus.Fallback);
-      expect(await notes(created.id)).toContain(
-        `The CCTP burn failed, so the payment settled to ${SHOP_EVM}`,
-      );
+      const [fallback] = await db
+        .select()
+        .from(transferTimeline)
+        .where(
+          eq(
+            transferTimeline.description,
+            "The CCTP burn failed, so the payment settled on its own chain",
+          ),
+        );
+      expect(fallback.refs).toEqual([
+        { kind: "tx", caip2Id: BASE_SEPOLIA, value: burnHash },
+        {
+          kind: "address",
+          caip2Id: BASE_SEPOLIA,
+          value: SHOP_EVM,
+          label: "Settled to",
+        },
+      ]);
     });
 
     it("fails after the last attempt, and retry re-queues only the failed step", async () => {

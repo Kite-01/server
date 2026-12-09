@@ -364,7 +364,13 @@ describe("NEAR Intents checkout", () => {
         "Transfer created; awaiting deposit",
         "NEAR Intents swap opened: the payer sends 0.00041 BTC on Bitcoin",
         "NEAR Intents is swapping and delivering",
-        "NEAR Intents delivered to the transfer (0xabc)",
+        "NEAR Intents delivered to the transfer",
+      ]);
+      expect(steps[1].refs).toEqual([
+        { kind: "intents", value: "bc1qdeposit", label: "Deposit address" },
+      ]);
+      expect(steps[3].refs).toEqual([
+        { kind: "tx", caip2Id: chain.chain.caip2Id, value: "0xabc" },
       ]);
     });
 

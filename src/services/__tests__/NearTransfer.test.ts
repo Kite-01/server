@@ -480,9 +480,24 @@ describe("TransferService on NEAR", () => {
           .select()
           .from(transferTimeline)
           .where(eq(transferTimeline.eventId, failed.id));
-        expect(timeline[0].description).toBe(
-          `The overpayment of 0.5 USDC couldn't be returned to ${PAYER}; recover it from the pay-in address`,
-        );
+        expect(timeline[0]).toMatchObject({
+          description:
+            "The overpayment of 0.5 USDC couldn't be returned; recover it from the pay-in address",
+          refs: [
+            {
+              kind: "address",
+              caip2Id: CAIP2,
+              value: PAYER,
+              label: "Refund address",
+            },
+            {
+              kind: "address",
+              caip2Id: CAIP2,
+              value: created.payinAddress,
+              label: "Pay-in address",
+            },
+          ],
+        });
         expect(schedulerMock.enqueueEvent).toHaveBeenCalledWith(
           appId,
           failed.id,

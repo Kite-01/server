@@ -176,6 +176,13 @@
       "when": 1796826251031,
       "tag": "0024_near_intents_fee",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796832930259,
+      "tag": "0025_timeline_refs",
+      "breakpoints": true
     }
   ]
 }
