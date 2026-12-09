@@ -903,7 +903,9 @@ export const Dashboard = () => {
                 <tr
                   key={transfer.id}
                   onClick={() =>
-                    navigate(`/apps/${appId ?? transfer.app.id}/transfers`)
+                    navigate(`/apps/${appId ?? transfer.app.id}/transfers`, {
+                      state: { transfer },
+                    })
                   }
                   className="cursor-pointer transition-colors hover:bg-soft/60"
                 >
