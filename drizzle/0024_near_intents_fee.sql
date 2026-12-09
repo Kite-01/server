@@ -1,0 +1,1 @@
+ALTER TABLE "kite_app" ADD COLUMN "near_intents_app_pays_fee" boolean DEFAULT false NOT NULL;

@@ -40,6 +40,7 @@ const UpdateFields = t.Partial(
   t.Object({
     ...Fields,
     nearIntentsChainId: t.Union([Uuid, t.Null()]),
+    nearIntentsAppPaysFee: t.Boolean(),
   }),
 );
 

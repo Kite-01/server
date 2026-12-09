@@ -24,6 +24,7 @@ import { KvService } from "./Kv.service";
 import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
 import { env } from "../shared/env";
+import { parseUnits } from "viem";
 import { db } from "../db";
 
 export class IntentsService {
@@ -131,14 +132,53 @@ export class IntentsService {
       throw new NotFoundError("token", input.originAsset);
     }
 
+    const appAddress = await new AppService().getChainAddress(appId, chainId);
+    const row = await db.query.app.findFirst({
+      where: eq(app.id, appId),
+      columns: { nearIntentsAppPaysFee: true },
+    });
+
+    // the app pays NEAR Intents' fee: the payer sends the link's worth, and the transfer is for what arrives
+    const delivered = async (target: bigint, usdAmount: string) => {
+      if (!origin.price) {
+        throw new AppError(`${origin.symbol} can't be priced right now`);
+      }
+
+      const dry = await this.sdk.quote(
+        {
+          dry: true,
+          swapType: "EXACT_INPUT",
+          slippageTolerance: 100,
+          originAsset: input.originAsset,
+          depositType: "ORIGIN_CHAIN",
+          destinationAsset: destinationAsset!,
+          amount: parseUnits(
+            (Number(usdAmount) / origin.price).toFixed(origin.decimals),
+            origin.decimals,
+          ).toString(),
+          refundTo: input.refundTo,
+          refundType: "ORIGIN_CHAIN",
+          recipient: appAddress!,
+          recipientType: "DESTINATION_CHAIN",
+          deadline: new Date(
+            Date.now() + common.toMs(30 * OneMinute),
+          ).toISOString(),
+          referral: "kite",
+        },
+        options,
+      );
+
+      return BigInt(dry.quote.minAmountOut ?? dry.quote.amountOut);
+    };
+
     const checkout = new CheckoutService();
     const quote = await checkout.createQuote(paymentLinkId, {
       chainId,
       sourceTokenAddress: chain.config!.settlementToken.address,
       ttlSeconds: IntentsQuoteTTLSeconds,
+      delivered: row?.nearIntentsAppPaysFee ? delivered : undefined,
     });
 
-    const appAddress = await new AppService().getChainAddress(appId, chainId);
     const transfer = await checkout.createTransfer(
       paymentLinkId,
       quote.id,

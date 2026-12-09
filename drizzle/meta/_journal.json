@@ -169,6 +169,13 @@
       "when": 1796744195109,
       "tag": "0023_chain_icon",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796826251031,
+      "tag": "0024_near_intents_fee",
+      "breakpoints": true
     }
   ]
 }

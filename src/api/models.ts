@@ -62,6 +62,7 @@ const App = t.Object(
     payoutChainId: Nullable(Uuid),
     payoutAddress: Nullable(t.String()),
     nearIntentsChainId: Nullable(Uuid),
+    nearIntentsAppPaysFee: t.Boolean(),
     deletedAt: Nullable(Timestamp),
     createdAt: Timestamp,
     updatedAt: Timestamp,

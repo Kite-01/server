@@ -189,6 +189,7 @@ export class CheckoutService {
       sourceTokenAddress: string;
       channel?: QuoteChannel;
       ttlSeconds?: number;
+      delivered?: (target: bigint, usdAmount: string) => Promise<bigint>;
     },
   ) => {
     const link = await this.requireLink(paymentLinkId);
@@ -210,6 +211,7 @@ export class CheckoutService {
       sourceTokenAddress: sourceToken.address,
       channel: input.channel,
       ttlSeconds: input.ttlSeconds,
+      delivered: input.delivered,
     });
   };
 

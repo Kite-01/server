@@ -16,6 +16,7 @@ export type App = {
   payoutChainId: string | null;
   payoutAddress: string | null;
   nearIntentsChainId: string | null;
+  nearIntentsAppPaysFee: boolean;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -1356,6 +1357,7 @@ export type AppsUpdateData = {
     payoutChainId?: string | null;
     payoutAddress?: string | null;
     nearIntentsChainId?: string | null;
+    nearIntentsAppPaysFee?: boolean;
   };
   path?: never;
   query?: never;
