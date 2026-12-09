@@ -46,7 +46,7 @@ const main = async () => {
   const sorted = Object.fromEntries(Object.entries(images).sort());
 
   await writeFile(
-    `${import.meta.dir}/../src/sdks/coingecko.json`,
+    `${__dirname}/../src/sdks/coingecko.json`,
     `${JSON.stringify(sorted, null, 2)}\n`,
   );
 
