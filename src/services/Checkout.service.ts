@@ -37,6 +37,8 @@ type SettlementToken = {
   version: string | null;
 };
 
+const X402_OFFER_TIMEOUT_MS = 5_000;
+
 export class CheckoutService {
   private takesX402 = (
     caip2Id: Caip2Id,
@@ -366,19 +368,14 @@ export class CheckoutService {
   };
 
   private openX402Offer = async (
-    link: { id: string; appId: string },
-    chainId: string,
+    link: { id: string; appId: string; currency: string; amount: string },
+    preloaded: Parameters<QuoteService["createX402OfferQuote"]>[2],
   ) => {
-    const chain = await new ChainService().getChainById(chainId);
-    if (!chain?.config) {
-      throw new AppError("Selected chain is not configured");
-    }
-
-    const created = await this.createQuote(link.id, {
-      chainId,
-      sourceTokenAddress: chain.config.settlementToken.address,
-      channel: QuoteChannel.x402,
-    });
+    const created = await new QuoteService().createX402OfferQuote(
+      link.appId,
+      link,
+      preloaded,
+    );
 
     return new x402Service().createTransfer(link.appId, created.id, {
       track: false,
@@ -397,29 +394,53 @@ export class CheckoutService {
 
     const x402 = new x402Service();
     const access = new x402AccessService();
+    // the link's price is the same on every chain, so fetch it once
+    let fx: ReturnType<QuoteService["fxPrice"]> | undefined;
+    const fxPrice = () => (fx ??= new QuoteService().fxPrice(link.currency));
+    const offerOn = async (chain: (typeof chains)[number]) => {
+      if (
+        !chain.config ||
+        !accepted.has(chain.id) ||
+        !this.takesX402(chain.caip2Id, chain.config) ||
+        (await access.whyOff(link.appId, chain.id))
+      ) {
+        return null;
+      }
+
+      let transferId = await this.findX402Offer(
+        link,
+        chain.id,
+        chain.config.settlementToken.id,
+      );
+
+      if (!transferId) {
+        const offer = await this.openX402Offer(link, {
+          chain,
+          fxPrice: await fxPrice(),
+        });
+        transferId = offer.id;
+      }
+
+      return x402.getPaymentRequirements(link.appId, transferId);
+    };
+
+    // one slow chain must not hold up the other chains' offers
     const offers = await Promise.allSettled(
-      chains.map(async (chain) => {
-        if (
-          !chain.config ||
-          !accepted.has(chain.id) ||
-          !this.takesX402(chain.caip2Id, chain.config) ||
-          (await access.whyOff(link.appId, chain.id))
-        ) {
-          return null;
-        }
-
-        let transferId = await this.findX402Offer(
-          link,
-          chain.id,
-          chain.config.settlementToken.id,
-        );
-
-        if (!transferId) {
-          const offer = await this.openX402Offer(link, chain.id);
-          transferId = offer.id;
-        }
-
-        return x402.getPaymentRequirements(link.appId, transferId);
+      chains.map((chain) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(new AppError(`x402 offer on ${chain.caip2Id} timed out`)),
+            X402_OFFER_TIMEOUT_MS,
+          );
+        });
+        return Promise.race([offerOn(chain), late])
+          .catch((error) => {
+            console.warn(`[x402] no offer on ${chain.caip2Id}:`, error);
+            throw error;
+          })
+          .finally(() => clearTimeout(timer));
       }),
     );
 

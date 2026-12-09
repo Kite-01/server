@@ -30,6 +30,14 @@ import { db } from "../db";
 
 const DisplaySignificantDigits = 6;
 
+type FxPrice = { answer: bigint; decimals: number };
+
+// what a caller opening quotes on several chains at once already loaded
+type Preloaded = {
+  chain: NonNullable<Awaited<ReturnType<ChainService["getChainById"]>>>;
+  fxPrice: FxPrice;
+};
+
 type QuoteBase = {
   chainId: string;
   sourceTokenAddress: string;
@@ -312,15 +320,39 @@ export class QuoteService {
     return this.createPricedQuote(appId, input);
   };
 
+  fxPrice = async (currency: string): Promise<FxPrice> =>
+    currency.toUpperCase() === "USD"
+      ? { answer: 1n, decimals: 0 }
+      : new PriceFeedService().getPrice(currency, "USD");
+
+  // an x402 offer on one chain; the caller checked the link and x402 access
+  createX402OfferQuote = (
+    appId: string,
+    link: { id: string; currency: string; amount: string },
+    preloaded: Preloaded,
+  ) =>
+    this.createPricedQuote(appId, {
+      chainId: preloaded.chain.id,
+      sourceTokenAddress: preloaded.chain.config!.settlementToken.address,
+      channel: QuoteChannel.x402,
+      currency: link.currency,
+      price: link.amount,
+      paymentLinkId: link.id,
+      preloaded,
+    });
+
   private createPricedQuote = async (
     appId: string,
     input: QuoteBase & {
       currency: string;
       price: string;
       paymentLinkId?: string;
+      preloaded?: Preloaded;
     },
   ) => {
-    const chain = await new ChainService().getChainById(input.chainId);
+    const chain =
+      input.preloaded?.chain ??
+      (await new ChainService().getChainById(input.chainId));
     if (!chain) throw new NotFoundError("chain", input.chainId);
     if (!chain.config)
       throw new AppError("Selected chain is yet to be configured");
@@ -333,22 +365,21 @@ export class QuoteService {
     }
 
     const channel = input.channel ?? QuoteChannel.Checkout;
-    if (channel === QuoteChannel.x402) {
+    if (channel === QuoteChannel.x402 && !input.preloaded) {
       await new x402AccessService().assert(appId, chain.id);
     }
 
     const settlementToken = chain.config.settlementToken;
     const chainUsdToken = chain.config.usdPeggedToken;
-    const sourceToken = await new TokenService().getTokenByAddress(
-      chain.id,
-      input.sourceTokenAddress,
-    );
+    const sourceToken = input.preloaded
+      ? settlementToken
+      : await new TokenService().getTokenByAddress(
+          chain.id,
+          input.sourceTokenAddress,
+        );
 
-    const currency = input.currency.toUpperCase();
     const fxPrice =
-      currency === "USD"
-        ? { answer: 1n, decimals: 0 }
-        : await new PriceFeedService().getPrice(currency, "USD");
+      input.preloaded?.fxPrice ?? (await this.fxPrice(input.currency));
 
     const AmountDecimals = 8;
 
