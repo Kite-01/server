@@ -1464,6 +1464,23 @@ describe("TransferService", () => {
       ]);
     });
 
+    it("lists a paid x402 offer by when it was paid", async () => {
+      const offer = await open();
+      const later = await open();
+      await db
+        .update(transfer)
+        .set({
+          x402Offer: true,
+          x402AuthorizationNonce: "0x01",
+          x402SettledAt: new Date(Date.now() + 60_000),
+        })
+        .where(eq(transfer.id, offer.id));
+
+      expect(
+        (await service.getTransfers({ appId })).data.map((t) => t.id),
+      ).toEqual([offer.id, later.id]);
+    });
+
     it("includes the owning app and searches by id, address, reference and customer", async () => {
       const customer = await createCustomer(appId, {
         name: "Grace Hopper",

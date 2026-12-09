@@ -3345,7 +3345,12 @@ export class TransferService {
       async (limit, offset) => {
         const rows = await db.query.transfer.findMany({
           where,
-          orderBy: desc(transfer.createdAt),
+          orderBy: (t) => [
+            desc(
+              sql`case when ${t.x402Offer} then coalesce(${t.x402SettledAt}, ${t.updatedAt}) else ${t.createdAt} end`,
+            ),
+            desc(t.id),
+          ],
           limit,
           offset,
           columns: {
