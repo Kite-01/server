@@ -216,6 +216,9 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
   const [intentsChainId, setIntentsChainId] = useState(
     app?.nearIntentsChainId ?? "",
   );
+  const [appPaysFee, setAppPaysFee] = useState(
+    app?.nearIntentsAppPaysFee ?? false,
+  );
   const [values, setValues] = useState({
     name: app?.name ?? "",
     icon: app?.icon ?? "",
@@ -281,6 +284,7 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
         body: {
           ...body,
           nearIntentsChainId: (intentsOn && intentsChainId) || null,
+          nearIntentsAppPaysFee: appPaysFee,
         },
         headers: { "x-kite-app-id": app.id },
       });
@@ -347,6 +351,19 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
             value={intentsChainId}
             onChange={setIntentsChainId}
           />
+          <Field
+            label="Fee paid by"
+            hint="Who pays NEAR Intents' swap fee. When the app pays, Kite's fees are taken from what arrives."
+          >
+            <Picker
+              value={appPaysFee ? "app" : "customer"}
+              onChange={(value) => setAppPaysFee(value === "app")}
+              options={[
+                { value: "customer", label: "Customer" },
+                { value: "app", label: "App" },
+              ]}
+            />
+          </Field>
         </Section>
       )}
       <Section

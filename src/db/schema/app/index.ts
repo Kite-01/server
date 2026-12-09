@@ -37,6 +37,9 @@ export const app = pgTable(
       () => chain.id,
       { onDelete: "restrict" },
     ),
+    nearIntentsAppPaysFee: boolean("near_intents_app_pays_fee")
+      .notNull()
+      .default(false),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()

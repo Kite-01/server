@@ -212,6 +212,67 @@ describe("NEAR Intents checkout", () => {
     });
   });
 
+  it("quotes what arrives when the app pays the NEAR Intents fee", async () => {
+    await owner().patch("/api/apps", {
+      nearIntentsChainId: chain.chain.id,
+      nearIntentsAppPaysFee: true,
+    });
+    nearIntentsMock.getTokens.mockResolvedValue([
+      {
+        assetId: BTC,
+        symbol: "BTC",
+        blockchain: "btc",
+        decimals: 8,
+        price: 100000,
+      },
+    ]);
+    nearIntentsMock.quote
+      .mockResolvedValueOnce({
+        quote: {
+          amountIn: "25000",
+          amountInFormatted: "0.00025",
+          minAmountIn: "25000",
+          amountOut: "24600000",
+          minAmountOut: "24500000",
+        },
+      })
+      .mockResolvedValueOnce({
+        quote: {
+          depositAddress: "bc1qdeposit",
+          amountIn: "25100",
+          amountInFormatted: "0.000251",
+          minAmountIn: "25100",
+          amountOut: "24500000",
+        },
+      });
+
+    const res = await post(`/api/checkout/${link.id}/intents`, {
+      originAsset: BTC,
+      refundTo: "bc1qpayer",
+    });
+
+    expect(res.status).toBe(201);
+    const row = await db.query.transfer.findFirst({
+      where: eq(transferTable.id, res.json.transferId),
+      with: { quote: true },
+    });
+
+    expect(row!.quote.targetAmount).toBe(24500000n);
+    expect(row!.quote.targetUsdAmount).toBe("24.5");
+
+    const [dry, real] = nearIntentsMock.quote.mock.calls.map(([body]) => body);
+    expect(dry).toMatchObject({
+      dry: true,
+      swapType: "EXACT_INPUT",
+      amount: "25000",
+    });
+    expect(real).toMatchObject({
+      dry: false,
+      swapType: "EXACT_OUTPUT",
+      amount: "24500000",
+    });
+  });
+
   it("refuses a token 1Click doesn't list, and when the app hasn't turned it on", async () => {
     let res = await post(`/api/checkout/${link.id}/intents`, {
       originAsset: BTC,
