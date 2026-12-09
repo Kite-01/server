@@ -11,7 +11,7 @@ import {
   IconChevronRight,
   IconCoins,
 } from "@tabler/icons-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Area,
@@ -24,11 +24,10 @@ import {
 import {
   appsListOptions,
   chainsListOptions,
-  chainsListSupportedOptions,
   overviewStatsOptions,
   transfersListOptions,
 } from "@/api/@tanstack/react-query.gen";
-import type { Stats, SupportedChain } from "@/api/types.gen";
+import type { Stats } from "@/api/types.gen";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { TransferStatusBadge } from "@/components/payout-steps";
@@ -53,7 +52,6 @@ import {
   shortId,
 } from "@/lib/format";
 import { useAppHeaders, useAppScope } from "@/lib/queries";
-import { isTestnet } from "@/components/testnet-banner";
 import { docs } from "@/lib/docs";
 import { cn } from "@/lib/utils";
 import SmartImage from "@/components/smart-image";
@@ -514,59 +512,11 @@ const Fact = ({
   </div>
 );
 
-const ChainStack = ({ chains }: { chains: SupportedChain[] }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState(6);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () =>
-      setFit(Math.max(1, Math.floor((el.clientWidth - 92) / 32) + 1));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const shown = chains.length > fit ? chains.slice(0, fit) : chains;
-  const rest = chains.length - shown.length;
-
-  return (
-    <div ref={ref} className="flex w-full min-w-0 items-center overflow-hidden">
-      <ul className="flex -space-x-2">
-        {shown.map((chain) => (
-          <li
-            key={chain.caip2Id}
-            title={chain.name}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white ring-2 ring-soft"
-          >
-            <SmartImage
-              url={chain.icon}
-              alt={chain.name}
-              className="size-6 rounded-full border-0"
-            />
-          </li>
-        ))}
-      </ul>
-      {rest > 0 ? (
-        <span className="-ms-2 flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-medium text-muted ring-2 ring-soft">
-          +{rest}
-        </span>
-      ) : null}
-    </div>
-  );
-};
-
 const Welcome = () => {
   const navigate = useNavigate();
   const chains = useQuery(chainsListOptions());
-  const supported = useQuery(chainsListSupportedOptions());
   const apps = useQuery(appsListOptions({ query: { pageSize: 1 } }));
   const firstApp = apps.data?.data[0];
-  const networks = (supported.data ?? []).filter((chain) =>
-    isTestnet ? chain.testnet : !chain.testnet,
-  );
 
   const steps = [
     {
@@ -575,7 +525,6 @@ const Welcome = () => {
       done: !!chains.data?.data.length,
       action: "Add a chain",
       to: "/chains",
-      preview: <ChainStack chains={networks} />,
     },
     {
       title: "Create an app",
@@ -583,19 +532,6 @@ const Welcome = () => {
       done: !!apps.data?.total,
       action: "Create an app",
       to: "/apps",
-      preview: (
-        <div className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_1px_2px_rgb(0_0_0/0.06)]">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-white">
-            <img src="/icon.svg" alt="" className="h-3.5 w-auto" />
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-medium">Kite</span>
-            <span className="block text-xs text-muted">
-              Chains, API keys, webhooks
-            </span>
-          </span>
-        </div>
-      ),
     },
     {
       title: "Take a first payment",
@@ -603,20 +539,6 @@ const Welcome = () => {
       done: false,
       action: "Create a link",
       to: firstApp ? `/apps/${firstApp.id}/payment-links` : "/apps",
-      preview: (
-        <div className="rounded-2xl bg-white p-3 shadow-[0_1px_2px_rgb(0_0_0/0.06)]">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-muted">Order #0015</span>
-            <span className="inline-flex h-5 items-center gap-1 rounded-full bg-success/10 px-2 text-[11px] leading-none font-medium text-success">
-              <span className="size-1.5 shrink-0 rounded-full bg-current" />
-              Settled
-            </span>
-          </div>
-          <p className="mt-1 font-display text-2xl font-semibold tracking-tight">
-            $0<span className="text-muted/50">.45</span>
-          </p>
-        </div>
-      ),
     },
   ];
   const next = steps.findIndex((step) => !step.done);
@@ -624,48 +546,25 @@ const Welcome = () => {
 
   return (
     <div className="space-y-4">
-      <section className="relative isolate overflow-hidden rounded-[28px] bg-kite">
-        <img
-          src="/images/sky.webp"
-          alt=""
-          className="absolute inset-x-0 bottom-0 -z-10 h-[34%] w-full object-cover object-[70%_100%] opacity-60"
-        />
-        <img
-          src="/images/kite-bird.webp"
-          alt=""
-          className="kite-glide absolute -end-[8%] -top-4 -z-10 w-[56%] max-sm:hidden lg:-end-[2%] lg:w-[40%]"
-        />
-        <div className="flex min-h-[440px] max-w-2xl flex-col p-8 sm:min-h-[480px] sm:px-12 sm:pt-14 sm:pb-10">
-          <p className="inline-flex w-fit items-center gap-2 rounded-full bg-ink/10 px-3 py-1 text-xs font-medium text-ink">
-            {done}/{steps.length} done
-          </p>
-          <h2 className="mt-6 font-display text-[clamp(2.25rem,1.6rem+2.4vw,3.75rem)] leading-[1] font-semibold tracking-[-0.04em] text-ink">
-            Your Kite server is live
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-semibold tracking-tight">
+            Get started
           </h2>
-          <p className="mt-4 max-w-md text-[17px] leading-relaxed text-ink/75">
-            Three steps between you and your first settled payment
+          <p className="mt-1 text-sm text-muted">
+            {done}/{steps.length}
           </p>
-          <div className="mt-auto flex flex-wrap items-center gap-2 md:gap-3 pt-10">
-            {next >= 0 ? (
-              <Button
-                className="h-12 md:h-11.25 w-full md:max-w-max px-6"
-                onClick={() => navigate(steps[next]!.to)}
-              >
-                {steps[next]!.action}
-              </Button>
-            ) : null}
-            <a
-              href={docs.firstRun}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex justify-center h-12 md:h-11.25 w-full md:max-w-max items-center rounded-full bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-white gap-1.25"
-            >
-              <IconBook2 className="size-5" strokeWidth={1.5} />
-              Read the guide
-            </a>
-          </div>
         </div>
-      </section>
+        <a
+          href={docs.firstRun}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink hover:underline"
+        >
+          <IconBook2 className="size-4" strokeWidth={1.5} />
+          Read the guide
+        </a>
+      </div>
 
       <ol className="grid gap-4 xl:grid-cols-3">
         {steps.map((step, i) => (
@@ -699,9 +598,6 @@ const Welcome = () => {
                 {step.title}
               </p>
               <p className="mt-1 text-sm text-muted">{step.text}</p>
-              <div className="mt-6 flex min-h-24 min-w-0 flex-col justify-end rounded-2xl bg-soft p-3">
-                {step.preview}
-              </div>
             </button>
           </li>
         ))}

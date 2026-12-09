@@ -841,7 +841,7 @@ const TokenRow = ({
   <button
     type="button"
     onClick={onClick}
-    className="flex w-full items-center gap-2 rounded-xl px-2 py-2.5 text-left font-sans transition-colors hover:bg-soft"
+    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left font-sans transition-colors hover:bg-soft"
   >
     <TokenIcon token={token} />
     <span className="min-w-0 flex-1">
@@ -965,8 +965,8 @@ const TokenStep = ({
         />
       </div>
 
-      <div className="relative -mx-2 mt-4 min-h-88 flex-1">
-        <div className="absolute inset-0 overflow-y-auto">
+      <div className="relative -mx-3 mt-4 flex-1 lg:min-h-88">
+        <div className="no-scrollbar lg:absolute lg:inset-0 lg:overflow-y-auto">
           {matches.map((token) => (
             <TokenRow
               key={token.address}
@@ -978,7 +978,7 @@ const TokenStep = ({
 
           {unknown &&
             (lookup.isLoading ? (
-              <div className="flex items-center gap-3 px-2 py-2.5">
+              <div className="flex items-center gap-3 px-3 py-2.5">
                 <Skeleton className="size-9 shrink-0" />
                 <div className="flex-1 space-y-2">
                   <Skeleton className="h-3.5 w-16" />
@@ -1419,11 +1419,11 @@ const IntentsTokenStep = ({
         />
       </div>
 
-      <div className="relative -mx-2 mt-4 min-h-88 flex-1">
-        <div className="absolute inset-0 overflow-y-auto">
+      <div className="relative -mx-3 mt-4 flex-1 lg:min-h-88">
+        <div className="no-scrollbar lg:absolute lg:inset-0 lg:overflow-y-auto">
           {loading &&
             [0, 1, 2, 3].map((item) => (
-              <div key={item} className="flex items-center gap-3 px-2 py-2.5">
+              <div key={item} className="flex items-center gap-3 px-3 py-2.5">
                 <Skeleton className="size-8 shrink-0 rounded-full" />
                 <div className="flex-1 space-y-2">
                   <Skeleton className="h-3.5 w-16" />
@@ -1437,7 +1437,7 @@ const IntentsTokenStep = ({
               key={token.assetId}
               type="button"
               onClick={() => onPick(token)}
-              className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left font-sans transition-colors hover:bg-soft"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left font-sans transition-colors hover:bg-soft"
             >
               <TokenIcon token={token} />
               <span className="min-w-0 flex-1">
@@ -1553,32 +1553,43 @@ const Loading = () => (
         aria-label="Loading"
         className="[&_.animate-pulse]:bg-ink/6"
       >
-        <div className="flex items-center gap-2.5">
-          <Skeleton className="size-8 rounded-[10px]" />
-          <Skeleton className="h-4 w-24" />
-        </div>
-        <Skeleton className="mt-8 h-4 w-32 lg:mt-14" />
-        <Skeleton className="mt-3 h-12 w-44 rounded-xl" />
-        <div className="mt-8 space-y-4">
-          {[0, 1].map((index) => (
-            <div key={index} className="flex items-center gap-3">
-              <Skeleton className="size-11 rounded-xl" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-3.5 w-28" />
-                <Skeleton className="h-3 w-12" />
-              </div>
-            </div>
-          ))}
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="mt-8 h-4 w-24 lg:mt-14" />
+        <Skeleton className="mt-3 h-12 w-40 rounded-xl" />
+        <div className="mt-8 flex items-center justify-between border-t border-line pt-5 lg:mt-12">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-4 w-14" />
         </div>
       </div>
     }
     right={
-      <div className="space-y-3">
-        <Skeleton className="h-7 w-56 rounded-lg" />
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="mt-6 h-36 w-full rounded-2xl" />
+      <div>
+        <h2 className="text-2xl font-semibold tracking-tight">
+          How would you like to pay?
+        </h2>
+        <div className="mt-7">
+          <Group>
+            <Option
+              icon={<Skeleton className="size-10 shrink-0 bg-ink/10" />}
+              title="Connect wallet"
+              onClick={() => {}}
+              disabled
+            />
+            <Option
+              icon={
+                <IconTile className="bg-pending">
+                  <IconPaywall />
+                </IconTile>
+              }
+              title="Payment instructions"
+              onClick={() => {}}
+              disabled
+            />
+          </Group>
+        </div>
       </div>
     }
+    footer={<Skeleton className="h-3.5 w-28 bg-ink/6" />}
   />
 );
 
