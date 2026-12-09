@@ -545,26 +545,22 @@ const Welcome = () => {
   const done = steps.filter((step) => step.done).length;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-display text-2xl font-semibold tracking-tight">
-            Get started
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            {done}/{steps.length}
-          </p>
-        </div>
-        <a
-          href={docs.firstRun}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink hover:underline"
-        >
-          <IconBook2 className="size-4" strokeWidth={1.5} />
-          Read the guide
-        </a>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Get started"
+        description={`${done}/${steps.length}`}
+        action={
+          <a
+            href={docs.firstRun}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-ink hover:underline"
+          >
+            <IconBook2 className="size-4" strokeWidth={1.5} />
+            Read the guide
+          </a>
+        }
+      />
 
       <ol className="grid gap-4 xl:grid-cols-3">
         {steps.map((step, i) => (
@@ -657,12 +653,7 @@ export const Dashboard = () => {
     ) ?? 0;
 
   if (!appId && transfers.data?.total === 0) {
-    return (
-      <div className="space-y-6">
-        <PageHeader title="Overview" />
-        <Welcome />
-      </div>
-    );
+    return <Welcome />;
   }
 
   return (

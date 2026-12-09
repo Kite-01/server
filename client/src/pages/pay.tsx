@@ -1589,7 +1589,13 @@ const Loading = () => (
         </div>
       </div>
     }
-    footer={<Skeleton className="h-3.5 w-28 bg-ink/6" />}
+    footer={
+      <Footer
+        app={
+          { termsOfServiceUrl: null, privacyPolicyUrl: null } as Checkout["app"]
+        }
+      />
+    }
   />
 );
 
