@@ -5,6 +5,7 @@ import { lookup } from "node:dns";
 
 export class SafeHttpClient {
   blocklist: BlockList;
+  static instance: SafeHttpClient | null = null;
 
   private readonly agent: Agent;
 
@@ -43,11 +44,20 @@ export class SafeHttpClient {
     });
   }
 
+  static getInstance = () => {
+    if (!SafeHttpClient.instance) {
+      SafeHttpClient.instance = new SafeHttpClient();
+    }
+
+    return SafeHttpClient.instance;
+  };
+
   unmapIPv4 = (ip: string) => {
     const dotted = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i); // ::ffff:127.0.0.1
     if (dotted) {
       return dotted[1];
     }
+
     // ::ffff:7f00:1 (how the URL parser normalizes the same address)
     const hex = ip.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
     if (hex) {
@@ -74,7 +84,10 @@ export class SafeHttpClient {
     return this.blocklist.check(ip, family === 4 ? "ipv4" : "ipv6");
   };
 
-  assertPublicUrl = (raw: string) => {
+  assertPublicUrl = (
+    raw: string,
+    isIpBlocked: (ip: string) => boolean = this.isIpBlocked,
+  ) => {
     let url: URL;
 
     try {
@@ -86,12 +99,16 @@ export class SafeHttpClient {
     if (url.protocol !== "https:") {
       throw new UnsafeUrlError("URL must use https", raw);
     }
+
     if (url.username || url.password) {
       throw new UnsafeUrlError("URL must not contain credentials", raw);
     }
 
     // The URL parser already normalizes odd IP spellings (decimal, hex, short forms).
-    const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    const host = url.hostname
+      .replace(/^\[|\]$/g, "")
+      .toLowerCase()
+      .replace(/\.$/, "");
     if (
       host === "localhost" ||
       host.endsWith(".localhost") ||
@@ -101,7 +118,7 @@ export class SafeHttpClient {
       throw new UnsafeUrlError("URL points to a non-public host", raw);
     }
 
-    if (isIP(host) && this.isIpBlocked(host)) {
+    if (isIP(host) && isIpBlocked(host)) {
       throw new UnsafeUrlError(
         "URL points to a private or reserved address",
         raw,

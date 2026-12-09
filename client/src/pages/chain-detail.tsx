@@ -17,6 +17,7 @@ import {
   kvListProvidersOptions,
   tokensListOptions,
   tokensUpdateMutation,
+  chainsUpdateMutation,
   chainsConfigureMutation,
 } from "@/api/@tanstack/react-query.gen";
 import { tokensGetByAddress } from "@/api/sdk.gen";
@@ -378,24 +379,25 @@ const ConfigurationForm = ({
 };
 
 const IconForm = ({
-  token,
+  id,
+  current,
+  chain,
   onClose,
 }: {
-  token: TokenWithChain;
+  id: string;
+  current?: string | null;
+  chain?: boolean;
   onClose: () => void;
 }) => {
-  const [icon, setIcon] = useState(token.icon ?? "");
-  const save = useMutate(tokensUpdateMutation(), {
-    success: "Icon updated",
-    onSuccess: onClose,
-  });
+  const [icon, setIcon] = useState(current ?? "");
+  const options = { success: "Icon updated", onSuccess: onClose };
+  const saveToken = useMutate(tokensUpdateMutation(), options);
+  const saveChain = useMutate(chainsUpdateMutation(), options);
+  const save = chain ? saveChain : saveToken;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    save.mutate({
-      path: { id: token.id },
-      body: { icon: icon.trim() || null },
-    });
+    save.mutate({ path: { id }, body: { icon: icon.trim() || null } });
   };
 
   return (
@@ -559,7 +561,11 @@ const TokensTab = ({
         title={editing ? `Edit ${editing.symbol} icon` : "Edit icon"}
       >
         {editing && (
-          <IconForm token={editing} onClose={() => setEditing(null)} />
+          <IconForm
+            id={editing.id}
+            current={editing.icon}
+            onClose={() => setEditing(null)}
+          />
         )}
       </Dialog>
 
@@ -636,6 +642,7 @@ export const ChainDetail = () => {
   const navigate = useNavigate();
   const [tab, setTab] = useState<"configuration" | "tokens">("configuration");
   const [confirming, setConfirming] = useState(false);
+  const [editingIcon, setEditingIcon] = useState(false);
 
   const chains = useQuery(chainsListFullOptions());
   const providers = useQuery(kvListProvidersOptions());
@@ -696,18 +703,47 @@ export const ChainDetail = () => {
   return (
     <>
       <PageHeader
-        title={<ChainName caip2Id={chain.caip2Id} supported={supported.data} />}
+        title={
+          <ChainName
+            caip2Id={chain.caip2Id}
+            supported={supported.data}
+            icon={chain.icon}
+          />
+        }
         action={
-          <Button
-            variant="danger"
-            className="h-9.25"
-            onClick={() => setConfirming(true)}
-          >
-            <IconTrash className="size-4" />
-            Remove
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              className="h-9.25"
+              onClick={() => setEditingIcon(true)}
+            >
+              <IconPencil className="size-4" />
+              Edit icon
+            </Button>
+            <Button
+              variant="danger"
+              className="h-9.25"
+              onClick={() => setConfirming(true)}
+            >
+              <IconTrash className="size-4" />
+              Remove
+            </Button>
+          </div>
         }
       />
+
+      <Dialog
+        open={editingIcon}
+        onOpenChange={setEditingIcon}
+        title="Edit chain icon"
+      >
+        <IconForm
+          id={chain.id}
+          current={chain.icon}
+          chain
+          onClose={() => setEditingIcon(false)}
+        />
+      </Dialog>
 
       <div className="mb-6 flex w-fit gap-0.5 rounded-full bg-white p-1">
         {(["configuration", "tokens"] as const).map((item) => (

@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { apiKeysCreate, apiKeysDelete, apiKeysGet, apiKeysList, apiKeysRevoke, apiKeysUpdate, appsAllowX402Chain, appsCreate, appsDelete, appsDisallowX402Chain, appsGet, appsList, appsListChains, appsRemoveChain, appsSetChain, appsSetX402, appsUpdate, appsUpdateChain, chainsConfigure, chainsCreate, chainsDelete, chainsList, chainsListFull, chainsListSupported, chainsUpdate, checkoutCancelTransfer, checkoutGet, checkoutGetTransfer, checkoutOpenTransfer, checkoutQuote, checkoutReportPaid, customersDelete, customersGet, customersList, customersUpsert, feesCreate, feesDelete, feesGet, feesList, feesUpdate, kvDelete, kvList, kvListProviders, kvSet, type Options, overviewEvents, overviewGas, overviewInfo, overviewStats, paymentLinksCreate, paymentLinksDelete, paymentLinksGet, paymentLinksList, paymentLinksListCurrencies, paymentLinksQuote, paymentLinksUpdate, priceFeedsCreate, priceFeedsDelete, priceFeedsList, quotesCreate, quotesGet, quotesList, ratesGet, tokensDelete, tokensGetByAddress, tokensList, tokensUpdate, transfersCreate, transfersGet, transfersGetByPayinAddress, transfersList, transfersRecover, transfersRecoverBalance, transfersRefund, transfersRetryPayout, webhooksCreate, webhooksCreateSystem, webhooksDelete, webhooksDeleteSystem, webhooksList, webhooksListDeliveries, webhooksListSystem, webhooksListSystemDeliveries, webhooksUpdateSystem, x402Pay, x402Requirements, x402Settle, x402Supported, x402Verify } from '../sdk.gen';
-import type { ApiKeysCreateData, ApiKeysCreateResponse, ApiKeysDeleteData, ApiKeysDeleteResponse, ApiKeysGetData, ApiKeysGetResponse, ApiKeysListData, ApiKeysListResponse, ApiKeysRevokeData, ApiKeysRevokeResponse, ApiKeysUpdateData, ApiKeysUpdateResponse, AppsAllowX402ChainData, AppsAllowX402ChainResponse, AppsCreateData, AppsCreateResponse, AppsDeleteData, AppsDeleteResponse, AppsDisallowX402ChainData, AppsDisallowX402ChainResponse, AppsGetData, AppsGetResponse, AppsListChainsData, AppsListChainsResponse, AppsListData, AppsListResponse, AppsRemoveChainData, AppsRemoveChainResponse, AppsSetChainData, AppsSetChainResponse, AppsSetX402Data, AppsSetX402Response, AppsUpdateChainData, AppsUpdateChainResponse, AppsUpdateData, AppsUpdateResponse, ChainsConfigureData, ChainsConfigureResponse, ChainsCreateData, ChainsCreateResponse, ChainsDeleteData, ChainsDeleteResponse, ChainsListData, ChainsListFullData, ChainsListFullResponse, ChainsListResponse, ChainsListSupportedData, ChainsListSupportedResponse, ChainsUpdateData, ChainsUpdateResponse, CheckoutCancelTransferData, CheckoutCancelTransferResponse, CheckoutGetData, CheckoutGetResponse, CheckoutGetTransferData, CheckoutGetTransferResponse, CheckoutOpenTransferData, CheckoutOpenTransferResponse, CheckoutQuoteData, CheckoutQuoteResponse, CheckoutReportPaidData, CheckoutReportPaidResponse, CustomersDeleteData, CustomersDeleteResponse, CustomersGetData, CustomersGetResponse, CustomersListData, CustomersListResponse, CustomersUpsertData, CustomersUpsertResponse, FeesCreateData, FeesCreateResponse, FeesDeleteData, FeesDeleteResponse, FeesGetData, FeesGetResponse, FeesListData, FeesListResponse, FeesUpdateData, FeesUpdateResponse, KvDeleteData, KvDeleteResponse, KvListData, KvListProvidersData, KvListProvidersResponse, KvListResponse, KvSetData, KvSetResponse, OverviewEventsData, OverviewEventsResponse, OverviewGasData, OverviewGasResponse, OverviewInfoData, OverviewInfoResponse, OverviewStatsData, OverviewStatsResponse, PaymentLinksCreateData, PaymentLinksCreateResponse, PaymentLinksDeleteData, PaymentLinksDeleteResponse, PaymentLinksGetData, PaymentLinksGetResponse, PaymentLinksListCurrenciesData, PaymentLinksListCurrenciesResponse, PaymentLinksListData, PaymentLinksListResponse, PaymentLinksQuoteData, PaymentLinksQuoteResponse, PaymentLinksUpdateData, PaymentLinksUpdateResponse, PriceFeedsCreateData, PriceFeedsCreateResponse, PriceFeedsDeleteData, PriceFeedsDeleteResponse, PriceFeedsListData, PriceFeedsListResponse, QuotesCreateData, QuotesCreateResponse, QuotesGetData, QuotesGetResponse, QuotesListData, QuotesListResponse, RatesGetData, RatesGetResponse, TokensDeleteData, TokensDeleteResponse, TokensGetByAddressData, TokensGetByAddressResponse, TokensListData, TokensListResponse, TokensUpdateData, TokensUpdateResponse, TransfersCreateData, TransfersCreateResponse, TransfersGetByPayinAddressData, TransfersGetByPayinAddressResponse, TransfersGetData, TransfersGetResponse, TransfersListData, TransfersListResponse, TransfersRecoverBalanceData, TransfersRecoverBalanceResponse, TransfersRecoverData, TransfersRecoverResponse, TransfersRefundData, TransfersRefundResponse, TransfersRetryPayoutData, TransfersRetryPayoutResponse, WebhooksCreateData, WebhooksCreateResponse, WebhooksCreateSystemData, WebhooksCreateSystemResponse, WebhooksDeleteData, WebhooksDeleteResponse, WebhooksDeleteSystemData, WebhooksDeleteSystemResponse, WebhooksListData, WebhooksListDeliveriesData, WebhooksListDeliveriesResponse, WebhooksListResponse, WebhooksListSystemData, WebhooksListSystemDeliveriesData, WebhooksListSystemDeliveriesResponse, WebhooksListSystemResponse, WebhooksUpdateSystemData, WebhooksUpdateSystemResponse, X402PayData, X402PayResponse, X402RequirementsData, X402RequirementsResponse, X402SettleData, X402SettleResponse, X402SupportedData, X402SupportedResponse, X402VerifyData, X402VerifyResponse } from '../types.gen';
+import { apiKeysCreate, apiKeysDelete, apiKeysGet, apiKeysList, apiKeysRevoke, apiKeysUpdate, appsAllowX402Chain, appsCreate, appsDelete, appsDisallowX402Chain, appsGet, appsList, appsListChains, appsRemoveChain, appsSetChain, appsSetX402, appsUpdate, appsUpdateChain, chainsConfigure, chainsCreate, chainsDelete, chainsList, chainsListFull, chainsListSupported, chainsUpdate, checkoutCancelTransfer, checkoutGet, checkoutGetTransfer, checkoutIntentsTokens, checkoutOpenIntents, checkoutOpenTransfer, checkoutQuote, checkoutReportPaid, customersDelete, customersGet, customersList, customersUpsert, feesCreate, feesDelete, feesGet, feesList, feesUpdate, kvDelete, kvList, kvListProviders, kvSet, type Options, overviewEvents, overviewGas, overviewInfo, overviewStats, paymentLinksCreate, paymentLinksDelete, paymentLinksGet, paymentLinksList, paymentLinksListCurrencies, paymentLinksQuote, paymentLinksUpdate, priceFeedsCreate, priceFeedsDelete, priceFeedsList, quotesCreate, quotesGet, quotesList, ratesGet, tokensDelete, tokensGetByAddress, tokensList, tokensUpdate, transfersCreate, transfersGet, transfersGetByPayinAddress, transfersList, transfersRecover, transfersRecoverBalance, transfersRefund, transfersRetryPayout, webhooksCreate, webhooksCreateSystem, webhooksDelete, webhooksDeleteSystem, webhooksList, webhooksListDeliveries, webhooksListSystem, webhooksListSystemDeliveries, webhooksUpdateSystem, x402DiscoveryResources, x402Pay, x402Requirements, x402Settle, x402Supported, x402Verify } from '../sdk.gen';
+import type { ApiKeysCreateData, ApiKeysCreateResponse, ApiKeysDeleteData, ApiKeysDeleteResponse, ApiKeysGetData, ApiKeysGetResponse, ApiKeysListData, ApiKeysListResponse, ApiKeysRevokeData, ApiKeysRevokeResponse, ApiKeysUpdateData, ApiKeysUpdateResponse, AppsAllowX402ChainData, AppsAllowX402ChainResponse, AppsCreateData, AppsCreateResponse, AppsDeleteData, AppsDeleteResponse, AppsDisallowX402ChainData, AppsDisallowX402ChainResponse, AppsGetData, AppsGetResponse, AppsListChainsData, AppsListChainsResponse, AppsListData, AppsListResponse, AppsRemoveChainData, AppsRemoveChainResponse, AppsSetChainData, AppsSetChainResponse, AppsSetX402Data, AppsSetX402Response, AppsUpdateChainData, AppsUpdateChainResponse, AppsUpdateData, AppsUpdateResponse, ChainsConfigureData, ChainsConfigureResponse, ChainsCreateData, ChainsCreateResponse, ChainsDeleteData, ChainsDeleteResponse, ChainsListData, ChainsListFullData, ChainsListFullResponse, ChainsListResponse, ChainsListSupportedData, ChainsListSupportedResponse, ChainsUpdateData, ChainsUpdateResponse, CheckoutCancelTransferData, CheckoutCancelTransferResponse, CheckoutGetData, CheckoutGetResponse, CheckoutGetTransferData, CheckoutGetTransferResponse, CheckoutIntentsTokensData, CheckoutIntentsTokensResponse, CheckoutOpenIntentsData, CheckoutOpenIntentsResponse, CheckoutOpenTransferData, CheckoutOpenTransferResponse, CheckoutQuoteData, CheckoutQuoteResponse, CheckoutReportPaidData, CheckoutReportPaidResponse, CustomersDeleteData, CustomersDeleteResponse, CustomersGetData, CustomersGetResponse, CustomersListData, CustomersListResponse, CustomersUpsertData, CustomersUpsertResponse, FeesCreateData, FeesCreateResponse, FeesDeleteData, FeesDeleteResponse, FeesGetData, FeesGetResponse, FeesListData, FeesListResponse, FeesUpdateData, FeesUpdateResponse, KvDeleteData, KvDeleteResponse, KvListData, KvListProvidersData, KvListProvidersResponse, KvListResponse, KvSetData, KvSetResponse, OverviewEventsData, OverviewEventsResponse, OverviewGasData, OverviewGasResponse, OverviewInfoData, OverviewInfoResponse, OverviewStatsData, OverviewStatsResponse, PaymentLinksCreateData, PaymentLinksCreateResponse, PaymentLinksDeleteData, PaymentLinksDeleteResponse, PaymentLinksGetData, PaymentLinksGetResponse, PaymentLinksListCurrenciesData, PaymentLinksListCurrenciesResponse, PaymentLinksListData, PaymentLinksListResponse, PaymentLinksQuoteData, PaymentLinksQuoteResponse, PaymentLinksUpdateData, PaymentLinksUpdateResponse, PriceFeedsCreateData, PriceFeedsCreateResponse, PriceFeedsDeleteData, PriceFeedsDeleteResponse, PriceFeedsListData, PriceFeedsListResponse, QuotesCreateData, QuotesCreateResponse, QuotesGetData, QuotesGetResponse, QuotesListData, QuotesListResponse, RatesGetData, RatesGetResponse, TokensDeleteData, TokensDeleteResponse, TokensGetByAddressData, TokensGetByAddressResponse, TokensListData, TokensListResponse, TokensUpdateData, TokensUpdateResponse, TransfersCreateData, TransfersCreateResponse, TransfersGetByPayinAddressData, TransfersGetByPayinAddressResponse, TransfersGetData, TransfersGetResponse, TransfersListData, TransfersListResponse, TransfersRecoverBalanceData, TransfersRecoverBalanceResponse, TransfersRecoverData, TransfersRecoverResponse, TransfersRefundData, TransfersRefundResponse, TransfersRetryPayoutData, TransfersRetryPayoutResponse, WebhooksCreateData, WebhooksCreateResponse, WebhooksCreateSystemData, WebhooksCreateSystemResponse, WebhooksDeleteData, WebhooksDeleteResponse, WebhooksDeleteSystemData, WebhooksDeleteSystemResponse, WebhooksListData, WebhooksListDeliveriesData, WebhooksListDeliveriesResponse, WebhooksListResponse, WebhooksListSystemData, WebhooksListSystemDeliveriesData, WebhooksListSystemDeliveriesResponse, WebhooksListSystemResponse, WebhooksUpdateSystemData, WebhooksUpdateSystemResponse, X402DiscoveryResourcesData, X402DiscoveryResourcesResponse, X402PayData, X402PayResponse, X402RequirementsData, X402RequirementsResponse, X402SettleData, X402SettleResponse, X402SupportedData, X402SupportedResponse, X402VerifyData, X402VerifyResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -536,7 +536,7 @@ export const chainsDeleteMutation = (options?: Partial<Options<ChainsDeleteData>
 };
 
 /**
- * Turn a chain on or off, or its x402
+ * Turn a chain or its x402 on or off, or set its icon
  */
 export const chainsUpdateMutation = (options?: Partial<Options<ChainsUpdateData>>): UseMutationOptions<ChainsUpdateResponse, DefaultError, Options<ChainsUpdateData>> => {
   const mutationOptions: UseMutationOptions<ChainsUpdateResponse, DefaultError, Options<ChainsUpdateData>> = {
@@ -694,6 +694,41 @@ export const checkoutQuoteMutation = (options?: Partial<Options<CheckoutQuoteDat
   const mutationOptions: UseMutationOptions<CheckoutQuoteResponse, DefaultError, Options<CheckoutQuoteData>> = {
     mutationFn: async (fnOptions) => {
       const { data } = await checkoutQuote({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+export const checkoutIntentsTokensQueryKey = (options: Options<CheckoutIntentsTokensData>) => createQueryKey('checkoutIntentsTokens', options);
+
+/**
+ * Tokens a payment link can be paid in from any chain
+ */
+export const checkoutIntentsTokensOptions = (options: Options<CheckoutIntentsTokensData>) => queryOptions<CheckoutIntentsTokensResponse, DefaultError, CheckoutIntentsTokensResponse, ReturnType<typeof checkoutIntentsTokensQueryKey>>({
+  queryFn: async ({ queryKey, signal }) => {
+    const { data } = await checkoutIntentsTokens({
+      ...options,
+      ...queryKey[0],
+      signal,
+      throwOnError: true
+    });
+    return data;
+  },
+  queryKey: checkoutIntentsTokensQueryKey(options)
+});
+
+/**
+ * Pay a payment link from any chain through NEAR Intents
+ */
+export const checkoutOpenIntentsMutation = (options?: Partial<Options<CheckoutOpenIntentsData>>): UseMutationOptions<CheckoutOpenIntentsResponse, DefaultError, Options<CheckoutOpenIntentsData>> => {
+  const mutationOptions: UseMutationOptions<CheckoutOpenIntentsResponse, DefaultError, Options<CheckoutOpenIntentsData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await checkoutOpenIntents({
         ...options,
         ...fnOptions,
         throwOnError: true
@@ -1915,6 +1950,54 @@ export const webhooksDeleteMutation = (options?: Partial<Options<WebhooksDeleteD
     }
   };
   return mutationOptions;
+};
+
+export const x402DiscoveryResourcesQueryKey = (options?: Options<X402DiscoveryResourcesData>) => createQueryKey('x402DiscoveryResources', options);
+
+/**
+ * Discover recently paid x402 HTTP resources
+ */
+export const x402DiscoveryResourcesOptions = (options?: Options<X402DiscoveryResourcesData>) => queryOptions<X402DiscoveryResourcesResponse, DefaultError, X402DiscoveryResourcesResponse, ReturnType<typeof x402DiscoveryResourcesQueryKey>>({
+  queryFn: async ({ queryKey, signal }) => {
+    const { data } = await x402DiscoveryResources({
+      ...options,
+      ...queryKey[0],
+      signal,
+      throwOnError: true
+    });
+    return data;
+  },
+  queryKey: x402DiscoveryResourcesQueryKey(options)
+});
+
+export const x402DiscoveryResourcesInfiniteQueryKey = (options?: Options<X402DiscoveryResourcesData>): QueryKey<Options<X402DiscoveryResourcesData>> => createQueryKey('x402DiscoveryResources', options, true);
+
+/**
+ * Discover recently paid x402 HTTP resources
+ */
+export const x402DiscoveryResourcesInfiniteOptions = (options?: Options<X402DiscoveryResourcesData>) => {
+  const opts = infiniteQueryOptions<X402DiscoveryResourcesResponse, DefaultError, InfiniteData<X402DiscoveryResourcesResponse>, QueryKey<Options<X402DiscoveryResourcesData>>, string | number | Pick<QueryKey<Options<X402DiscoveryResourcesData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+  // @ts-ignore
+  {
+    queryFn: async ({ pageParam, queryKey, signal }) => {
+      // @ts-ignore
+      const page: Pick<QueryKey<Options<X402DiscoveryResourcesData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+        query: {
+          offset: pageParam
+        }
+      };
+      const params = createInfiniteParams(queryKey, page);
+      const { data } = await x402DiscoveryResources({
+        ...options,
+        ...params,
+        signal,
+        throwOnError: true
+      });
+      return data;
+    },
+    queryKey: x402DiscoveryResourcesInfiniteQueryKey(options)
+  });
+  return opts as Omit<typeof opts, 'initialData'>;
 };
 
 export const x402SupportedQueryKey = (options?: Options<X402SupportedData>) => createQueryKey('x402Supported', options);

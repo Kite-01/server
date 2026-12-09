@@ -17,19 +17,19 @@ This repository is the server: the API, the dashboard the business runs it from,
 
 ## Try it
 
-Open a payment link to pay as a person, or point your agent at it:
+Open a payment link to pay as a person, or point your agent at its x402 URL, the same link with `?channel=x402`:
 
-| Network | Price      | Link                                                                    |
-| ------- | ---------- | ----------------------------------------------------------------------- |
-| Testnet | 1 USD      | <https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd> |
-| Testnet | 1 GBP      | <https://testnet.usekite.tech/pay/6c103330-4adc-43a1-9335-084027a3f284> |
-| Mainnet | 1 USD      | <https://mainnet.usekite.tech/pay/a1b264be-d168-42a9-9a2e-d2b0b0aa0467> |
-| Mainnet | 10,000 NGN | <https://mainnet.usekite.tech/pay/b42601ba-9cb7-4b94-a2c0-4382526f6bc3> |
+| Network | Price      | Link                                                                    | For agents                                                                                 |
+| ------- | ---------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Testnet | 1 USD      | <https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd> | [x402](https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd?channel=x402) |
+| Testnet | 1 GBP      | <https://testnet.usekite.tech/pay/6c103330-4adc-43a1-9335-084027a3f284> | [x402](https://testnet.usekite.tech/pay/6c103330-4adc-43a1-9335-084027a3f284?channel=x402) |
+| Mainnet | 1 USD      | <https://mainnet.usekite.tech/pay/a1b264be-d168-42a9-9a2e-d2b0b0aa0467> | [x402](https://mainnet.usekite.tech/pay/a1b264be-d168-42a9-9a2e-d2b0b0aa0467?channel=x402) |
+| Mainnet | 10,000 NGN | <https://mainnet.usekite.tech/pay/b42601ba-9cb7-4b94-a2c0-4382526f6bc3> | [x402](https://mainnet.usekite.tech/pay/b42601ba-9cb7-4b94-a2c0-4382526f6bc3?channel=x402) |
 
-To see what an agent sees, request a link as JSON:
+To see what an agent sees:
 
 ```sh
-curl -i -H "Accept: application/json" https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd
+curl -i "https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd?channel=x402"
 ```
 
 It answers `402` with an x402 `accepts` list: one offer for each network the agent can pay on. An x402 client signs one and pays by repeating the request. Kite is its own facilitator: it verifies the signature and settles on-chain itself, paying the gas, so the agent only needs the token.
@@ -67,13 +67,16 @@ What Kite can do on a chain depends on the providers that support it. [`src/shar
 
 - **Payment links**: priced in a fiat currency, with optional line items, your own `reference` and `meta`. A link can be one-time or reusable.
 - **Checkout**: customers pay by connecting a wallet or by sending tokens to an address, shown as a QR code or text.
-- **Agent payments**: a payment link is also an [x402](https://www.x402.org) resource. An agent that requests `/pay/<id>` with GET or POST gets a `402` offering every network where the app and the chain take x402, signs one and pays by repeating the request.
+- **Agent payments**: a payment link is also an [x402](https://www.x402.org) resource. An agent that requests `/pay/<id>?channel=x402` with GET or POST gets a `402` offering every network where the app and the chain take x402, signs one and pays by repeating the request. A plain `/pay/<id>` still serves the checkout page, and advertises the x402 URL in `X-Kite-X402-URL`.
 - **Its own x402 facilitator**: Kite verifies and settles x402 payments itself, with no third-party facilitator. The agent only signs, and never needs gas:
   - on EVM chains it signs an EIP-3009 authorization, which the operator wallet submits, through the gas sponsor where one is set;
   - on NEAR it signs a delegated `ft_transfer`, which the operator relays as a meta transaction;
   - on Stellar it signs a Soroban authorization for one token `transfer`, which Kite's facilitator account submits and the operator fee-bumps.
   - on Gno.land it signs a bank send of GNOT with [`@gnolang/x402`](https://github.com/gnolang/x402), which Kite verifies and broadcasts. This is the one chain where the agent pays its own gas: Gno.land has no fee sponsorship.
+  - A settlement that is still confirming answers `402` with `settlement_pending`; retry the same signed request. Kite finishes the settlement even if the client stops retrying.
   - Your backend can use it too, with an API key scoped to `x402`: `/api/x402/supported`, `/api/x402/pay`, `/api/x402/transfer/<id>/requirements`, `/api/x402/verify` and `/api/x402/settle`.
+  - Settled resources are listed publicly at `/api/x402/discovery/resources`, with per-resource call, payer and volume metrics.
+  - A client can send the `payment-identifier` extension; paying with an identifier another transfer already used answers `409`.
 - **Any token in, your token out**: payments in another token are swapped through Uniswap V3, or V2 where a chain has no V3. They're priced from time-weighted averages, so a pool someone just moved can't skew a quote.
 - **Settlement on-chain**: each payment runs through its own [Kite contract](https://github.com/Kite-01/contracts), which settles, pays fees or refunds.
 - **Stellar as a chain**: each payment gets its own Soroban contract, at a `C…` address derived from the transfer before anything is deployed, as on the other chains.

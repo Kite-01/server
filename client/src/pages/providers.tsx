@@ -15,7 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMutate } from "@/lib/queries";
-import { providerActionLabels } from "@/lib/providers";
+import { providerActionLabels, providerNames } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
 type Key = ProviderStatus["keys"][number];
@@ -26,6 +26,7 @@ const keyLabels: Partial<Record<Key["key"], string>> = {
   AlchemyAuthToken: "Auth token",
   QuickNodeApiKey: "API key",
   ThirdwebSecretKey: "Secret key",
+  NearIntentsApiKey: "API key",
 };
 
 const KeyField = ({ item, entry }: { item: Key; entry?: KvEntry }) => {
@@ -100,7 +101,9 @@ const ProviderItem = ({
         />
 
         <div className="min-w-0 flex-1">
-          <p className="font-display font-medium">{status.provider}</p>
+          <p className="font-display font-medium">
+            {providerNames[status.provider] ?? status.provider}
+          </p>
           <p className="text-xs text-muted">
             {providerActionLabels[status.action]}
           </p>

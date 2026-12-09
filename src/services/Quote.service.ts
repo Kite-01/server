@@ -37,6 +37,7 @@ type QuoteBase = {
   reference?: string;
   meta?: Record<string, unknown>;
   channel?: QuoteChannel;
+  ttlSeconds?: number;
 };
 
 export class QuoteService {
@@ -457,7 +458,9 @@ export class QuoteService {
         reference: input.reference,
         meta: input.meta,
         channel,
-        expiresAt: new Date(Date.now() + common.toMs(QuoteTTLSeconds)),
+        expiresAt: new Date(
+          Date.now() + common.toMs(input.ttlSeconds ?? QuoteTTLSeconds),
+        ),
       },
     });
   };

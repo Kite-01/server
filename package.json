@@ -8,14 +8,15 @@
     "check": "tsc --noEmit",
     "lint": "oxlint && prettier --check .",
     "format": "prettier --write .",
-    "build": "bun run check && bun install --cwd client --frozen-lockfile && bun run --cwd client build",
+    "build": "bun run coingecko && bun run check && bun install --cwd client --frozen-lockfile && bun run --cwd client build",
     "dev": "KITE_ENABLE_DASHBOARD=true bun --watch src/index.ts",
     "start": "bun src/index.ts",
     "db:generate": "bunx --bun drizzle-kit generate",
     "db:studio": "bunx --bun drizzle-kit studio",
     "db:migrate": "bunx --bun drizzle-kit migrate",
     "migrate": "bun src/db/migrate.ts",
-    "spec": "bun src/spec.ts"
+    "spec": "bun src/spec.ts",
+    "coingecko": "bun scripts/coingecko.ts"
   },
   "repository": {
     "type": "git",
@@ -51,6 +52,7 @@
     "@gnolang/gno-js-client": "3.1.0",
     "@gnolang/tm2-js-client": "3.3.0",
     "@kite-01/contracts": "3.0.0",
+    "@kite-01/paywall": "0.4.7",
     "@noble/curves": "1.9.1",
     "@noble/hashes": "2.4.0",
     "@opentelemetry/api": "1.9.1",
@@ -64,6 +66,7 @@
     "@stellar/stellar-sdk": "16.4.1",
     "@x402/core": "2.28.0",
     "@x402/evm": "2.28.0",
+    "@x402/extensions": "2.28.0",
     "@x402/near": "2.28.0",
     "@x402/stellar": "2.28.0",
     "axios": "1.20.0",

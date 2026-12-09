@@ -6,6 +6,7 @@ import {
   ChainNotSupportedError,
   QuoteExpiredError,
   PreconditionError,
+  postgresErrorCode,
   UnsafeUrlError,
   NotFoundError,
   HttpError,
@@ -52,20 +53,7 @@ export const handleError = (error: unknown) => {
     );
   }
 
-  const postgresCode = (error: unknown): string | undefined => {
-    const candidate = error as null | {
-      code?: unknown;
-      cause?: unknown;
-    };
-
-    if (typeof candidate?.code === "string") {
-      return candidate.code;
-    }
-
-    return candidate?.cause ? postgresCode(candidate.cause) : undefined;
-  };
-
-  switch (postgresCode(error)) {
+  switch (postgresErrorCode(error)) {
     case "23505":
       return new HttpError(409, "Conflict", "Resource already exists");
     case "23001":

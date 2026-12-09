@@ -68,12 +68,17 @@ export const chainOption = (
 export const ChainName = ({
   caip2Id,
   supported,
+  icon,
 }: {
   caip2Id: string;
   supported?: CustomSupportedChains;
+  icon?: string | null;
 }) => (
   <span className="flex w-max items-center gap-1.75">
-    <SmartImage src={chainIcon(caip2Id, supported)} className="size-7" />
+    <SmartImage
+      src={icon ?? chainIcon(caip2Id, supported)}
+      className="size-7"
+    />
     <span className="inline-flex items-center gap-1.5">
       {chainName(caip2Id, supported)}
       {isBeta(caip2Id, supported) && <BetaBadge />}
@@ -146,7 +151,11 @@ export const Chains = () => {
             header: "Chain",
             cell: (row) => (
               <p className="font-medium">
-                <ChainName caip2Id={row.caip2Id} supported={supported.data} />
+                <ChainName
+                  caip2Id={row.caip2Id}
+                  supported={supported.data}
+                  icon={row.icon}
+                />
               </p>
             ),
           },

@@ -12,6 +12,17 @@ const PaymentBody = t.Object({
   x402Version: t.Optional(t.Number()),
   paymentPayload: t.Any(),
   paymentRequirements: t.Any(),
+  resource: t.Optional(
+    t.Object({
+      url: t.String({ pattern: "^https?://", maxLength: 2048 }),
+      description: t.Optional(t.String({ maxLength: 2048 })),
+      serviceName: t.Optional(t.String({ maxLength: 32 })),
+      tags: t.Optional(t.Array(t.String({ maxLength: 32 }), { maxItems: 5 })),
+      iconUrl: t.Optional(t.String({ maxLength: 2048 })),
+      accepts: t.Array(t.Unknown(), { maxItems: 20 }),
+      extensions: t.Record(t.String(), t.Unknown()),
+    }),
+  ),
 });
 
 export const x402Routes = new Elysia({ name: "x402Route", prefix: "/x402" })
@@ -104,6 +115,8 @@ export const x402Routes = new Elysia({ name: "x402Route", prefix: "/x402" })
         Auth.requireAppId(actor),
         body.paymentPayload,
         body.paymentRequirements,
+        undefined,
+        body.resource,
       );
     },
     {

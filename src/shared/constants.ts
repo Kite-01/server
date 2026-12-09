@@ -6,6 +6,7 @@ export enum Queue {
   WebhookDelivery = "WebhookDelivery",
   WebhookDeliveryDlq = "WebhookDeliveryDlq",
   SettleTransfer = "SettleTransfer",
+  x402SettlementFollowUp = "x402SettlementFollowUp",
   RefundTransfer = "RefundTransfer",
   RecoverTransfer = "RecoverTransfer",
   OperatorForward = "OperatorForward",
@@ -14,6 +15,7 @@ export enum Queue {
   ApiNonceCleanup = "ApiNonceCleanup",
   PayoutAttest = "PayoutAttest",
   PayoutMint = "PayoutMint",
+  IntentsStatus = "IntentsStatus",
 }
 
 export enum ChainType {
@@ -160,11 +162,13 @@ export enum Provider {
   QuickNode = "QuickNode",
   Thirdweb = "Thirdweb",
   TrustWallet = "TrustWallet",
+  NearIntents = "NearIntents",
 }
 
 export enum ProviderAction {
   GasSponsor = "GasSponsor",
   OnchainNotifier = "OnchainNotifier",
+  CrossChainCheckout = "CrossChainCheckout",
 }
 
 export enum KeyType {
@@ -182,6 +186,7 @@ export enum KeyVars {
   QuickNodeEvmContractEvents_EventHashesListName = "QuickNodeEvmContractEvents_EventHashesListName",
   QuickNodeWebhookSecurityToken = "QuickNodeWebhookSecurityToken",
   ThirdwebSecretKey = "ThirdwebSecretKey",
+  NearIntentsApiKey = "NearIntentsApiKey",
 }
 
 export enum KeyVarPrefix {
@@ -201,6 +206,7 @@ export const OneHour = 60 * OneMinute;
 export const OneDay = 24 * OneHour;
 
 export const QuoteTTLSeconds = 7 * OneMinute;
+export const IntentsQuoteTTLSeconds = OneHour;
 export const CancelledTransferWatchSeconds = 12 * OneHour;
 export const UniswapFeeTiers = [100, 500, 3000, 10000] as const;
 export const UniswapTwapWindowsSeconds = [
@@ -216,6 +222,8 @@ export const x402_MaxTimeoutSeconds = 120;
 export const x402_MinTimeoutSeconds = 15;
 export const x402_SettlementReserveSeconds = 30;
 export const x402_SettlementLeaseSeconds = 3 * OneMinute;
+export const x402_SettleRequestBudgetMs = 15_000; // a settle request must answer before the proxy in front of the server gives up
+export const x402_SettlementFollowUpMs = common.toMs(10 * OneMinute); // how long a settlement that outlived its request keeps being reconciled
 export const x402_StellarMaxFeeStroops = 1_000_000; // paying a fresh deposit address creates its token balance entry: ~443k stroops on mainnet
 
 export const KiteContractEventTopics = (

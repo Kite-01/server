@@ -9,6 +9,7 @@ import { env } from "../shared/env";
 
 // routes
 import { clientRoutes, dashboardDevRoutes } from "./routes/dashboard";
+import { x402DiscoveryRoutes } from "./routes/x402Discovery";
 import { paymentLinkRoutes } from "./routes/paymentLinks";
 import { priceFeedRoutes } from "./routes/priceFeeds";
 import { callbackRoutes } from "./routes/callbacks";
@@ -44,6 +45,7 @@ const api = new Elysia({ prefix: "/api" })
   .use(quoteRoutes)
   .use(transferRoutes)
   .use(webhookRoutes)
+  .use(x402DiscoveryRoutes)
   .use(x402Routes);
 
 export const createApp = (options = { client: true }) => {
@@ -71,7 +73,7 @@ export const createApp = (options = { client: true }) => {
         "access-control-allow-headers":
           "content-type, payment-signature, x-kite-root-key, x-kite-api-key-id, x-kite-signature, x-kite-timestamp, x-kite-nonce, x-kite-app-id",
         "access-control-expose-headers":
-          "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-Kite-Transfer-Id",
+          "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-Kite-Transfer-Id, X-Kite-X402-URL",
       };
 
       Object.assign(set.headers, headers);

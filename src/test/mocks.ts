@@ -19,12 +19,14 @@ export const operatorAddress = getAddress(
 export const schedulerMock = {
   enqueueEvent: vi.fn(async () => undefined),
   enqueueSettle: vi.fn(async () => undefined),
+  enqueueX402SettlementFollowUp: vi.fn(async () => undefined),
   enqueueRefund: vi.fn(async () => undefined),
   enqueueRecover: vi.fn(async () => undefined),
   enqueueForward: vi.fn(async () => undefined),
   enqueueUntrack: vi.fn(async () => undefined),
   enqueuePayoutAttest: vi.fn(async () => undefined),
   enqueuePayoutMint: vi.fn(async () => undefined),
+  enqueueIntentsStatus: vi.fn(async () => undefined),
   send: vi.fn(async () => undefined),
 };
 
@@ -170,7 +172,19 @@ export const fakeGnoActor = {
   ),
 };
 
+export const nearIntentsMock = {
+  getTokens: vi.fn(),
+  getTokensWithIcons: vi.fn(),
+  getAssetId: vi.fn(),
+  quote: vi.fn(),
+  getStatus: vi.fn(),
+};
+
 export const resetMocks = () => {
+  for (const fn of Object.values(nearIntentsMock)) fn.mockReset();
+  nearIntentsMock.getTokens.mockResolvedValue([]);
+  nearIntentsMock.getTokensWithIcons.mockResolvedValue([]);
+  nearIntentsMock.getAssetId.mockResolvedValue(null);
   for (const fn of Object.values(schedulerMock)) fn.mockClear();
   for (const fn of Object.values(fakeActor)) fn.mockReset();
   for (const fn of Object.values(fakeNearActor)) fn.mockReset();

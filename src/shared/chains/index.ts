@@ -31,6 +31,10 @@ export const getChain = (caip2Id: Caip2Id) => {
   return chain;
 };
 
+export const chainIcon = (row: { caip2Id: string; icon?: string | null }) => {
+  return row.icon ?? getChain(row.caip2Id as Caip2Id).icon;
+};
+
 export const getEvmChain = (caip2Id: Caip2Id) => {
   const chain = getChain(caip2Id);
   if (chain.type !== ChainType.Evm) {

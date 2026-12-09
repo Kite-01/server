@@ -22,10 +22,11 @@ import { toEnum, toSqlList } from "../utils";
 import { transferTimeline } from "../transferTimeline";
 import { operatorForward } from "../operatorForward";
 import { sql, relations } from "drizzle-orm";
+import { x402Resource } from "../x402Resource";
 import { deposit } from "../deposit";
+import { payout } from "../payout";
 import { quote } from "../quote";
 import { app } from "../app";
-import { payout } from "../payout";
 
 export const transfer = pgTable(
   "kite_transfer",
@@ -65,6 +66,10 @@ export const transfer = pgTable(
     x402AuthorizationHash: text("x402_authorization_hash"),
     x402SettlementCallId: text("x402_settlement_call_id"),
     x402BlockchainHash: text("x402_blockchain_hash"),
+    x402PaymentId: text("x402_payment_id"),
+    x402ResourceId: uuid("x402_resource_id").references(() => x402Resource.id, {
+      onDelete: "restrict",
+    }),
     x402LeaseExpiresAt: timestamp("x402_lease_expires_at", {
       withTimezone: true,
     }),
@@ -87,6 +92,14 @@ export const transfer = pgTable(
     uniqueIndex("kite_transfer_x402_authorization_hash_key").on(
       table.x402AuthorizationHash,
     ),
+    uniqueIndex("kite_transfer_app_id_x402_payment_id_key").on(
+      table.appId,
+      table.x402PaymentId,
+    ),
+    index("kite_transfer_x402_resource_id_settled_at_idx").on(
+      table.x402ResourceId,
+      table.x402SettledAt,
+    ),
     check(
       "kite_transfer_status_check",
       sql`${table.status} IN (${toSqlList(toEnum(TransferStatus))})`,
@@ -106,4 +119,8 @@ export const transferRelations = relations(transfer, ({ one, many }) => ({
   deposits: many(deposit),
   operatorForwards: many(operatorForward),
   payout: one(payout),
+  x402Resource: one(x402Resource, {
+    fields: [transfer.x402ResourceId],
+    references: [x402Resource.id],
+  }),
 }));

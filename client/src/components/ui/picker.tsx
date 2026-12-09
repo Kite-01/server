@@ -149,16 +149,7 @@ export const MultiPicker = ({
       ariaLabel={ariaLabel}
       trigger={
         selected.length && noun ? (
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="flex -space-x-1.5">
-              {selected.map((option) => (
-                <SmartImage
-                  key={option.value}
-                  url={option.icon}
-                  className="size-5 ring-2 ring-surface"
-                />
-              ))}
-            </span>
+          <span className="truncate">
             {selected.length === 1
               ? selected[0].label
               : `${selected.length} ${noun}`}

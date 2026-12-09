@@ -104,10 +104,11 @@ export class x402EvmFacilitatorSigner implements FacilitatorEvmSigner {
     hash: Hex;
     timeout?: number;
   }): Promise<{ status: string; logs?: readonly Log[] }> => {
+    const x402ReceiptTimeoutMs = 45_000;
     const receipt = await this.onchainActor.waitForReceipt(
       this.caip2Id,
       args.hash,
-      args.timeout,
+      Math.min(args.timeout ?? x402ReceiptTimeoutMs, x402ReceiptTimeoutMs),
     );
 
     return {

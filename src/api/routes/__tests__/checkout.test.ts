@@ -19,8 +19,8 @@ import {
   token as tokenTable,
   transfer as transferTable,
 } from "../../../db/schema";
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  decodePaymentSignatureHeader,
   decodePaymentRequiredHeader,
   decodePaymentResponseHeader,
   encodePaymentSignatureHeader,
@@ -30,24 +30,25 @@ import {
   createQuoteRow,
   createTransferRow,
 } from "../../../test/transfers";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { PaymentLinkUsage, TransferStatus } from "../../../shared/constants";
-import { x402Client, x402HTTPClient } from "@x402/core/client";
-import { registerExactEvmScheme } from "@x402/evm/exact/client";
 import {
   fakeActor,
   resetMocks,
   schedulerMock,
   stubPools,
 } from "../../../test/mocks";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rootCredentials, call, client } from "../../../test/api";
+import { x402Client, x402HTTPClient } from "@x402/core/client";
+import { registerExactEvmScheme } from "@x402/evm/exact/client";
+import { runProviderMethod } from "../../../shared/providers";
+import { TransferService } from "../../../services/Transfer.service";
 import { payinFor } from "../../../test/transfers";
 import { common } from "../../../shared/common";
 import { kite } from "../../../shared/kiteContract";
 import { eq } from "drizzle-orm";
 import { db } from "../../../db";
-import { runProviderMethod } from "../../../shared/providers";
-import { TransferService } from "../../../services/Transfer.service";
 
 const facilitator = vi.hoisted(() => ({
   verify: vi.fn(),
@@ -89,6 +90,7 @@ describe("checkout", () => {
 
   beforeEach(async () => {
     resetMocks();
+
     fakeActor.publicClient.mockResolvedValue({
       multicall: vi
         .fn()
@@ -410,7 +412,7 @@ describe("checkout", () => {
 
   describe("GET and POST /pay/:id for x402 clients", () => {
     const agent = (id: string, headers: Record<string, string> = {}) =>
-      call("GET", `/pay/${id}`, { accept: "*/*", ...headers });
+      call("GET", `/pay/${id}?channel=x402`, { accept: "*/*", ...headers });
 
     const challengeFor = async (id: string) => {
       const response = await agent(id);
@@ -456,7 +458,7 @@ describe("checkout", () => {
       expect(required).toMatchObject({
         x402Version: 2,
         resource: {
-          url: `http://localhost:3000/pay/${link.id}`,
+          url: `http://localhost:3000/pay/${link.id}?channel=x402`,
           description: "Pro plan",
         },
       });
@@ -479,6 +481,68 @@ describe("checkout", () => {
 
       expect(response.status).not.toBe(402);
       expect(response.headers.get("PAYMENT-REQUIRED")).toBeNull();
+    });
+
+    it("does not challenge plain payment links for agents", async () => {
+      const response = await call("GET", `/pay/${link.id}`, {
+        accept: "*/*",
+      });
+
+      expect(response.status).not.toBe(402);
+      expect(response.headers.get("PAYMENT-REQUIRED")).toBeNull();
+      expect(response.headers.get("x-kite-x402-url")).toBe(
+        `http://localhost:3000/pay/${link.id}?channel=x402`,
+      );
+    });
+
+    it("serves the browser paywall only on the x402 channel", async () => {
+      const response = await call("GET", `/pay/${link.id}?channel=x402`, {
+        accept: "text/html,application/xhtml+xml,*/*;q=0.8",
+        "user-agent": "Mozilla/5.0",
+      });
+
+      expect(response.status).toBe(402);
+      expect(response.headers.get("content-type")).toContain("text/html");
+      expect(response.headers.get("PAYMENT-REQUIRED")).toBeTruthy();
+      expect(response.text).toContain("kite-paywall");
+      expect(response.text).toContain('"rpcUrls":[');
+    });
+
+    it("requires the x402 channel for POST payments", async () => {
+      const response = await call(
+        "POST",
+        `/pay/${link.id}`,
+        { accept: "*/*" },
+        { body: {} },
+      );
+
+      expect(response.status).toBe(400);
+      expect(response.json.error.message).toContain("?channel=x402");
+
+      const signed = await call("GET", `/pay/${link.id}`, {
+        accept: "*/*",
+        "PAYMENT-SIGNATURE": "invalid",
+      });
+      expect(signed.status).toBe(400);
+      expect(signed.json.error.message).toContain("?channel=x402");
+    });
+
+    it("requires the signed resource URL to include the x402 channel", async () => {
+      const required = await challengeFor(link.id);
+      const payment = decodePaymentSignatureHeader(sign(required));
+      payment.resource = {
+        ...payment.resource!,
+        url: `http://localhost:3000/pay/${link.id}`,
+      };
+
+      const response = await agent(link.id, {
+        "PAYMENT-SIGNATURE": encodePaymentSignatureHeader(payment),
+      });
+
+      expect(response.status).toBe(402);
+      expect(
+        decodePaymentRequiredHeader(response.headers.get("PAYMENT-REQUIRED")!),
+      ).toMatchObject({ error: "Payment resource mismatch" });
     });
 
     it("offers every network that takes x402", async () => {
@@ -638,9 +702,78 @@ describe("checkout", () => {
       expect(next.accepts[0].payTo).not.toBe(required.accepts[0].payTo);
     });
 
+    it("shows a browser receipt when a payment link has no return URL", async () => {
+      const required = await challengeFor(link.id);
+      const paid = await call("GET", `/pay/${link.id}?channel=x402`, {
+        accept: "text/html,application/xhtml+xml,*/*;q=0.8",
+        "user-agent": "Mozilla/5.0",
+        "PAYMENT-SIGNATURE": sign(required),
+      });
+
+      expect(paid.status).toBe(200);
+      expect(paid.headers.get("content-type")).toContain("text/html");
+      expect(paid.headers.get("PAYMENT-RESPONSE")).toBeTruthy();
+      expect(paid.text).toContain("Payment complete");
+      expect(paid.text).toContain("USDC</strong>");
+      expect(paid.text).not.toContain("Continue to app");
+      expect(paid.text).toContain("0xsettled");
+    });
+
+    it("still shows the branded confirmation when the receipt can't be read", async () => {
+      const required = await challengeFor(link.id);
+      facilitator.settle.mockImplementationOnce(async () => {
+        await db
+          .update(appTable)
+          .set({ deletedAt: new Date() })
+          .where(eq(appTable.id, appId));
+
+        return {
+          success: true,
+          payer: PAYER,
+          transaction: "0xsettled",
+          network: chain.chain.caip2Id,
+        };
+      });
+
+      const paid = await call("GET", `/pay/${link.id}?channel=x402`, {
+        accept: "text/html,application/xhtml+xml,*/*;q=0.8",
+        "user-agent": "Mozilla/5.0",
+        "PAYMENT-SIGNATURE": sign(required),
+      });
+
+      expect(paid.status).toBe(200);
+      expect(paid.headers.get("PAYMENT-RESPONSE")).toBeTruthy();
+      expect(paid.text).toContain("Payment complete");
+      expect(paid.text).toContain('class="sheet"');
+      expect(paid.text).toContain("0xsettled");
+      expect(paid.text).not.toContain("Your payment was received.");
+    });
+
+    it("offers a return link and redirects after five seconds for browsers", async () => {
+      await db
+        .update(paymentLinkTable)
+        .set({ returnUrl: "https://shop.example/thanks?order=42" })
+        .where(eq(paymentLinkTable.id, link.id));
+
+      const required = await challengeFor(link.id);
+      const paid = await call("GET", `/pay/${link.id}?channel=x402`, {
+        accept: "text/html,application/xhtml+xml,*/*;q=0.8",
+        "user-agent": "Mozilla/5.0",
+        "PAYMENT-SIGNATURE": sign(required),
+      });
+
+      expect(paid.status).toBe(200);
+      expect(paid.text).toContain("Continue to app");
+      expect(paid.text).toContain('<span id="countdown">5s</span>');
+      expect(paid.text).toContain("location.replace(destination)");
+      expect(paid.text).toContain(
+        'href="https://shop.example/thanks?order=42&amp;status=completed&amp;transferId=',
+      );
+    });
+
     it("takes the same payment over POST", async () => {
       const post = (headers: Record<string, string>) =>
-        call("POST", `/pay/${link.id}`, headers, { body: {} });
+        call("POST", `/pay/${link.id}?channel=x402`, headers, { body: {} });
 
       // a POST is never the checkout page, whatever it accepts
       const first = await post({ accept: "text/html,*/*" });
@@ -771,10 +904,10 @@ describe("checkout", () => {
           ]),
         readContract: vi.fn().mockResolvedValue(false),
       } as never);
+
       const required = await challengeFor(link.id);
       const { payTo } = required.accepts[0];
 
-      // the app's error handler logs the failure; keep it out of the test output
       const consoleError = vi
         .spyOn(console, "error")
         .mockImplementation(() => undefined);
@@ -1074,7 +1207,9 @@ describe("checkout", () => {
     };
 
     const requestOffer = (paymentLinkId: string) => {
-      return call("GET", `/pay/${paymentLinkId}`, { accept: "*/*" });
+      return call("GET", `/pay/${paymentLinkId}?channel=x402`, {
+        accept: "*/*",
+      });
     };
 
     it("closes a one-time link once a transfer from it has settled", async () => {

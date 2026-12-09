@@ -1,10 +1,12 @@
 import {
   IconAiAgent,
+  IconAlertTriangle,
   IconAppWindow,
   IconEye,
   IconPencil,
   IconPigMoney,
   IconPlus,
+  IconRoute,
   IconTrash,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
@@ -15,7 +17,9 @@ import {
   appsListOptions,
   appsUpdateMutation,
   appsCreateMutation,
+  appsListChainsOptions,
   chainsListFullOptions,
+  kvListProvidersOptions,
 } from "@/api/@tanstack/react-query.gen";
 import {
   appsAllowX402Chain,
@@ -41,6 +45,7 @@ import { useMutate } from "@/lib/queries";
 import SmartImage from "@/components/smart-image";
 import None from "@/components/none";
 import { Badge } from "@/components/ui/badge";
+import { isTestnet } from "@/components/testnet-banner";
 
 const X402Chains = ({
   allowed,
@@ -114,6 +119,70 @@ const PayoutFields = ({
   );
 };
 
+// the app's chains, with its payout chain first: that one skips the payout leg
+const NearIntentsField = ({
+  app,
+  payoutChainId,
+  value,
+  onChange,
+}: {
+  app: App;
+  payoutChainId: string;
+  value: string;
+  onChange: (chainId: string) => void;
+}) => {
+  const chains = useQuery(chainsListFullOptions());
+  const accepted = useQuery(
+    appsListChainsOptions({ headers: { "x-kite-app-id": app.id } }),
+  );
+  const providers = useQuery(kvListProvidersOptions());
+  const supported = useSupportedChains();
+  const keySet = providers.data?.some(
+    (item) => item.provider === "NearIntents" && item.configured,
+  );
+  const options = (accepted.data?.data ?? [])
+    .flatMap((item) => {
+      const chain = chains.data?.find((c) => c.id === item.chainId);
+      if (!chain) return [];
+      const option = chainOption(chain.id, chain.caip2Id, supported.data);
+      return chain.id === payoutChainId
+        ? [{ ...option, label: `${option.label} · No payout leg` }]
+        : [option];
+    })
+    .sort(
+      (a, b) =>
+        Number(b.value === payoutChainId) - Number(a.value === payoutChainId),
+    );
+
+  const reason = isTestnet
+    ? "NEAR Intents is mainnet only."
+    : keySet === false
+      ? "Set the NEAR Intents API key on the Providers page first."
+      : null;
+
+  return (
+    <Field
+      label="Chain"
+      hint="NEAR Intents delivers USDC to a transfer on this chain."
+    >
+      <Picker
+        required
+        disabled={!!reason}
+        placeholder="Select a chain"
+        value={value}
+        onChange={onChange}
+        options={options}
+      />
+      {reason && (
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-warning">
+          <IconAlertTriangle className="size-3.5 shrink-0" />
+          {reason}
+        </p>
+      )}
+    </Field>
+  );
+};
+
 const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
   const queryClient = useQueryClient();
   const [x402, setX402] = useState({
@@ -125,6 +194,10 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
     chainId: app?.payoutChainId ?? "",
     address: app?.payoutAddress ?? "",
   });
+  const [intentsOn, setIntentsOn] = useState(!!app?.nearIntentsChainId);
+  const [intentsChainId, setIntentsChainId] = useState(
+    app?.nearIntentsChainId ?? "",
+  );
   const [values, setValues] = useState({
     name: app?.name ?? "",
     icon: app?.icon ?? "",
@@ -185,8 +258,15 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
       payoutAddress: payoutOn ? payout.address.trim() : null,
     };
 
-    if (app) update.mutate({ body, headers: { "x-kite-app-id": app.id } });
-    else create.mutate({ body });
+    if (app) {
+      update.mutate({
+        body: {
+          ...body,
+          nearIntentsChainId: (intentsOn && intentsChainId) || null,
+        },
+        headers: { "x-kite-app-id": app.id },
+      });
+    } else create.mutate({ body });
   };
 
   const set =
@@ -235,6 +315,22 @@ const AppForm = ({ app, onClose }: { app?: App; onClose: () => void }) => {
           onChange={setPayout}
         />
       </Section>
+      {app && (
+        <Section
+          title="NEAR Intents"
+          TitleIcon={IconRoute}
+          hint="Lets payers pay from any chain NEAR Intents supports, settled as a transfer on one of the app's chains."
+          checked={intentsOn}
+          onCheckedChange={setIntentsOn}
+        >
+          <NearIntentsField
+            app={app}
+            payoutChainId={payoutOn ? payout.chainId : ""}
+            value={intentsChainId}
+            onChange={setIntentsChainId}
+          />
+        </Section>
+      )}
       <Section
         title="x402"
         TitleIcon={IconAiAgent}

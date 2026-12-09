@@ -1,7 +1,12 @@
+import {
+  x402Service,
+  type x402SettlementFollowUp,
+} from "../../services/x402.service";
 import { OperatorForwardService } from "../../services/OperatorForward.service";
 import { OneMinute, Queue } from "../constants";
 import { TransferService } from "../../services/Transfer.service";
 import { WebhookService } from "../../services/Webhook.service";
+import { IntentsService } from "../../services/Intents.service";
 import { SafeHttpClient } from "../safeHttpClient";
 import { ApiKeyService } from "../../services/ApiKey.service";
 import { PayoutService } from "../../services/Payout.service";
@@ -21,6 +26,7 @@ export const startWorkers = async (boss: PgBoss) => {
   const operatorForwardService = new OperatorForwardService();
   const apiKeyService = new ApiKeyService();
   const payoutService = new PayoutService();
+  const intentsService = new IntentsService();
 
   const forTransfer = (transferId: string) => {
     trace.getActiveSpan()?.setAttribute("kite.transfer.id", transferId);
@@ -189,6 +195,18 @@ export const startWorkers = async (boss: PgBoss) => {
     },
   );
 
+  await boss.work<x402SettlementFollowUp>(
+    Queue.x402SettlementFollowUp,
+    { localConcurrency: 5 },
+    async ([job]) => {
+      trace
+        .getActiveSpan()
+        ?.setAttribute("kite.transfer.id", job.data.transferId);
+
+      return new x402Service().followUpSettlement(job.data);
+    },
+  );
+
   await boss.work<{ transferId: string }>(
     Queue.RefundTransfer,
     { localConcurrency: 5 },
@@ -237,6 +255,12 @@ export const startWorkers = async (boss: PgBoss) => {
       },
     );
   }
+
+  await boss.work(Queue.IntentsStatus, async ([job]) => {
+    return intentsService.track(
+      (job.data as { transferId: string }).transferId,
+    );
+  });
 
   await boss.work(Queue.TransferSweep, async () => transferService.sweep());
   await boss.work(Queue.ApiNonceCleanup, async () => {

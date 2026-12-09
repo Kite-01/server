@@ -21,7 +21,7 @@ export const TestnetBanner = () => {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="shrink-0 font-medium text-white underline-offset-2 hover:underline"
+        className="shrink-0 font-sans! font-medium text-white underline-offset-2 hover:underline"
       >
         Learn more
       </button>

@@ -51,6 +51,48 @@ export const checkoutRoutes = new Elysia({
       },
     },
   )
+  .get(
+    "/:id/intents/tokens",
+    ({ params }) => checkoutService.getIntentsTokens(params.id),
+    {
+      params: UuidIdParams,
+      response: {
+        200: "IntentsTokenList",
+      },
+      detail: {
+        operationId: "checkout.intentsTokens",
+        security: [],
+        tags: ["Checkout"],
+        summary: "Tokens a payment link can be paid in from any chain",
+      },
+    },
+  )
+  .post(
+    "/:id/intents",
+    async ({ params, body, set }) => {
+      const created = await checkoutService.openIntents(params.id, body);
+
+      set.status = 201;
+      return created;
+    },
+    {
+      params: UuidIdParams,
+      parse: "json",
+      body: t.Object({
+        originAsset: t.String({ minLength: 1, maxLength: 200 }),
+        refundTo: t.String({ minLength: 1, maxLength: 200 }),
+      }),
+      response: {
+        201: "IntentsDeposit",
+      },
+      detail: {
+        operationId: "checkout.openIntents",
+        security: [],
+        tags: ["Checkout"],
+        summary: "Pay a payment link from any chain through NEAR Intents",
+      },
+    },
+  )
   .post(
     "/:id/transfer",
     async ({ params, body, set }) => {

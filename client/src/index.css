@@ -156,3 +156,10 @@ input[type="date"]::-webkit-datetime-edit {
 input[type="date"]::-webkit-date-and-time-value {
   text-align: left;
 }
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

@@ -12,6 +12,7 @@ import { priceFeed } from "../priceFeed";
 import { quote } from "../quote";
 import { token } from "../token";
 import { fee } from "../fee";
+import { app } from "../app";
 
 export const chain = pgTable(
   "kite_chain",
@@ -19,6 +20,7 @@ export const chain = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     isActive: boolean("is_active").notNull().default(true),
     caip2Id: text("caip2_id").notNull().$type<Caip2Id>(),
+    icon: text("icon"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -41,4 +43,6 @@ export const chainRelations = relations(chain, ({ one, many }) => ({
   tokens: many(token),
   quotes: many(quote),
   fees: many(fee),
+  payoutApps: many(app, { relationName: "app_payout_chain" }),
+  nearIntentsApps: many(app, { relationName: "app_near_intents_chain" }),
 }));

@@ -9,6 +9,7 @@ import {
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   chainsListFullOptions,
   transfersListOptions,
@@ -442,7 +443,15 @@ const Detail = ({
 export const Transfers = () => {
   const headers = useAppHeaders();
   const [status, setStatus] = useState<Status | "">("");
-  const [selected, setSelected] = useState<TransferListItem | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [selected, setSelected] = useState<TransferListItem | null>(
+    location.state?.transfer ?? null,
+  );
+  const close = () => {
+    setSelected(null);
+    if (location.state) navigate(".", { replace: true, state: null });
+  };
   const [action, setAction] = useState<"refund" | "recover" | null>(null);
   const [tokenAddress, setTokenAddress] = useState("");
   const [destinationAddress, setDestinationAddress] = useState("");
@@ -453,7 +462,7 @@ export const Transfers = () => {
     success: "Transfer refunded",
     onSuccess: () => {
       setAction(null);
-      setSelected(null);
+      close();
     },
   });
   const checkBalance = useMutate(transfersRecoverBalanceMutation({ headers }), {
@@ -469,7 +478,7 @@ export const Transfers = () => {
     success: "Token recovery submitted",
     onSuccess: () => {
       setAction(null);
-      setSelected(null);
+      close();
     },
   });
   const supported = useSupportedChains();
@@ -564,7 +573,7 @@ export const Transfers = () => {
 
       <Dialog
         open={selected !== null && action === null}
-        onOpenChange={(open) => !open && action === null && setSelected(null)}
+        onOpenChange={(open) => !open && action === null && close()}
         title={selected ? `Transfer #${shortId(selected.id)}` : "Transfer"}
         className="max-w-xl"
       >

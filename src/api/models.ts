@@ -61,6 +61,7 @@ const App = t.Object(
     x402Chains: t.Array(Uuid),
     payoutChainId: Nullable(Uuid),
     payoutAddress: Nullable(t.String()),
+    nearIntentsChainId: Nullable(Uuid),
     deletedAt: Nullable(Timestamp),
     createdAt: Timestamp,
     updatedAt: Timestamp,
@@ -102,6 +103,7 @@ const Chain = t.Object(
     id: Uuid,
     isActive: t.Boolean(),
     caip2Id: t.String(),
+    icon: Nullable(t.String()),
     deletedAt: Nullable(Timestamp),
     createdAt: Timestamp,
     updatedAt: Timestamp,
@@ -512,6 +514,7 @@ const Transfer = t.Object(
     settlementCallId: Nullable(t.String()),
     x402SettlementCallId: Nullable(t.String()),
     x402BlockchainHash: Nullable(t.String()),
+    x402PaymentId: Nullable(t.String()),
     x402LeaseExpiresAt: Nullable(Timestamp),
     x402SettledAt: Nullable(Timestamp),
     x402Offer: t.Boolean(),
@@ -824,6 +827,43 @@ const x402SettleResult = t.Object(
   { ...named("x402SettleResult"), additionalProperties: true },
 );
 
+const x402DiscoveryQuality = t.Object({
+  l24HoursTotalCalls: Int,
+  l24HoursUniquePayers: Int,
+  l7DaysTotalCalls: Int,
+  l7DaysUniquePayers: Int,
+  l30DaysTotalCalls: Int,
+  l30DaysUniquePayers: Int,
+  l30DaysReturningPayers: Int,
+  l30DaysVolumeUsd: t.String(),
+  listedAt: Timestamp,
+  lastCalledAt: Timestamp,
+});
+
+const x402DiscoveryResource = t.Object({
+  resource: t.String(),
+  type: t.Literal("http"),
+  x402Version: t.Literal(2),
+  description: t.Optional(t.String()),
+  serviceName: t.Optional(t.String()),
+  tags: t.Optional(t.Array(t.String())),
+  iconUrl: t.Optional(t.String()),
+  accepts: t.Array(t.Unknown()),
+  extensions: Json,
+  lastUpdated: Timestamp,
+  quality: x402DiscoveryQuality,
+});
+
+const x402DiscoveryResources = t.Object({
+  x402Version: t.Literal(2),
+  items: t.Array(x402DiscoveryResource),
+  pagination: t.Object({
+    limit: Int,
+    offset: Int,
+    total: Int,
+  }),
+});
+
 const Checkout = t.Object(
   {
     paymentLink: t.Object({
@@ -880,8 +920,36 @@ const Checkout = t.Object(
         ),
       }),
     ),
+    nearIntents: t.Boolean(),
   },
   named("Checkout"),
+);
+
+const IntentsToken = t.Object(
+  {
+    assetId: t.String(),
+    symbol: t.String(),
+    decimals: Int,
+    price: Nullable(t.Number()),
+    icon: Nullable(t.String()),
+    chain: t.Object({
+      id: t.String(),
+      name: t.String(),
+      icon: Nullable(t.String()),
+    }),
+  },
+  named("IntentsToken"),
+);
+
+const IntentsDeposit = t.Object(
+  {
+    transferId: Uuid,
+    depositAddress: t.String(),
+    amountIn: Digits,
+    amountInFormatted: t.String(),
+    deadline: Timestamp,
+  },
+  named("IntentsDeposit"),
 );
 
 const CheckoutTransfer = t.Object(
@@ -894,6 +962,14 @@ const CheckoutTransfer = t.Object(
     refundBlockchainHash: Nullable(t.String()),
     expiresAt: Timestamp,
     updatedAt: Timestamp,
+    intents: Nullable(
+      t.Object({
+        depositAddress: t.String(),
+        amountInFormatted: t.String(),
+        deadline: Timestamp,
+        status: t.String(),
+      }),
+    ),
   },
   named("CheckoutTransfer"),
 );
@@ -962,6 +1038,10 @@ export const models = new Elysia({ name: "Models" }).model({
   x402PaymentRequirements,
   x402VerifyResult,
   x402SettleResult,
+  x402DiscoveryResources,
   Checkout,
   CheckoutTransfer,
+  IntentsToken,
+  IntentsTokenList: List("IntentsTokenList", IntentsToken),
+  IntentsDeposit,
 });

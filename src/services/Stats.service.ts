@@ -120,12 +120,13 @@ export class StatsService {
           address: string;
           chain_id: string;
           caip2_id: string;
+          chain_icon: string | null;
           volume: string;
           value: string;
         }>(
           sql`
             select tok.id, tok.symbol, tok.name, tok.icon, tok.decimals, tok.address, tok.chain_id,
-              c.caip2_id,
+              c.caip2_id, c.icon as chain_icon,
               count(*)::text as volume,
               coalesce(sum(q.target_usd_amount), 0)::text as value
             from kite_transfer t
@@ -133,7 +134,7 @@ export class StatsService {
             join kite_token tok on tok.id = q.source_token_id
             join kite_chain c on c.id = tok.chain_id
             where ${settledIn(from, to)}
-            group by tok.id, c.caip2_id
+            group by tok.id, c.caip2_id, c.icon
             order by ${
               rank === "value" ? sql`sum(q.target_usd_amount)` : sql`count(*)`
             } desc, tok.symbol asc
@@ -176,7 +177,7 @@ export class StatsService {
         address: row.address,
         chainId: row.chain_id,
         chainName: chains.get(row.caip2_id)?.name ?? null,
-        chainIcon: chains.get(row.caip2_id)?.icon ?? null,
+        chainIcon: row.chain_icon ?? chains.get(row.caip2_id)?.icon ?? null,
         volume: Number(row.volume),
         value: row.value,
       })),

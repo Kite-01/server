@@ -394,6 +394,31 @@ describe("x402 fees and toggles", () => {
       ).toBe(403);
     });
 
+    it("serves the chain icon set by the root key over the registry's", async () => {
+      const root = client(rootCredentials());
+      const iconOf = async () => {
+        const chains = await root.get("/api/chains");
+        return chains.json.data.find(
+          (row: { id: string }) => row.id === chain.chain.id,
+        ).icon;
+      };
+
+      const registry = await iconOf();
+      expect(registry).toMatch(/^https:/);
+
+      const icon = "https://example.com/base.png";
+      const res = await root.patch(`/api/chains/${chain.chain.id}`, { icon });
+      expect(res.json.icon).toBe(icon);
+      expect(await iconOf()).toBe(icon);
+
+      await root.patch(`/api/chains/${chain.chain.id}`, { icon: null });
+      expect(await iconOf()).toBe(registry);
+      expect(
+        (await root.patch(`/api/chains/${chain.chain.id}`, { icon: "ftp://x" }))
+          .status,
+      ).toBe(422);
+    });
+
     it("refuses to allow a chain that doesn't exist", async () => {
       const res = await client(rootCredentials()).put(
         `/api/apps/${appId}/x402/chains/${crypto.randomUUID()}`,
