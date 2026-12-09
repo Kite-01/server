@@ -13,7 +13,6 @@ const main = async () => {
   const port = env.KITE_PORT;
   let stopServer: (() => void) | undefined;
 
-  // above the 15s x402 settle budget; Bun's default would cut requests at 10s
   app.listen({ port, idleTimeout: 30 }, (server) => {
     stopServer = () => server.stop();
   });

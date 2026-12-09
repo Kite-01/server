@@ -32,7 +32,6 @@ const DisplaySignificantDigits = 6;
 
 type FxPrice = { answer: bigint; decimals: number };
 
-// what a caller opening quotes on several chains at once already loaded
 type Preloaded = {
   chain: NonNullable<Awaited<ReturnType<ChainService["getChainById"]>>>;
   fxPrice: FxPrice;
@@ -325,7 +324,6 @@ export class QuoteService {
       ? { answer: 1n, decimals: 0 }
       : new PriceFeedService().getPrice(currency, "USD");
 
-  // an x402 offer on one chain; the caller checked the link and x402 access
   createX402OfferQuote = (
     appId: string,
     link: { id: string; currency: string; amount: string },
