@@ -519,18 +519,28 @@ describe("x402Service", () => {
       ).rejects.toBeInstanceOf(NotFoundError);
     });
 
-    it("accepts a resubmitted payment that already holds the reservation", async () => {
-      const row = await open();
-      const requirements = requirementsFor(row);
-      await db
+    const PAYMENT_ID = "pay_1234567890123456";
+    const reserve = (
+      id: string,
+      status: TransferStatus,
+      settledAt: Date | null = null,
+    ) =>
+      db
         .update(transfer)
         .set({
-          status: TransferStatus.x402Settled,
+          status,
           x402Payer: PAYER,
           x402AuthorizationNonce: NONCE,
           x402AuthorizationHash: keccak256(SIGNATURE),
+          x402PaymentId: PAYMENT_ID,
+          x402SettledAt: settledAt,
         })
-        .where(eq(transfer.id, row.id));
+        .where(eq(transfer.id, id));
+
+    it("accepts a resubmitted payment that is still settling", async () => {
+      const row = await open();
+      const requirements = requirementsFor(row);
+      await reserve(row.id, TransferStatus.AwaitingDeposit);
 
       const result = await service.verify(
         appId,
@@ -540,6 +550,52 @@ describe("x402Service", () => {
 
       expect(result).toEqual({ isValid: true, payer: PAYER });
       expect(facilitator.verify).not.toHaveBeenCalled();
+    });
+
+    it("refuses a payment that already settled", async () => {
+      const row = await open();
+      const requirements = requirementsFor(row);
+      await reserve(row.id, TransferStatus.x402Settled, new Date());
+
+      await expect(
+        service.verify(
+          appId,
+          payloadFor(requirements) as never,
+          requirements as never,
+        ),
+      ).rejects.toThrow("This payment has already been used");
+    });
+
+    it("accepts a settled payment resent with its payment id soon after", async () => {
+      const row = await open();
+      const requirements = requirementsFor(row);
+      await reserve(row.id, TransferStatus.x402Settled, new Date());
+
+      const result = await service.verify(
+        appId,
+        payloadFor(requirements, { paymentId: PAYMENT_ID }) as never,
+        requirements as never,
+      );
+
+      expect(result).toEqual({ isValid: true, payer: PAYER });
+    });
+
+    it("refuses a settled payment resent after the retry window", async () => {
+      const row = await open();
+      const requirements = requirementsFor(row);
+      await reserve(
+        row.id,
+        TransferStatus.x402Settled,
+        new Date(Date.now() - 6 * 60_000),
+      );
+
+      await expect(
+        service.verify(
+          appId,
+          payloadFor(requirements, { paymentId: PAYMENT_ID }) as never,
+          requirements as never,
+        ),
+      ).rejects.toThrow("This payment has already been used");
     });
 
     it("rejects another authorisation once the transfer is reserved", async () => {

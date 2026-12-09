@@ -24,6 +24,7 @@ import {
   x402_SettlementReserveSeconds,
   x402_MinTimeoutSeconds,
   x402_SettlementLeaseSeconds,
+  x402_RetryWindowMs,
   x402_SettleRequestBudgetMs,
   x402_SettlementFollowUpMs,
   x402_StellarMaxFeeStroops,
@@ -1490,6 +1491,19 @@ export class x402Service {
     );
 
     if (ctx.payment.matchesReservation) {
+      const transfer_ = ctx.payment.transfer;
+      const paymentId = extractPaymentIdentifier(paymentPayload);
+      const retry =
+        transfer_.status === TransferStatus.AwaitingDeposit ||
+        (!!paymentId &&
+          paymentId === transfer_.x402PaymentId &&
+          !!transfer_.x402SettledAt &&
+          Date.now() - transfer_.x402SettledAt.getTime() < x402_RetryWindowMs);
+
+      if (!retry) {
+        throw new PreconditionError("This payment has already been used");
+      }
+
       return { isValid: true, payer: ctx.payment.payer };
     }
 
