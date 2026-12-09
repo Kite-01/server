@@ -38,6 +38,8 @@ type QuoteBase = {
   meta?: Record<string, unknown>;
   channel?: QuoteChannel;
   ttlSeconds?: number;
+  // what actually arrives for a payment worth the target, when less does
+  delivered?: (target: bigint, usdAmount: string) => Promise<bigint>;
 };
 
 export class QuoteService {
@@ -374,6 +376,19 @@ export class QuoteService {
       targetAmount = settlement.amount;
     }
 
+    let targetUsdAmount = formatUnits(usdTokenAmount, chainUsdToken.decimals);
+
+    if (input.delivered) {
+      const delivered = await input.delivered(targetAmount, targetUsdAmount);
+      if (delivered < targetAmount) {
+        targetUsdAmount = formatUnits(
+          (usdTokenAmount * delivered) / targetAmount,
+          chainUsdToken.decimals,
+        );
+        targetAmount = delivered;
+      }
+    }
+
     if (targetAmount <= 0n)
       throw new AppError("Destination amount cannot be zero");
 
@@ -413,7 +428,6 @@ export class QuoteService {
       );
     }
 
-    const targetUsdAmount = formatUnits(usdTokenAmount, chainUsdToken.decimals);
     const sourceUsdAmount = targetUsdAmount;
 
     const customer = await this.resolveCustomer(appId, input.customerId);

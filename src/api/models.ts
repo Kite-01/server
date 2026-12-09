@@ -62,6 +62,7 @@ const App = t.Object(
     payoutChainId: Nullable(Uuid),
     payoutAddress: Nullable(t.String()),
     nearIntentsChainId: Nullable(Uuid),
+    nearIntentsAppPaysFee: t.Boolean(),
     deletedAt: Nullable(Timestamp),
     createdAt: Timestamp,
     updatedAt: Timestamp,
@@ -956,6 +957,7 @@ const CheckoutTransfer = t.Object(
   {
     id: Uuid,
     status: t.Enum(TransferStatus),
+    chainId: Uuid,
     payinAddress: ChainAddress,
     x402BlockchainHash: Nullable(t.String()),
     settlementBlockchainHash: Nullable(t.String()),

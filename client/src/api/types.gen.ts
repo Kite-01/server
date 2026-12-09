@@ -16,6 +16,7 @@ export type App = {
   payoutChainId: string | null;
   payoutAddress: string | null;
   nearIntentsChainId: string | null;
+  nearIntentsAppPaysFee: boolean;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -1256,6 +1257,7 @@ export type Checkout = {
 export type CheckoutTransfer = {
   id: string;
   status: 'Created' | 'AwaitingDeposit' | 'DepositReceived' | 'Processing' | 'x402Settled' | 'Cancelled' | 'Refunded' | 'Failed' | 'Settled';
+  chainId: string;
   payinAddress: string;
   x402BlockchainHash: string | null;
   settlementBlockchainHash: string | null;
@@ -1355,6 +1357,7 @@ export type AppsUpdateData = {
     payoutChainId?: string | null;
     payoutAddress?: string | null;
     nearIntentsChainId?: string | null;
+    nearIntentsAppPaysFee?: boolean;
   };
   path?: never;
   query?: never;
@@ -1409,6 +1412,27 @@ export type AppsListChainsResponses = {
 };
 
 export type AppsListChainsResponse = AppsListChainsResponses[keyof AppsListChainsResponses];
+
+export type AppsIntentsChainsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/apps/intents/chains';
+};
+
+export type AppsIntentsChainsResponses = {
+  /**
+   * Response for status 200
+   */
+  200: {
+    data: Array<{
+      chainId: string;
+      reason: string | null;
+    }>;
+  };
+};
+
+export type AppsIntentsChainsResponse = AppsIntentsChainsResponses[keyof AppsIntentsChainsResponses];
 
 export type AppsRemoveChainData = {
   body?: never;
