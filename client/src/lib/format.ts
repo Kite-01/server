@@ -108,6 +108,14 @@ export const txUrl = (explorer: string, hash: string) => {
   return `${explorer}/${/nearblocks\.io/.test(explorer) ? "txns" : "tx"}/${hash}`;
 };
 
+export const addressUrl = (explorer: string, address: string) => {
+  const [base, query] = explorer.split("?");
+  if (/gnoscan\.io/.test(base)) {
+    return `${base}/accounts/${address}${query ? `?${query}` : ""}`;
+  }
+  return `${explorer}/${/stellar\.expert/.test(explorer) ? "account" : "address"}/${address}`;
+};
+
 export const NearNativeToken = "near";
 
 // the zero address on EVM chains

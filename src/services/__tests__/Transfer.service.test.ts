@@ -1282,10 +1282,22 @@ describe("TransferService", () => {
         status: TransferStatus.Refunded,
         refundBlockchainHash: tx,
       });
-      const descriptions = (await timeline()).map((t) => t.description);
-      expect(descriptions).toContain(`Refunded 1 USDC to ${REFUND_TO}`);
-      expect(descriptions).toContain(
-        `Refund to ${REFUND_TO} could not be delivered`,
+      const entries = await timeline();
+      expect(entries).toContainEqual(
+        expect.objectContaining({
+          description: "Refunded 1 USDC",
+          refs: [
+            expect.objectContaining({ kind: "tx", value: tx }),
+            expect.objectContaining({
+              kind: "address",
+              value: REFUND_TO,
+              label: "Refund address",
+            }),
+          ],
+        }),
+      );
+      expect(entries.map((t) => t.description)).toContain(
+        "The refund could not be delivered",
       );
     });
 
@@ -1450,6 +1462,23 @@ describe("TransferService", () => {
         b.id,
         a.id,
       ]);
+    });
+
+    it("lists a paid x402 offer by when it was paid", async () => {
+      const offer = await open();
+      const later = await open();
+      await db
+        .update(transfer)
+        .set({
+          x402Offer: true,
+          x402AuthorizationNonce: "0x01",
+          x402SettledAt: new Date(Date.now() + 60_000),
+        })
+        .where(eq(transfer.id, offer.id));
+
+      expect(
+        (await service.getTransfers({ appId })).data.map((t) => t.id),
+      ).toEqual([offer.id, later.id]);
     });
 
     it("includes the owning app and searches by id, address, reference and customer", async () => {

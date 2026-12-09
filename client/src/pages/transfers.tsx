@@ -2,6 +2,7 @@ import {
   IconArrowBackUp,
   IconArrowsExchange,
   IconCoins,
+  IconArrowUpRight,
   IconExternalLink,
   IconInfoCircle,
   IconPlus,
@@ -20,8 +21,14 @@ import {
   transfersRetryPayoutMutation,
 } from "@/api/@tanstack/react-query.gen";
 import { transfersRecoverBalance } from "@/api/sdk.gen";
-import type { Payout, SupportedChain, TransferListItem } from "@/api/types.gen";
+import type {
+  Payout,
+  SupportedChain,
+  TransferListItem,
+  TransferTimelineEntry,
+} from "@/api/types.gen";
 import { CopyButton } from "@/components/copy-button";
+import SmartImage from "@/components/smart-image";
 import { DataTable } from "@/components/data-table";
 import { Field } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
@@ -37,6 +44,7 @@ import {
   shortAddress,
   shortId,
   txUrl,
+  addressUrl,
 } from "@/lib/format";
 import { useAppHeaders, useMutate } from "@/lib/queries";
 import { ChainName, useSupportedChains } from "./chains";
@@ -127,6 +135,46 @@ export const NewTransferDialog = ({
         </div>
       </form>
     </Dialog>
+  );
+};
+
+const Ref = ({
+  item,
+  supported,
+}: {
+  item: TransferTimelineEntry["refs"][number];
+  supported?: SupportedChain[];
+}) => {
+  const chain = supported?.find((c) => c.caip2Id === item.caip2Id);
+  const explorer = chain?.blockExplorer?.url;
+  const intents = item.kind === "intents";
+  const href = intents
+    ? `https://explorer.near-intents.org/?search=${item.value}`
+    : explorer &&
+      (item.kind === "tx" ? txUrl : addressUrl)(explorer, item.value);
+  const label = item.label ?? (item.kind === "tx" ? "Transaction" : "Address");
+
+  return (
+    <span className="inline-flex items-center rounded-full border border-line bg-surface text-xs">
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        className="flex items-center gap-1.5 py-1 pl-1 pr-1.5 hover:text-ink"
+      >
+        <SmartImage
+          url={intents ? "/images/near-intents.png" : chain?.icon}
+          className="size-4"
+        />
+        <span className="text-muted">{label}</span>
+        <span className="font-mono">{shortAddress(item.value)}</span>
+        {href && <IconArrowUpRight className="size-3.5 text-muted" />}
+      </a>
+      <CopyButton
+        className="size-max border-l border-line rounded-none pl-1.5 pr-2 text-muted"
+        value={item.value}
+      />
+    </span>
   );
 };
 
@@ -411,6 +459,17 @@ const Detail = ({
               <li key={entry.id} className="relative text-sm space-y-1">
                 <span className="absolute -left-5.25 top-1.5 size-2 rounded-full bg-ink" />
                 <p className="wrap-anywhere">{entry.description}</p>
+                {entry.refs.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {entry.refs.map((item) => (
+                      <Ref
+                        key={item.kind + item.value}
+                        item={item}
+                        supported={supportedChains}
+                      />
+                    ))}
+                  </div>
+                )}
                 <p className="text-xs text-muted">
                   {formatDateTime(entry.createdAt)}
                 </p>

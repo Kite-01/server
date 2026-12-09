@@ -508,6 +508,12 @@ export type TransferTimelineEntry = {
   transferId: string;
   eventId: string | null;
   description: string;
+  refs: Array<{
+    kind: 'tx' | 'address' | 'intents';
+    value: string;
+    caip2Id?: string;
+    label?: string;
+  }>;
   createdAt: string;
 };
 

@@ -10,6 +10,7 @@ import {
   app,
   payout,
 } from "../db/schema";
+import type { TimelineRef } from "../db/schema/transferTimeline";
 import {
   AppError,
   NotFoundError,
@@ -500,6 +501,7 @@ export class TransferService {
     extra?: {
       settlementBlockchainHash?: string;
       refundBlockchainHash?: string;
+      refs?: TimelineRef[];
     },
     executor: DatabaseOrTransaction = db,
   ) => {
@@ -544,6 +546,7 @@ export class TransferService {
         await transaction.insert(transferTimeline).values({
           transferId,
           description,
+          refs: extra?.refs,
         });
 
         await Scheduler.enqueueUntrack(
@@ -585,10 +588,22 @@ export class TransferService {
         })
         .returning({ id: event.id });
 
+      const caip2Id = transfer_!.quote.chain.caip2Id;
+      const hash =
+        currentStatus === TransferStatus.Settled
+          ? extra?.settlementBlockchainHash
+          : currentStatus === TransferStatus.Refunded
+            ? extra?.refundBlockchainHash
+            : undefined;
+
       await transaction.insert(transferTimeline).values({
         eventId: createdEvent.id,
         transferId,
         description,
+        refs: [
+          ...(hash ? [{ kind: "tx" as const, caip2Id, value: hash }] : []),
+          ...(extra?.refs ?? []),
+        ],
       });
 
       await Scheduler.enqueueEvent(
@@ -1042,7 +1057,21 @@ export class TransferService {
       await tx.insert(transferTimeline).values({
         transferId: row.id,
         eventId: createdEvent.id,
-        description: `The overpayment of ${formatUnits(amount, decimals)} ${symbol} couldn't be returned to ${to}; recover it from the pay-in address`,
+        description: `The overpayment of ${formatUnits(amount, decimals)} ${symbol} couldn't be returned; recover it from the pay-in address`,
+        refs: [
+          {
+            kind: "address",
+            caip2Id: ctx.caip2Id,
+            value: to,
+            label: "Refund address",
+          },
+          {
+            kind: "address",
+            caip2Id: ctx.caip2Id,
+            value: row.payinAddress,
+            label: "Pay-in address",
+          },
+        ],
       });
 
       await Scheduler.enqueueEvent(
@@ -2341,7 +2370,7 @@ export class TransferService {
       if (plan.note) {
         await transaction
           .insert(transferTimeline)
-          .values({ transferId: created.id, description: plan.note });
+          .values({ transferId: created.id, ...plan.note });
       }
 
       if (plan.leg && plan.payout) {
@@ -2401,7 +2430,10 @@ export class TransferService {
     });
 
     const source = quote_.chain.caip2Id;
-    const local = (reason: SettlementReason, note?: string) => {
+    const local = (
+      reason: SettlementReason,
+      note?: { description: string; refs: TimelineRef[] },
+    ) => {
       return {
         recipient: appAddress,
         settlement: Settlement.Local,
@@ -2430,10 +2462,17 @@ export class TransferService {
     const name = getChain(source).name;
     const reason = noPayoutReason(source, quote_.targetToken.address);
     if (reason) {
-      return local(
-        reason,
-        `Kite can't pay out from ${name}, so it settles to ${appAddress}`,
-      );
+      return local(reason, {
+        description: `Kite can't pay out from ${name}, so it settles locally`,
+        refs: [
+          {
+            kind: "address",
+            caip2Id: source,
+            value: appAddress,
+            label: "Settles to",
+          },
+        ],
+      });
     }
 
     const destination = {
@@ -2450,7 +2489,17 @@ export class TransferService {
         chainId: row.payoutChainId,
         address: row.payoutAddress,
       },
-      note: `Pays out to ${row.payoutAddress} on ${getChain(destination.caip2Id).name} through CCTP`,
+      note: {
+        description: `Pays out on ${getChain(destination.caip2Id).name} through CCTP`,
+        refs: [
+          {
+            kind: "address" as const,
+            caip2Id: destination.caip2Id,
+            value: row.payoutAddress,
+            label: "Recipient",
+          },
+        ],
+      },
     };
   };
 
@@ -3065,8 +3114,8 @@ export class TransferService {
 
           const undelivered = item.amountRefunded === 0n && balance > 0n;
           const description = undelivered
-            ? `Refund to ${item.refundAddress} could not be delivered`
-            : `Refunded ${amount} ${symbol} to ${item.refundAddress}`;
+            ? "The refund could not be delivered"
+            : `Refunded ${amount} ${symbol}`;
 
           await db.transaction(async (tx) => {
             await this.transitionTransferStatus(
@@ -3074,7 +3123,17 @@ export class TransferService {
               transfer_.status,
               TransferStatus.Refunded,
               description,
-              { refundBlockchainHash: item.blockchainHash },
+              {
+                refundBlockchainHash: item.blockchainHash,
+                refs: [
+                  {
+                    kind: "address",
+                    caip2Id: chain.caip2Id,
+                    value: item.refundAddress,
+                    label: "Refund address",
+                  },
+                ],
+              },
               tx,
             );
 
@@ -3286,7 +3345,12 @@ export class TransferService {
       async (limit, offset) => {
         const rows = await db.query.transfer.findMany({
           where,
-          orderBy: desc(transfer.createdAt),
+          orderBy: (t) => [
+            desc(
+              sql`case when ${t.x402Offer} then coalesce(${t.x402SettledAt}, ${t.updatedAt}) else ${t.createdAt} end`,
+            ),
+            desc(t.id),
+          ],
           limit,
           offset,
           columns: {
