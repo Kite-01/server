@@ -519,6 +519,50 @@ describe("x402Service", () => {
       ).rejects.toBeInstanceOf(NotFoundError);
     });
 
+    it("accepts a resubmitted payment that already holds the reservation", async () => {
+      const row = await open();
+      const requirements = requirementsFor(row);
+      await db
+        .update(transfer)
+        .set({
+          status: TransferStatus.x402Settled,
+          x402Payer: PAYER,
+          x402AuthorizationNonce: NONCE,
+          x402AuthorizationHash: keccak256(SIGNATURE),
+        })
+        .where(eq(transfer.id, row.id));
+
+      const result = await service.verify(
+        appId,
+        payloadFor(requirements) as never,
+        requirements as never,
+      );
+
+      expect(result).toEqual({ isValid: true, payer: PAYER });
+      expect(facilitator.verify).not.toHaveBeenCalled();
+    });
+
+    it("rejects another authorisation once the transfer is reserved", async () => {
+      const row = await open();
+      const requirements = requirementsFor(row);
+      await db
+        .update(transfer)
+        .set({
+          x402Payer: PAYER,
+          x402AuthorizationNonce: `0x${"ab".repeat(32)}`,
+          x402AuthorizationHash: keccak256(SIGNATURE),
+        })
+        .where(eq(transfer.id, row.id));
+
+      await expect(
+        service.verify(
+          appId,
+          payloadFor(requirements) as never,
+          requirements as never,
+        ),
+      ).rejects.toThrow("Transfer already has a reserved x402 authorization");
+    });
+
     it("rejects malformed payloads", async () => {
       const row = await open();
       const requirements = requirementsFor(row);
