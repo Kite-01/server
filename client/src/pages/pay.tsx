@@ -1176,10 +1176,9 @@ const StatusStep = ({
     new Date(data.expiresAt).getTime() <= now;
   const hash =
     data?.settlementBlockchainHash ?? data?.x402BlockchainHash ?? txHash;
+  const on = checkout.chains.find((item) => item.id === data?.chainId) ?? chain;
   const explorer =
-    chain?.blockExplorer && hash
-      ? txUrl(chain.blockExplorer.url, hash)
-      : undefined;
+    on?.blockExplorer && hash ? txUrl(on.blockExplorer.url, hash) : undefined;
 
   const view = statusView(data, expired, checkout.app.name, paid);
   const canRestart =
@@ -2382,20 +2381,26 @@ const PayFlow = () => {
           />
 
           <Rows className="mt-6">
-            <Row label="Pay with" onClick={() => go({ kind: "intentsToken" })}>
-              <TokenIcon token={picked} className="size-6" />
-              {picked.symbol}
-            </Row>
             <Row label="Network">
               <ChainLabel chain={picked.chain} />
             </Row>
-            <Row label={`Pay ${app.name}`}>
-              {formatMoney(
-                checkout.data.paymentLink.amount,
-                checkout.data.paymentLink.currency,
-              )}
+            <Row label="Pay with" onClick={() => go({ kind: "intentsToken" })}>
+              <TokenIcon token={picked} className="size-5 text-[10px]" />
+              {picked.symbol}
             </Row>
           </Rows>
+
+          <div className="flex items-start justify-between gap-4 py-5">
+            <span className="pt-1.5 text-sm font-medium">{`Pay ${app.name}`}</span>
+            <div className="min-w-0 text-right">
+              <p className="font-display text-[28px] leading-tight font-semibold tracking-tight tabular-nums">
+                {formatMoney(
+                  checkout.data.paymentLink.amount,
+                  checkout.data.paymentLink.currency,
+                )}
+              </p>
+            </div>
+          </div>
 
           <div className="mt-6">
             <Field

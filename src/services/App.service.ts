@@ -33,6 +33,7 @@ type PayoutInput = {
 
 type IntentsInput = {
   nearIntentsChainId?: string | null;
+  nearIntentsAppPaysFee?: boolean;
 };
 
 type AppRow = typeof app.$inferSelect & {

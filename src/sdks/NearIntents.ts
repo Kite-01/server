@@ -24,7 +24,7 @@ export type NearIntentsToken = {
 
 export type NearIntentsQuoteRequest = {
   dry: boolean;
-  swapType: "EXACT_OUTPUT";
+  swapType: "EXACT_INPUT" | "EXACT_OUTPUT";
   slippageTolerance: number;
   originAsset: string;
   depositType: "ORIGIN_CHAIN";
@@ -47,6 +47,7 @@ export type NearIntentsQuote = {
     amountInFormatted: string;
     minAmountIn: string;
     amountOut: string;
+    minAmountOut?: string;
     deadline?: string;
   };
 };
@@ -62,6 +63,8 @@ export type NearIntentsStatus = {
     | "FAILED";
   swapDetails?: {
     refundReason?: string;
+    originChainTxHashes?: { hash: string }[];
+    destinationChainTxHashes?: { hash: string }[];
   };
 };
 
