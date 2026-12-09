@@ -11,6 +11,7 @@ import {
   transfer,
   transferTimeline,
 } from "../db/schema";
+import type { TimelineRef } from "../db/schema/transferTimeline";
 import { Blockchains } from "../sdks/NearIntentsChains";
 import { AppError, NotFoundError, PreconditionError } from "../shared/errors";
 import { FinalIntentsStatuses, NearIntents } from "../sdks/NearIntents";
@@ -237,6 +238,13 @@ export class IntentsService {
     await db.insert(transferTimeline).values({
       transferId: transfer.id,
       description: `NEAR Intents swap opened: the payer sends ${swap.amountInFormatted} ${origin.symbol} on ${Blockchains[origin.blockchain]?.name ?? origin.blockchain}`,
+      refs: [
+        {
+          kind: "intents",
+          value: swap.depositAddress,
+          label: "Deposit address",
+        },
+      ],
     });
 
     await Scheduler.enqueueIntentsStatus(transfer.id);
@@ -273,8 +281,22 @@ export class IntentsService {
         INCOMPLETE_DEPOSIT:
           "NEAR Intents received less than quoted; waiting for the rest or a refund",
         PROCESSING: "NEAR Intents is swapping and delivering",
-        SUCCESS: `NEAR Intents delivered to the transfer${swapDetails?.destinationChainTxHashes?.[0] ? ` (${swapDetails.destinationChainTxHashes[0].hash})` : ""}`,
+        SUCCESS: "NEAR Intents delivered to the transfer",
       }[status as string];
+      const delivered = swapDetails?.destinationChainTxHashes?.[0]?.hash;
+      const refs: TimelineRef[] = [];
+      if (status === "SUCCESS" && delivered) {
+        const row = await db.query.transfer.findFirst({
+          where: eq(transfer.id, transferId),
+          columns: {},
+          with: { quote: { columns: {}, with: { chain: true } } },
+        });
+        refs.push({
+          kind: "tx",
+          caip2Id: row!.quote.chain.caip2Id,
+          value: delivered,
+        });
+      }
 
       await db.transaction(async (tx) => {
         await tx
@@ -284,7 +306,7 @@ export class IntentsService {
         if (step) {
           await tx
             .insert(transferTimeline)
-            .values({ transferId, description: step });
+            .values({ transferId, description: step, refs });
         }
       });
     }

@@ -1,0 +1,1 @@
+ALTER TABLE "kite_transfer_timeline" ADD COLUMN "refs" jsonb DEFAULT '[]'::jsonb NOT NULL;

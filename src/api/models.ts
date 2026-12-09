@@ -552,6 +552,18 @@ const TransferTimelineEntry = t.Object(
     transferId: Uuid,
     eventId: Nullable(Uuid),
     description: t.String(),
+    refs: t.Array(
+      t.Object({
+        kind: t.Union([
+          t.Literal("tx"),
+          t.Literal("address"),
+          t.Literal("intents"),
+        ]),
+        value: t.String(),
+        caip2Id: t.Optional(t.String()),
+        label: t.Optional(t.String()),
+      }),
+    ),
     createdAt: Timestamp,
   },
   named("TransferTimelineEntry"),

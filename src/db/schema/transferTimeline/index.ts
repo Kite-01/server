@@ -1,7 +1,22 @@
-import { pgTable, uuid, text, timestamp, index } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  uuid,
+  text,
+  timestamp,
+  index,
+  jsonb,
+} from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { transfer } from "../transfer";
 import { event } from "../event";
+
+// what an entry points to; clients build the link
+export type TimelineRef = {
+  kind: "tx" | "address" | "intents";
+  value: string;
+  caip2Id?: string;
+  label?: string;
+};
 
 export const transferTimeline = pgTable(
   "kite_transfer_timeline",
@@ -14,6 +29,7 @@ export const transferTimeline = pgTable(
       onDelete: "restrict",
     }),
     description: text("description").notNull(),
+    refs: jsonb("refs").$type<TimelineRef[]>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

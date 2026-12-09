@@ -1,6 +1,7 @@
 import { encodeFunctionData, keccak256, parseAbi, type Hex } from "viem";
 import { db, dbWithTransaction, type DatabaseOrTransaction } from "../db";
 import { event, payout, transfer, transferTimeline } from "../db/schema";
+import type { TimelineRef } from "../db/schema/transferTimeline";
 import { ChainType, PayoutStatus, WebhookCategory } from "../shared/constants";
 import { getOnchainActor, getStellarActor } from "../shared/onchainActor";
 import { NotFoundError, PreconditionError } from "../shared/errors";
@@ -99,6 +100,7 @@ export class PayoutService {
     to: PayoutStatus,
     set: Partial<typeof payout.$inferInsert>,
     description: string,
+    refs: (source: string) => TimelineRef[] = () => [],
   ) => {
     return db.transaction(async (tx) => {
       const [moved] = await tx
@@ -141,6 +143,7 @@ export class PayoutService {
         transferId,
         eventId: created?.id ?? null,
         description,
+        refs: refs(loaded.source),
       });
 
       if (created) {
@@ -172,6 +175,7 @@ export class PayoutService {
       PayoutStatus.Burned,
       { amount, burnHash },
       "Burned through CCTP; waiting for Circle's attestation",
+      (source) => [{ kind: "tx", caip2Id: source, value: burnHash }],
     );
 
     if (moved) {
@@ -192,7 +196,20 @@ export class PayoutService {
       [PayoutStatus.Pending],
       PayoutStatus.Fallback,
       { burnHash },
-      `The CCTP burn failed, so the payment settled to ${row?.settlementRecipient}`,
+      "The CCTP burn failed, so the payment settled on its own chain",
+      (source) => [
+        { kind: "tx", caip2Id: source, value: burnHash },
+        ...(row?.settlementRecipient
+          ? [
+              {
+                kind: "address" as const,
+                caip2Id: source,
+                value: row.settlementRecipient,
+                label: "Settled to",
+              },
+            ]
+          : []),
+      ],
     );
   };
 
@@ -279,7 +296,24 @@ export class PayoutService {
       [PayoutStatus.Attested],
       PayoutStatus.Delivered,
       { destinationHash, error: null },
-      `Paid out to ${row.recipient} on ${name}`,
+      `Paid out on ${name}`,
+      () => [
+        ...(destinationHash
+          ? [
+              {
+                kind: "tx" as const,
+                caip2Id: row.destinationChain.caip2Id,
+                value: destinationHash,
+              },
+            ]
+          : []),
+        {
+          kind: "address",
+          caip2Id: row.destinationChain.caip2Id,
+          value: row.recipient,
+          label: "Recipient",
+        },
+      ],
     );
   };
 

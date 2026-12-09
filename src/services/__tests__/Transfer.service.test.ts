@@ -1282,10 +1282,22 @@ describe("TransferService", () => {
         status: TransferStatus.Refunded,
         refundBlockchainHash: tx,
       });
-      const descriptions = (await timeline()).map((t) => t.description);
-      expect(descriptions).toContain(`Refunded 1 USDC to ${REFUND_TO}`);
-      expect(descriptions).toContain(
-        `Refund to ${REFUND_TO} could not be delivered`,
+      const entries = await timeline();
+      expect(entries).toContainEqual(
+        expect.objectContaining({
+          description: "Refunded 1 USDC",
+          refs: [
+            expect.objectContaining({ kind: "tx", value: tx }),
+            expect.objectContaining({
+              kind: "address",
+              value: REFUND_TO,
+              label: "Refund address",
+            }),
+          ],
+        }),
+      );
+      expect(entries.map((t) => t.description)).toContain(
+        "The refund could not be delivered",
       );
     });
 
