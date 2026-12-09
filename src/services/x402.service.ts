@@ -1486,7 +1486,12 @@ export class x402Service {
       appId,
       paymentPayload,
       paymentRequirements,
+      true,
     );
+
+    if (ctx.payment.matchesReservation) {
+      return { isValid: true, payer: ctx.payment.payer };
+    }
 
     const facilitator = await this.facilitatorFor(
       ctx.payment.transfer.quote.chain.caip2Id,
