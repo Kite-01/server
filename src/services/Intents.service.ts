@@ -90,26 +90,18 @@ export class IntentsService {
   };
 
   getTokens = async (appId: string) => {
-    const chainId = await this.requireChain(appId);
-    const chain = await new ChainService().getChainById(chainId);
+    await this.requireChain(appId);
     const options = await this.options();
-    const destination = await this.sdk.getAssetId(
-      chain!.caip2Id,
-      chain!.config!.settlementToken.address,
-      options,
-    );
 
     const icons = await db
       .select({ caip2Id: chainTable.caip2Id, icon: chainTable.icon })
       .from(chainTable)
       .where(and(isNotNull(chainTable.icon), isNull(chainTable.deletedAt)));
 
-    const tokens = await this.sdk.getTokensWithIcons(
+    return this.sdk.getTokensWithIcons(
       options,
       Object.fromEntries(icons.map((row) => [row.caip2Id, row.icon!])),
     );
-
-    return tokens.filter((token) => token.assetId !== destination);
   };
 
   open = async (
