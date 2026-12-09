@@ -8,7 +8,7 @@
     "check": "tsc --noEmit",
     "lint": "oxlint && prettier --check .",
     "format": "prettier --write .",
-    "build": "bun run check && bun install --cwd client --frozen-lockfile && bun run --cwd client build",
+    "build": "bun run coingecko && bun run check && bun install --cwd client --frozen-lockfile && bun run --cwd client build",
     "dev": "KITE_ENABLE_DASHBOARD=true bun --watch src/index.ts",
     "start": "bun src/index.ts",
     "db:generate": "bunx --bun drizzle-kit generate",

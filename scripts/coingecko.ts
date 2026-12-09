@@ -2,9 +2,9 @@ import { Blockchains } from "../src/sdks/NearIntentsChains";
 import { writeFile } from "node:fs/promises";
 
 const main = async () => {
-  const tokens = (await fetch("https://1click.chaindefuser.com/v0/tokens").then(
-    (response) => response.json(),
-  )) as Array<{
+  const tokens = (await fetch("https://1click.chaindefuser.com/v0/tokens", {
+    signal: AbortSignal.timeout(15_000),
+  }).then((response) => response.json())) as Array<{
     coingeckoId?: string | null;
   }>;
 
@@ -26,7 +26,7 @@ const main = async () => {
     });
 
     const url = `https://api.coingecko.com/api/v3/coins/markets?${params}`;
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) {
       throw new Error(`CoinGecko answered ${response.status}`);
     }
@@ -46,11 +46,14 @@ const main = async () => {
   const sorted = Object.fromEntries(Object.entries(images).sort());
 
   await writeFile(
-    "src/sdks/coingecko.json",
+    `${import.meta.dir}/../src/sdks/coingecko.json`,
     `${JSON.stringify(sorted, null, 2)}\n`,
   );
 
   console.log(`${Object.keys(sorted).length} of ${ids.length} logos`);
 };
 
-void main();
+// the build runs this, so a failure keeps the logos already committed
+main().catch((error) => {
+  console.warn(`Kept the existing logos: ${error}`);
+});

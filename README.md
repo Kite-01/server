@@ -17,19 +17,19 @@ This repository is the server: the API, the dashboard the business runs it from,
 
 ## Try it
 
-Open a payment link to pay as a person, or point your agent at it:
+Open a payment link to pay as a person, or point your agent at its x402 URL, the same link with `?channel=x402`:
 
-| Network | Price      | Link                                                                    |
-| ------- | ---------- | ----------------------------------------------------------------------- |
-| Testnet | 1 USD      | <https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd> |
-| Testnet | 1 GBP      | <https://testnet.usekite.tech/pay/6c103330-4adc-43a1-9335-084027a3f284> |
-| Mainnet | 1 USD      | <https://mainnet.usekite.tech/pay/a1b264be-d168-42a9-9a2e-d2b0b0aa0467> |
-| Mainnet | 10,000 NGN | <https://mainnet.usekite.tech/pay/b42601ba-9cb7-4b94-a2c0-4382526f6bc3> |
+| Network | Price      | Link                                                                    | For agents                                                                                 |
+| ------- | ---------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Testnet | 1 USD      | <https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd> | [x402](https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd?channel=x402) |
+| Testnet | 1 GBP      | <https://testnet.usekite.tech/pay/6c103330-4adc-43a1-9335-084027a3f284> | [x402](https://testnet.usekite.tech/pay/6c103330-4adc-43a1-9335-084027a3f284?channel=x402) |
+| Mainnet | 1 USD      | <https://mainnet.usekite.tech/pay/a1b264be-d168-42a9-9a2e-d2b0b0aa0467> | [x402](https://mainnet.usekite.tech/pay/a1b264be-d168-42a9-9a2e-d2b0b0aa0467?channel=x402) |
+| Mainnet | 10,000 NGN | <https://mainnet.usekite.tech/pay/b42601ba-9cb7-4b94-a2c0-4382526f6bc3> | [x402](https://mainnet.usekite.tech/pay/b42601ba-9cb7-4b94-a2c0-4382526f6bc3?channel=x402) |
 
-To see what an agent sees, request a link as JSON:
+To see what an agent sees:
 
 ```sh
-curl -i -H "Accept: application/json" https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd
+curl -i "https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd?channel=x402"
 ```
 
 It answers `402` with an x402 `accepts` list: one offer for each network the agent can pay on. An x402 client signs one and pays by repeating the request. Kite is its own facilitator: it verifies the signature and settles on-chain itself, paying the gas, so the agent only needs the token.
