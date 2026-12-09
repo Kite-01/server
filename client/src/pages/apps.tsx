@@ -153,21 +153,17 @@ const NearIntentsField = ({
       const off = delivers.data?.data.find(
         (row) => row.chainId === chain.id,
       )?.reason;
+      const recommended = chain.id === payoutChainId && !off;
       return [
         {
           ...option,
-          label:
-            chain.id === payoutChainId
-              ? `${option.label} (No payout leg)`
-              : option.label,
+          label: recommended ? `${option.label} (Recommended)` : option.label,
           disabled: !!off,
+          rank: recommended ? 0 : off ? 2 : 1,
         },
       ];
     })
-    .sort(
-      (a, b) =>
-        Number(b.value === payoutChainId) - Number(a.value === payoutChainId),
-    );
+    .sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label));
 
   const picked = delivers.data?.data.find(
     (row) => row.chainId === value,
