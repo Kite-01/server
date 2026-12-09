@@ -2370,7 +2370,7 @@ export class TransferService {
       if (plan.note) {
         await transaction
           .insert(transferTimeline)
-          .values({ transferId: created.id, description: plan.note });
+          .values({ transferId: created.id, ...plan.note });
       }
 
       if (plan.leg && plan.payout) {
@@ -2430,7 +2430,10 @@ export class TransferService {
     });
 
     const source = quote_.chain.caip2Id;
-    const local = (reason: SettlementReason, note?: string) => {
+    const local = (
+      reason: SettlementReason,
+      note?: { description: string; refs: TimelineRef[] },
+    ) => {
       return {
         recipient: appAddress,
         settlement: Settlement.Local,
@@ -2459,10 +2462,17 @@ export class TransferService {
     const name = getChain(source).name;
     const reason = noPayoutReason(source, quote_.targetToken.address);
     if (reason) {
-      return local(
-        reason,
-        `Kite can't pay out from ${name}, so it settles to ${appAddress}`,
-      );
+      return local(reason, {
+        description: `Kite can't pay out from ${name}, so it settles locally`,
+        refs: [
+          {
+            kind: "address",
+            caip2Id: source,
+            value: appAddress,
+            label: "Settles to",
+          },
+        ],
+      });
     }
 
     const destination = {
@@ -2479,7 +2489,17 @@ export class TransferService {
         chainId: row.payoutChainId,
         address: row.payoutAddress,
       },
-      note: `Pays out to ${row.payoutAddress} on ${getChain(destination.caip2Id).name} through CCTP`,
+      note: {
+        description: `Pays out on ${getChain(destination.caip2Id).name} through CCTP`,
+        refs: [
+          {
+            kind: "address" as const,
+            caip2Id: destination.caip2Id,
+            value: row.payoutAddress,
+            label: "Recipient",
+          },
+        ],
+      },
     };
   };
 

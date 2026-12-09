@@ -81,13 +81,11 @@ const payoutRow = async (transferId: string) => {
   return row;
 };
 
-const notes = async (transferId: string) =>
-  (
-    await db
-      .select()
-      .from(transferTimeline)
-      .where(eq(transferTimeline.transferId, transferId))
-  ).map((row) => row.description);
+const entries = (transferId: string) =>
+  db
+    .select()
+    .from(transferTimeline)
+    .where(eq(transferTimeline.transferId, transferId));
 
 describe("CCTP payouts", () => {
   let appId: string;
@@ -243,8 +241,18 @@ describe("CCTP payouts", () => {
         recipient: PAYOUT_STELLAR,
         destinationChainId: stellarId,
       });
-      expect(await notes(created.id)).toContain(
-        `Pays out to ${PAYOUT_STELLAR} on Stellar Testnet through CCTP`,
+      expect(await entries(created.id)).toContainEqual(
+        expect.objectContaining({
+          description: "Pays out on Stellar Testnet through CCTP",
+          refs: [
+            {
+              kind: "address",
+              caip2Id: "stellar:testnet",
+              value: PAYOUT_STELLAR,
+              label: "Recipient",
+            },
+          ],
+        }),
       );
     });
 
@@ -279,8 +287,14 @@ describe("CCTP payouts", () => {
         settlementReason: SettlementReason.NoCctpRoute,
       });
       expect(await payoutRow(created.id)).toBeUndefined();
-      expect(await notes(created.id)).toContain(
-        `Kite can't pay out from BNB Smart Chain Testnet, so it settles to ${SHOP_EVM}`,
+      expect(await entries(created.id)).toContainEqual(
+        expect.objectContaining({
+          description:
+            "Kite can't pay out from BNB Smart Chain Testnet, so it settles locally",
+          refs: [
+            expect.objectContaining({ value: SHOP_EVM, label: "Settles to" }),
+          ],
+        }),
       );
     });
 
