@@ -829,11 +829,13 @@ const Shell = ({
 
 const TokenRow = ({
   token,
+  subtitle = token.name,
   action,
   imported,
   onClick,
 }: {
   token: Token;
+  subtitle?: string;
   action?: ReactNode;
   imported?: boolean;
   onClick: () => void;
@@ -864,9 +866,7 @@ const TokenRow = ({
           </Tooltip>
         )}
       </span>
-      <span className="block truncate text-[11px] text-muted">
-        {token.name}
-      </span>
+      <span className="block truncate text-[11px] text-muted">{subtitle}</span>
     </span>
 
     {action ??
@@ -890,39 +890,42 @@ const Empty = ({ title, text }: { title: string; text: string }) => (
 
 const TokenStep = ({
   chains,
-  chain,
   imported,
   onBack,
-  onChain,
   onPick,
   onImport,
 }: {
   chains: CheckoutChain[];
-  chain: CheckoutChain;
-  imported: Token[];
+  imported: Record<string, Token[]>;
   onBack: () => void;
-  onChain: (chainId: string) => void;
-  onPick: (token: Token) => void;
-  onImport: (token: Token) => void;
+  onPick: (token: Token, chain: CheckoutChain) => void;
+  onImport: (token: Token, chain: CheckoutChain) => void;
 }) => {
   const [search, setSearch] = useState("");
+  const [chainId, setChainId] = useState(chains.length > 1 ? "" : chains[0].id);
+  const chain = chains.find((item) => item.id === chainId);
   const query = search.trim();
   const needle = query.toLowerCase();
   const address = isAddress(query, { strict: false }) ? query : null;
 
-  const matches = [...chain.tokens, ...imported].filter(
-    (token) =>
-      !needle ||
-      token.symbol.toLowerCase().includes(needle) ||
-      token.name.toLowerCase().includes(needle) ||
-      token.address.toLowerCase().startsWith(needle),
+  const matches = (chain ? [chain] : chains).flatMap((item) =>
+    [...item.tokens, ...(imported[item.id] ?? [])]
+      .filter(
+        (token) =>
+          !needle ||
+          token.symbol.toLowerCase().includes(needle) ||
+          token.name.toLowerCase().includes(needle) ||
+          token.address.toLowerCase().startsWith(needle) ||
+          (!chain && item.name.toLowerCase().includes(needle)),
+      )
+      .map((token) => ({ token, chain: item })),
   );
   const unknown = !!address && !matches.length;
 
   const lookup = useQuery({
-    queryKey: ["checkout-token", chain.id, address?.toLowerCase()],
+    queryKey: ["checkout-token", chain?.id, address?.toLowerCase()],
     queryFn: async (): Promise<Token> => {
-      const response = await fetch(`/api/tokens/${chain.id}/${address}`);
+      const response = await fetch(`/api/tokens/${chain!.id}/${address}`);
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(failure(body, "Token not found"));
 
@@ -936,7 +939,7 @@ const TokenStep = ({
         x402: false,
       };
     },
-    enabled: unknown,
+    enabled: unknown && !!chain,
     staleTime: Infinity,
   });
 
@@ -958,26 +961,32 @@ const TokenStep = ({
           />
         </label>
         <ChainSwitcher
-          chains={chains}
-          value={chain.id}
-          onChange={onChain}
+          chains={chains.length > 1 ? [AllNetworks, ...chains] : chains}
+          value={chainId}
+          onChange={setChainId}
           compact
         />
       </div>
 
       <div className="relative -mx-3 mt-4 flex-1 lg:min-h-88">
         <div className="no-scrollbar lg:absolute lg:inset-0 lg:overflow-y-auto">
-          {matches.map((token) => (
+          {matches.map(({ token, chain: item }) => (
             <TokenRow
-              key={token.address}
+              key={`${item.id}:${token.address}`}
               token={token}
-              imported={imported.includes(token)}
-              onClick={() => onPick(token)}
+              subtitle={chain ? token.name : item.name}
+              imported={imported[item.id]?.includes(token)}
+              onClick={() => onPick(token, item)}
             />
           ))}
 
           {unknown &&
-            (lookup.isLoading ? (
+            (!chain ? (
+              <Empty
+                title="Pick a network"
+                text="Choose the network this token is on to import it."
+              />
+            ) : lookup.isLoading ? (
               <div className="flex items-center gap-3 px-3 py-2.5">
                 <Skeleton className="size-9 shrink-0" />
                 <div className="flex-1 space-y-2">
@@ -988,7 +997,7 @@ const TokenStep = ({
             ) : lookup.data ? (
               <TokenRow
                 token={lookup.data}
-                onClick={() => onImport(lookup.data)}
+                onClick={() => onImport(lookup.data, chain)}
                 action={
                   <span className="rounded-full bg-ink px-3.75 py-1.75 font-display text-xs font-medium text-white">
                     Import
@@ -2015,23 +2024,22 @@ const PayFlow = () => {
       go({ kind: "intentsDeposit", token: picked, deposit: data });
     });
 
-  const pickToken = (picked: Token) => {
+  const pickToken = (picked: Token, on: CheckoutChain) => {
+    setChainId(on.id);
     setToken(picked);
     go({ kind: wallet ? "wallet" : "review" });
   };
 
-  const importToken = (found: Token) => {
-    if (chain) {
-      const known = (imported[chain.id] ?? []).filter(
-        (item) => item.address.toLowerCase() !== found.address.toLowerCase(),
-      );
-      const next = { ...imported, [chain.id]: [...known, found] };
-      setImported(next);
-      try {
-        localStorage.setItem(ImportedTokensKey, JSON.stringify(next));
-      } catch {}
-    }
-    pickToken(found);
+  const importToken = (found: Token, on: CheckoutChain) => {
+    const known = (imported[on.id] ?? []).filter(
+      (item) => item.address.toLowerCase() !== found.address.toLowerCase(),
+    );
+    const next = { ...imported, [on.id]: [...known, found] };
+    setImported(next);
+    try {
+      localStorage.setItem(ImportedTokensKey, JSON.stringify(next));
+    } catch {}
+    pickToken(found, on);
   };
 
   // The one button under a quote: refreshes the price when it can't pay yet.
@@ -2249,16 +2257,11 @@ const PayFlow = () => {
     body = (
       <TokenStep
         chains={chains}
-        chain={chain}
-        imported={imported[chain.id] ?? []}
+        imported={imported}
         onBack={() => {
           setWallet(null);
           setAccount(null);
           go({ kind: "method" });
-        }}
-        onChain={(next) => {
-          setChainId(next);
-          setToken(null);
         }}
         onPick={pickToken}
         onImport={importToken}
