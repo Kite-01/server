@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NearIntents } from "../NearIntents";
 import { KeyVars } from "../../shared/constants";
 import { USDC } from "../../test/factories";
-import { NearIntents } from "../NearIntents";
 
 vi.unmock("../NearIntents");
 
@@ -23,7 +23,11 @@ vi.mock("../Http", () => ({
 }));
 
 const BASE_USDC = `nep141:base-${USDC.toLowerCase()}.omft.near`;
-const options = { variables: { [KeyVars.NearIntentsApiKey]: "key" } };
+const options = {
+  variables: {
+    [KeyVars.NearIntentsApiKey]: "key",
+  },
+};
 
 describe("NearIntents", () => {
   beforeEach(() => {
@@ -64,9 +68,11 @@ describe("NearIntents", () => {
     expect(await client.getAssetId("eip155:8453", USDC, options)).toBe(
       BASE_USDC,
     );
+
     expect(
       await client.getAssetId("eip155:8453", `0x${"0".repeat(40)}`, options),
     ).toBeNull();
+
     expect(await client.getAssetId("eip155:130", USDC, options)).toBeNull();
 
     expect(http.headers[0]["X-API-Key"]).toBe("key");
@@ -85,16 +91,21 @@ describe("NearIntents", () => {
           icon: expect.stringContaining("/blockchains/base/info/logo.png"),
         },
       }),
+
       expect.objectContaining({
         symbol: "OKB",
-        chain: expect.objectContaining({ name: "X Layer" }),
+        chain: expect.objectContaining({
+          name: "X Layer",
+        }),
       }),
     ]);
   });
 
   it("needs the API key", async () => {
     await expect(
-      new NearIntents().getTokens({ variables: {} }),
+      new NearIntents().getTokens({
+        variables: {},
+      }),
     ).rejects.toThrow();
   });
 });

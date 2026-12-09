@@ -1,13 +1,13 @@
 import { ChainType, KeyVars, Provider } from "../shared/constants";
 import { getSupportedChains, getChain } from "../shared/chains";
-import { icon } from "../shared/chains/registry";
 import { SdkRequestError } from "../shared/errors";
+import { Blockchains } from "./NearIntentsChains";
 import { BaseSdk } from "./interfaces/BaseSdk";
 import { common } from "../shared/common";
 import { Asset } from "@stellar/stellar-sdk";
-import { Blockchains } from "./NearIntentsChains";
-import images from "./coingecko.json";
+import { icon } from "../shared/chains/registry";
 import { Http } from "./Http";
+import images from "./coingecko.json";
 
 /** @see https://docs.near-intents.org/integration/distribution-channels/1click-api/about-1click-api */
 const BaseUrl = "https://1click.chaindefuser.com/v0";
@@ -102,14 +102,15 @@ export class NearIntents implements BaseSdk {
     return response.data;
   };
 
-  // each token with its chain's name and icon, and its own logo; `icons` are Kite's own chain icons by CAIP-2 id
   getTokensWithIcons = async (
     options: SdkOptions,
     icons: Partial<Record<Caip2Id, string>> = {},
   ) => {
     const list = await this.getTokens(options);
-    const logo = (id?: string | null) =>
-      (images as Record<string, string>)[id ?? ""] ?? null;
+    const logo = (id?: string | null) => {
+      return (images as Record<string, string>)[id ?? ""] ?? null;
+    };
+
     const kite = new Map(
       getSupportedChains().flatMap((chain) => {
         const code = chain.descriptors?.[Provider.NearIntents];
@@ -121,7 +122,9 @@ export class NearIntents implements BaseSdk {
 
     return list.flatMap((token) => {
       const chain = Blockchains[token.blockchain];
-      if (!chain) return [];
+      if (!chain) {
+        return [];
+      }
 
       return {
         assetId: token.assetId,
@@ -149,6 +152,7 @@ export class NearIntents implements BaseSdk {
   ) => {
     const chain = getChain(caip2Id);
     const blockchain = chain.descriptors?.[Provider.NearIntents];
+
     if (
       typeof blockchain !== "string" ||
       common.isZeroAddress(tokenAddress) ||
@@ -158,12 +162,16 @@ export class NearIntents implements BaseSdk {
     }
 
     const contractOf = (item: NearIntentsToken) => {
-      if (chain.type !== ChainType.Stellar) return item.contractAddress;
+      if (chain.type !== ChainType.Stellar) {
+        return item.contractAddress;
+      }
+
       const asset = item.contractAddress
         ? new Asset(item.symbol, item.contractAddress)
         : item.symbol === chain.nativeCurrency.symbol
           ? Asset.native()
           : null;
+
       return asset?.contractId(chain.networkPassphrase);
     };
 

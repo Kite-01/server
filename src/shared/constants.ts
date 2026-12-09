@@ -206,7 +206,6 @@ export const OneHour = 60 * OneMinute;
 export const OneDay = 24 * OneHour;
 
 export const QuoteTTLSeconds = 7 * OneMinute;
-// a cross-chain swap can take longer than a quote normally lives
 export const IntentsQuoteTTLSeconds = OneHour;
 export const CancelledTransferWatchSeconds = 12 * OneHour;
 export const UniswapFeeTiers = [100, 500, 3000, 10000] as const;

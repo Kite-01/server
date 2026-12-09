@@ -171,14 +171,21 @@ export class AppService {
   ) => {
     const { payoutChainId, payoutAddress, nearIntentsChainId, ...rest } =
       update;
-    const payout = await this.payoutValues({ payoutChainId, payoutAddress });
+
+    const payout = await this.payoutValues({
+      payoutChainId,
+      payoutAddress,
+    });
 
     if (nearIntentsChainId) {
       const reason = await new IntentsService().whyOff(
         appId,
         nearIntentsChainId,
       );
-      if (reason) throw new HttpError(422, "ValidationError", reason);
+
+      if (reason) {
+        throw new HttpError(422, "ValidationError", reason);
+      }
     }
 
     const [row] = await db
@@ -427,7 +434,10 @@ export class AppService {
       .where(and(eq(appChain.appId, appId), eq(appChain.chainId, chainId)))
       .returning(appChainColumns);
 
-    if (!row) return undefined;
+    if (!row) {
+      return undefined;
+    }
+
     await db
       .update(app)
       .set({ nearIntentsChainId: null })

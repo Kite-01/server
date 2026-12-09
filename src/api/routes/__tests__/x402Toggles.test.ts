@@ -396,10 +396,13 @@ describe("x402 fees and toggles", () => {
 
     it("serves the chain icon set by the root key over the registry's", async () => {
       const root = client(rootCredentials());
-      const iconOf = async () =>
-        (await root.get("/api/chains")).json.data.find(
+      const iconOf = async () => {
+        const chains = await root.get("/api/chains");
+        return chains.json.data.find(
           (row: { id: string }) => row.id === chain.chain.id,
         ).icon;
+      };
+
       const registry = await iconOf();
       expect(registry).toMatch(/^https:/);
 

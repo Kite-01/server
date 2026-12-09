@@ -298,7 +298,7 @@ const ChainStack = ({
       >
         <ChainLogo
           chain={chain}
-          className="size-10 border border-solid border-ink/15 text-sm"
+          className="size-10 border border-solid border-ink/15 text-sm bg-white"
         />
       </span>
     ))}

@@ -61,7 +61,6 @@ export class ChainService {
     return row;
   };
 
-  // null goes back to the registry's icon
   setChainIcon = async (chainId: string, icon: string | null) => {
     const [row] = await db
       .update(chain)

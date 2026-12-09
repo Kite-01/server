@@ -1,10 +1,10 @@
-import { PgBoss, type Db as PgBossDb, type SendOptions } from "pg-boss";
 import {
   IntentsQuoteTTLSeconds,
   OneHour,
   OneMinute,
   Queue,
 } from "../constants";
+import { PgBoss, type Db as PgBossDb, type SendOptions } from "pg-boss";
 import { startWorkers } from "./workers";
 import { pgSSLOptions } from "../pgSSL";
 import { env } from "../env";
@@ -168,7 +168,6 @@ export class Scheduler {
       retryDelayMax: 5 * OneMinute,
     });
 
-    // polls a 1Click swap every 30s, for longer than a swap may take
     await boss.createQueue(Queue.IntentsStatus, {
       policy: "stately",
       retryLimit: (2 * IntentsQuoteTTLSeconds) / 30,

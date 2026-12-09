@@ -13,7 +13,6 @@ export const intentsSwap = pgTable("kite_intents_swap", {
   amountInFormatted: text("amount_in_formatted").notNull(),
   deadline: timestamp("deadline", { withTimezone: true }).notNull(),
   correlationId: text("correlation_id"),
-  // 1Click's signed quote, kept for disputes
   signature: text("signature"),
   status: text("status").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })

@@ -4,23 +4,20 @@ import {
   OneMinute,
   TransferStatus,
 } from "../shared/constants";
-import { FinalIntentsStatuses, NearIntents } from "../sdks/NearIntents";
-import { AppError, NotFoundError, PreconditionError } from "../shared/errors";
 import { app, chain as chainTable, intentsSwap, transfer } from "../db/schema";
+import { AppError, NotFoundError, PreconditionError } from "../shared/errors";
+import { FinalIntentsStatuses, NearIntents } from "../sdks/NearIntents";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { TransferService } from "./Transfer.service";
 import { CheckoutService } from "./Checkout.service";
 import { ChainService } from "./Chain.service";
-import { Scheduler } from "../shared/scheduler";
 import { AppService } from "./App.service";
-import { getChain } from "../shared/chains";
+import { Scheduler } from "../shared/scheduler";
 import { KvService } from "./Kv.service";
+import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
 import { env } from "../shared/env";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "../db";
-
-// time left after 1Click's deadline for the delivery to settle on Kite
-const SettleMarginSeconds = 15 * OneMinute;
 
 export class IntentsService {
   private sdk = new NearIntents();
@@ -29,9 +26,10 @@ export class IntentsService {
     variables: await new KvService().getSdkOptionVariables(),
   });
 
-  /** Why NEAR Intents can't deliver to this chain for this app, if it can't */
   whyOff = async (appId: string, chainId: string) => {
-    if (env.KITE_IS_TESTNET) return "NEAR Intents is mainnet only";
+    if (env.KITE_IS_TESTNET) {
+      return "NEAR Intents is mainnet only";
+    }
 
     const options = await this.options();
     if (!common.getVar(options, KeyVars.NearIntentsApiKey)) {
@@ -43,7 +41,9 @@ export class IntentsService {
     }
 
     const chain = await new ChainService().getChainById(chainId);
-    if (!chain?.config) return "This chain is not configured yet";
+    if (!chain?.config) {
+      return "This chain is not configured yet";
+    }
 
     const assetId = await this.sdk.getAssetId(
       chain.caip2Id,
@@ -61,7 +61,9 @@ export class IntentsService {
   private requireChain = async (appId: string) => {
     const row = await db.query.app.findFirst({
       where: eq(app.id, appId),
-      columns: { nearIntentsChainId: true },
+      columns: {
+        nearIntentsChainId: true,
+      },
     });
 
     const chainId = row?.nearIntentsChainId;
@@ -93,10 +95,12 @@ export class IntentsService {
       .select({ caip2Id: chainTable.caip2Id, icon: chainTable.icon })
       .from(chainTable)
       .where(and(isNotNull(chainTable.icon), isNull(chainTable.deletedAt)));
+
     const tokens = await this.sdk.getTokensWithIcons(
       options,
       Object.fromEntries(icons.map((row) => [row.caip2Id, row.icon!])),
     );
+
     return tokens.filter((token) => token.assetId !== destination);
   };
 
@@ -126,7 +130,6 @@ export class IntentsService {
       ttlSeconds: IntentsQuoteTTLSeconds,
     });
 
-    // a delivery Kite can't settle goes back to the app, on its own chain
     const appAddress = await new AppService().getChainAddress(appId, chainId);
     const transfer = await checkout.createTransfer(
       paymentLinkId,
@@ -136,7 +139,7 @@ export class IntentsService {
 
     const deadline = new Date(
       new Date(transfer.paymentInstructions.expiresAt).getTime() -
-        common.toMs(SettleMarginSeconds),
+        common.toMs(15 * OneMinute), // time left after 1Click's deadline for the delivery to settle on Kite
     );
 
     const quoted = await this.sdk
@@ -200,10 +203,11 @@ export class IntentsService {
     });
   };
 
-  /** Polled until 1Click's swap is final; throws to be retried while it isn't */
   track = async (transferId: string) => {
     const swap = await this.getSwap(transferId);
-    if (!swap || FinalIntentsStatuses.includes(swap.status as never)) return;
+    if (!swap || FinalIntentsStatuses.includes(swap.status as never)) {
+      return;
+    }
 
     const { status, swapDetails } = await this.sdk.getStatus(
       swap.depositAddress,
@@ -228,9 +232,18 @@ export class IntentsService {
         where: eq(transfer.id, transferId),
         columns: { status: true },
         with: {
-          quote: { with: { sourceToken: { columns: { address: true } } } },
+          quote: {
+            with: {
+              sourceToken: {
+                columns: {
+                  address: true,
+                },
+              },
+            },
+          },
         },
       });
+
       const balance = row
         ? await transferService.getRecoveryBalance(
             transferId,

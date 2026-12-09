@@ -20,7 +20,6 @@ export const chain = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     isActive: boolean("is_active").notNull().default(true),
     caip2Id: text("caip2_id").notNull().$type<Caip2Id>(),
-    // replaces the registry's icon when set
     icon: text("icon"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
