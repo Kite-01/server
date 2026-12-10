@@ -915,8 +915,6 @@ export const x402Supported = <ThrowOnError extends boolean = true>(options?: Opt
 
 /**
  * Offers for a price on every network the app takes x402 on
- *
- * Opens one Kite offer per network, or reuses one that's still open for the same price, and returns their payment requirements. Call it again before the offers expire: an offer that's about to expire is renewed in the background.
  */
 export const x402Offers = <ThrowOnError extends boolean = true>(options: Options<X402OffersData, ThrowOnError>): RequestResult<X402OffersResponses, unknown, ThrowOnError> => (options.client ?? client).post<X402OffersResponses, unknown, ThrowOnError>({
   security: [{ name: 'x-kite-signature', type: 'apiKey' }, { name: 'x-kite-root-key', type: 'apiKey' }],

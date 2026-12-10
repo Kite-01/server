@@ -2038,8 +2038,6 @@ export const x402SupportedOptions = (options?: Options<X402SupportedData>) => qu
 
 /**
  * Offers for a price on every network the app takes x402 on
- *
- * Opens one Kite offer per network, or reuses one that's still open for the same price, and returns their payment requirements. Call it again before the offers expire: an offer that's about to expire is renewed in the background.
  */
 export const x402OffersMutation = (options?: Partial<Options<X402OffersData>>): UseMutationOptions<X402OffersResponse, DefaultError, Options<X402OffersData>> => {
   const mutationOptions: UseMutationOptions<X402OffersResponse, DefaultError, Options<X402OffersData>> = {

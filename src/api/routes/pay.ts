@@ -88,11 +88,7 @@ const isBrowser = (request: Request) => {
   return accept.includes("text/html") && userAgent.includes("Mozilla");
 };
 
-const challenge = async (
-  request: Request,
-  id: string,
-  error = "Payment required",
-) => {
+const challenge = async (request: Request, id: string, error?: string) => {
   const offer = await checkoutService.offerX402(id);
   const required: PaymentRequired = {
     x402Version: 2,
