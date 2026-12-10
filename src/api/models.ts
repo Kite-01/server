@@ -391,43 +391,6 @@ const EvmKiteTransferInput = t.Object(
   named("EvmKiteTransferInput"),
 );
 
-const NearAsset = t.Union([
-  t.Literal("Native"),
-  t.Object({ Token: ChainAddress }),
-]);
-
-const NearKiteTransferInput = t.Object(
-  {
-    id: t.String(),
-    pay_in: NearAsset,
-    amount_in: Digits,
-    settlement_token: NearAsset,
-    settlement_recipient: ChainAddress,
-    min_amount_out: Digits,
-    fees: t.Array(
-      t.Object({
-        id: t.String(),
-        recipient: ChainAddress,
-        amount: Digits,
-      }),
-    ),
-    refund_account: ChainAddress,
-    expires_at: Digits,
-    swap: Nullable(
-      t.Object({
-        router: ChainAddress,
-        pool: t.Union([
-          t.Object({ Dcl: t.String() }),
-          t.Object({ RefV1: Digits }),
-        ]),
-        wrap: ChainAddress,
-      }),
-    ),
-    implementation: t.String(),
-  },
-  named("NearKiteTransferInput"),
-);
-
 const StellarKiteTransferInput = t.Object(
   {
     id: t.String(),
@@ -502,7 +465,6 @@ const Transfer = t.Object(
     payinAddress: ChainAddress,
     kiteTransferInput: t.Union([
       EvmKiteTransferInput,
-      NearKiteTransferInput,
       StellarKiteTransferInput,
       GnoKiteTransferInput,
     ]),
@@ -801,7 +763,6 @@ const x402PaymentRequirements = t.Object(
     amount: Digits,
     payTo: ChainAddress,
     maxTimeoutSeconds: Int,
-    // the EIP-3009 domain on EVM; nothing on NEAR
     extra: t.Object({
       name: t.Optional(t.String()),
       version: t.Optional(t.String()),
@@ -809,6 +770,23 @@ const x402PaymentRequirements = t.Object(
     }),
   },
   named("x402PaymentRequirements"),
+);
+
+const x402Offers = t.Object(
+  {
+    accepts: t.Array(x402PaymentRequirements),
+    networks: t.Record(
+      t.String(),
+      t.Object({
+        name: t.String(),
+        icon: t.String(),
+        symbol: t.String(),
+        decimals: Int,
+        rpcUrls: t.Array(t.String()),
+      }),
+    ),
+  },
+  named("x402Offers"),
 );
 
 const x402VerifyResult = t.Object(
@@ -858,6 +836,7 @@ const x402DiscoveryResource = t.Object({
   type: t.Literal("http"),
   x402Version: t.Literal(2),
   description: t.Optional(t.String()),
+  mimeType: t.Optional(t.String()),
   serviceName: t.Optional(t.String()),
   tags: t.Optional(t.Array(t.String())),
   iconUrl: t.Optional(t.String()),
@@ -902,7 +881,6 @@ const Checkout = t.Object(
         name: t.String(),
         chainType: t.Union([
           t.Literal("Evm"),
-          t.Literal("Near"),
           t.Literal("Stellar"),
           t.Literal("Gno"),
         ]),
@@ -1050,6 +1028,7 @@ export const models = new Elysia({ name: "Models" }).model({
   Stats,
   x402Supported,
   x402PaymentRequirements,
+  x402Offers,
   x402VerifyResult,
   x402SettleResult,
   x402DiscoveryResources,

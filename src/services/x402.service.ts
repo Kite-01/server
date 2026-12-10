@@ -30,7 +30,6 @@ import {
   x402_StellarMaxFeeStroops,
 } from "../shared/constants";
 import {
-  getNearActor,
   getOnchainActor,
   getStellarActor,
   getGnoActor,
@@ -39,12 +38,6 @@ import {
   ExactGnoFacilitator,
   decodeGnoPayment,
 } from "../sdks/x402GnoFacilitator";
-import {
-  ESTIMATED_BLOCK_SECONDS,
-  decodeSignedDelegateB64,
-  fromBase64,
-  parseFtTransferArgs,
-} from "@x402/near";
 import {
   getAddressCredentials,
   getEstimatedLedgerCloseTimeSeconds,
@@ -60,15 +53,13 @@ import {
 } from "@stellar/stellar-sdk";
 import { getAddress, keccak256, parseAbiItem, toHex, type Hex } from "viem";
 import { deposit, quote, token, transfer, x402Resource } from "../db/schema";
-import { x402NearFacilitatorSigner } from "../sdks/x402NearFacilitatorSigner";
 import { extractPaymentIdentifier } from "@x402/extensions/payment-identifier";
+import { extractDiscoveryInfo } from "@x402/extensions/bazaar";
 import { x402EvmFacilitatorSigner } from "../sdks/x402EvmFacilitatorSigner";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { ExactStellarScheme } from "@x402/stellar/exact/facilitator";
 import { x402AccessService } from "./x402Access.service";
 import { withX402Observer } from "../shared/context/x402";
-import { ExactNearScheme } from "@x402/near/exact/facilitator";
-import { NearNativeToken } from "../shared/kiteNearContract";
 import { TransferService } from "./Transfer.service";
 import { x402Facilitator } from "@x402/core/facilitator";
 import { ExactEvmScheme } from "@x402/evm/exact/facilitator";
@@ -89,6 +80,7 @@ type ValidatedPayment = Awaited<ReturnType<x402Service["validatePayment"]>>;
 type x402ResourceInput = {
   url: string;
   description?: string;
+  mimeType?: string;
   serviceName?: string;
   tags?: string[];
   iconUrl?: string;
@@ -200,21 +192,6 @@ export class x402Service {
       this.facilitators.set(caip2Id, facilitator);
     }
 
-    if (!facilitator && getChain(caip2Id).type === ChainType.Near) {
-      facilitator = new x402Facilitator().register(
-        caip2Id,
-        new ExactNearScheme(
-          x402NearFacilitatorSigner(
-            caip2Id,
-            getNearActor(),
-            chain.config.rpcUrls ?? [],
-          ),
-        ),
-      );
-
-      this.facilitators.set(caip2Id, facilitator);
-    }
-
     if (!facilitator) {
       const signer = new x402EvmFacilitatorSigner(
         caip2Id,
@@ -314,49 +291,7 @@ export class x402Service {
       return this.stellarAuthorizationOf(payload.transaction, requirements);
     }
 
-    let delegate;
-    try {
-      delegate = decodeSignedDelegateB64(payload.signedDelegateAction).delegate;
-    } catch {
-      throw new PreconditionError(
-        "The signed delegate action can't be decoded",
-      );
-    }
-
-    const call = delegate.functionCall;
-    if (
-      delegate.actionCount !== 1 ||
-      !call ||
-      call.methodName !== "ft_transfer"
-    ) {
-      throw new PreconditionError(
-        "The delegate action must be a single ft_transfer",
-      );
-    }
-
-    if (delegate.receiverId !== requirements.asset) {
-      throw new PreconditionError("Payment asset does not match source token");
-    }
-
-    const args = parseFtTransferArgs(call.args);
-    const height = await getNearActor().getBlockNumber(
-      requirements.network as Caip2Id,
-    );
-    const blocksLeft =
-      delegate.maxBlockHeight > height ? delegate.maxBlockHeight - height : 0n;
-
-    return {
-      from: delegate.senderId,
-      to: args.receiver_id,
-      value: args.amount,
-      validBefore: String(
-        Math.ceil(
-          Date.now() / 1000 + Number(blocksLeft) * ESTIMATED_BLOCK_SECONDS,
-        ),
-      ),
-      nonce: `${delegate.publicKey}:${delegate.nonce}`,
-      hash: keccak256(toHex(fromBase64(payload.signedDelegateAction))),
-    };
+    throw new PreconditionError("This payment payload isn't supported");
   };
 
   private gnoAuthorizationOf = (
@@ -725,10 +660,6 @@ export class x402Service {
       };
     }
 
-    if (getChain(caip2Id).type === ChainType.Near) {
-      return this.resolveNearReservation(ctx, row, holdsLease);
-    }
-
     if (getChain(caip2Id).type === ChainType.Stellar) {
       return this.resolveStellarReservation(ctx, row, holdsLease);
     }
@@ -832,70 +763,6 @@ export class x402Service {
 
     await this.clearReservation(row.id, ctx.payment.nonce);
 
-    return {
-      kind: "unpaid",
-    };
-  };
-
-  private resolveNearReservation = async (
-    ctx: ValidatedPayment,
-    row: {
-      id: string;
-      x402BlockchainHash: string | null;
-      x402LeaseExpiresAt: Date | null;
-    },
-    holdsLease: boolean,
-  ): Promise<
-    | { kind: "settled"; transactionHash: string }
-    | { kind: "pending"; transactionHash?: string }
-    | { kind: "unpaid" }
-  > => {
-    const caip2Id = ctx.payment.transfer.quote.chain.caip2Id;
-    const actor = getNearActor();
-
-    if (row.x402BlockchainHash) {
-      const outcome = await actor
-        .getOutcome(caip2Id, row.x402BlockchainHash)
-        .catch(() => null);
-
-      if (outcome?.status === "success" && !outcome.failure) {
-        return {
-          kind: "settled",
-          transactionHash: row.x402BlockchainHash,
-        };
-      }
-
-      if (!outcome) {
-        return {
-          kind: "pending",
-          transactionHash: row.x402BlockchainHash,
-        };
-      }
-    }
-
-    // `ed25519:<key>:<nonce>`
-    const split = ctx.payment.nonce.lastIndexOf(":");
-    const publicKey = ctx.payment.nonce.slice(0, split);
-    const nonce = ctx.payment.nonce.slice(split + 1);
-
-    const key = await actor
-      .viewAccessKey(caip2Id, ctx.payment.payer, publicKey)
-      .catch(() => undefined);
-
-    if (key === undefined) return { kind: "pending" };
-    if (key && key.nonce >= BigInt(nonce)) return { kind: "pending" };
-
-    if (
-      !holdsLease &&
-      row.x402LeaseExpiresAt &&
-      row.x402LeaseExpiresAt > new Date()
-    ) {
-      return {
-        kind: "pending",
-      };
-    }
-
-    await this.clearReservation(row.id, ctx.payment.nonce);
     return {
       kind: "unpaid",
     };
@@ -1054,6 +921,7 @@ export class x402Service {
               appId: ctx.payment.transfer.appId,
               url: resource.url,
               description: resource.description ?? null,
+              mimeType: resource.mimeType ?? null,
               serviceName,
               tags,
               iconUrl,
@@ -1065,6 +933,7 @@ export class x402Service {
               target: [x402Resource.appId, x402Resource.url],
               set: {
                 description: resource.description ?? null,
+                mimeType: resource.mimeType ?? null,
                 serviceName,
                 tags,
                 iconUrl,
@@ -1223,6 +1092,39 @@ export class x402Service {
     throw new Error("x402 settlement is still pending");
   };
 
+  private discoveredResource = (
+    paymentPayload: PaymentPayload,
+    paymentRequirements: PaymentRequirements,
+  ): x402ResourceInput | undefined => {
+    let discovered;
+
+    try {
+      discovered = extractDiscoveryInfo(paymentPayload, paymentRequirements);
+    } catch {
+      return undefined;
+    }
+
+    if (
+      !discovered ||
+      discovered.discoveryInfo.input.type !== "http" ||
+      !/^https?:\/\//.test(discovered.resourceUrl) ||
+      discovered.resourceUrl.length > 2048
+    ) {
+      return undefined;
+    }
+
+    return {
+      url: discovered.resourceUrl,
+      description: discovered.description || undefined,
+      mimeType: discovered.mimeType || undefined,
+      serviceName: discovered.serviceName,
+      tags: discovered.tags,
+      iconUrl: discovered.iconUrl,
+      accepts: [paymentRequirements],
+      extensions: discovered.extensions ?? {},
+    };
+  };
+
   x402SettlementDeadline = (expiresAt: Date) => {
     return (
       Math.floor(expiresAt.getTime() / 1000) - x402_SettlementReserveSeconds
@@ -1263,7 +1165,6 @@ export class x402Service {
       }
 
       const tokens = await new TokenService().getTokensByChainId(chain.id);
-      const near = getChain(chain.caip2Id).type === ChainType.Near;
       const stellar = getChain(chain.caip2Id).type === ChainType.Stellar;
       const gno = getChain(chain.caip2Id).type === ChainType.Gno;
 
@@ -1298,21 +1199,6 @@ export class x402Service {
           continue;
         }
 
-        if (near) {
-          if (token.address !== NearNativeToken) {
-            kinds.push({
-              x402Version: 2,
-              scheme: "exact",
-              network: chain.caip2Id,
-              extra: {
-                asset: token.address,
-              },
-            });
-          }
-
-          continue;
-        }
-
         if (!token.supportsEIP3009 || !token.version) {
           continue;
         }
@@ -1335,7 +1221,6 @@ export class x402Service {
       extensions: ["bazaar", "payment-identifier"],
       signers: {
         "eip155:*": [getOnchainActor(ChainType.Evm).getAddress()],
-        "near:*": [getNearActor().getAddress()],
         "stellar:*": [getStellarActor().keypair(1).publicKey()],
       },
     };
@@ -1435,24 +1320,6 @@ export class x402Service {
       };
     }
 
-    if (getChain(caip2Id).type === ChainType.Near) {
-      if (transfer_.quote.sourceToken.address === NearNativeToken) {
-        throw new PreconditionError(
-          "x402 on NEAR pays with a token's ft_transfer, not native NEAR",
-        );
-      }
-
-      return {
-        scheme: "exact" as const,
-        network: caip2Id,
-        asset: transfer_.quote.sourceToken.address,
-        amount: transfer_.quote.sourceAmount.toString(),
-        payTo: transfer_.payinAddress,
-        maxTimeoutSeconds,
-        extra: {},
-      };
-    }
-
     const domain = await new TokenService().readTokenDomain(
       caip2Id,
       transfer_.quote.sourceToken.address,
@@ -1519,7 +1386,7 @@ export class x402Service {
     paymentPayload: PaymentPayload,
     paymentRequirements: PaymentRequirements,
     beforeNewPayment?: () => Promise<void>,
-    resource?: x402ResourceInput,
+    override?: x402ResourceInput,
   ): Promise<SettleResponse> => {
     const ctx = await this.validatePayment(
       appId,
@@ -1527,6 +1394,9 @@ export class x402Service {
       paymentRequirements,
       true,
     );
+
+    const resource =
+      override ?? this.discoveredResource(paymentPayload, paymentRequirements);
 
     const transfer_ = ctx.payment.transfer;
     const caip2Id = transfer_.quote.chain.caip2Id;

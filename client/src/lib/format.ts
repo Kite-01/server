@@ -98,14 +98,14 @@ export const parseUnits = (value: string, decimals: number) => {
   return units.toString();
 };
 
-// NearBlocks shows transactions under /txns; the EVM explorers under /tx.
+// EVM explorers show transactions under /tx.
 // Gnoscan's explorer URL carries the network as a query, which stays on the link.
 export const txUrl = (explorer: string, hash: string) => {
   const [base, query] = explorer.split("?");
   if (/gnoscan\.io/.test(base)) {
     return `${base}/transactions/details?txhash=${hash}${query ? `&${query}` : ""}`;
   }
-  return `${explorer}/${/nearblocks\.io/.test(explorer) ? "txns" : "tx"}/${hash}`;
+  return `${explorer}/tx/${hash}`;
 };
 
 export const addressUrl = (explorer: string, address: string) => {
@@ -116,10 +116,6 @@ export const addressUrl = (explorer: string, address: string) => {
   return `${explorer}/${/stellar\.expert/.test(explorer) ? "account" : "address"}/${address}`;
 };
 
-export const NearNativeToken = "near";
-
 // the zero address on EVM chains
 export const isNativeToken = (address: string) =>
-  address === NearNativeToken ||
-  address === "ugnot" ||
-  /^0x0{40}$/i.test(address);
+  address === "ugnot" || /^0x0{40}$/i.test(address);

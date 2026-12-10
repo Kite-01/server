@@ -48,20 +48,16 @@ describe("testnets", () => {
 
   it("marks a chain beta exactly when the registry does", marksBeta);
 
-  it("offers NEAR mainnet and refuses NEAR testnet", async () => {
+  it("offers no NEAR chain: NEAR payers pay through NEAR Intents", async () => {
     const supported = await root.get("/api/chains/supported");
-    expect(supported.json).toContainEqual(
-      expect.objectContaining({
-        caip2Id: "near:mainnet",
-        chainId: null,
-      }),
-    );
+    expect(
+      supported.json.some((chain: { caip2Id: string }) =>
+        chain.caip2Id.startsWith("near:"),
+      ),
+    ).toBe(false);
 
     expect(
       (await root.post("/api/chains", { caip2Id: "near:mainnet" })).status,
-    ).toBe(201);
-    expect(
-      (await root.post("/api/chains", { caip2Id: "near:testnet" })).status,
     ).toBe(422);
   });
 
@@ -108,25 +104,10 @@ describe("testnets", () => {
       expect(mainnet.status).toBe(422);
     });
 
-    it("adds NEAR testnet, with no EVM chain id", async () => {
-      const created = await root.post("/api/chains", {
-        caip2Id: "near:testnet",
-      });
-      expect(created.status).toBe(201);
-
-      const supported = await root.get("/api/chains/supported");
-      expect(supported.json).toContainEqual(
-        expect.objectContaining({
-          caip2Id: "near:testnet",
-          chainId: null,
-          nativeCurrency: { name: "NEAR", symbol: "NEAR", decimals: 24 },
-        }),
-      );
-
-      const mainnet = await root.post("/api/chains", {
-        caip2Id: "near:mainnet",
-      });
-      expect(mainnet.status).toBe(422);
+    it("refuses NEAR testnet", async () => {
+      expect(
+        (await root.post("/api/chains", { caip2Id: "near:testnet" })).status,
+      ).toBe(422);
     });
 
     it("adds Gno.land's Onyx testnet, with no EVM chain id", async () => {

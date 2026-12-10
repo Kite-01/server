@@ -34,6 +34,10 @@ export const x402DiscoveryRoutes = new Elysia({
           }),
         ),
         appId: t.Optional(Uuid),
+        payTo: t.Optional(t.String({ maxLength: 256 })),
+        scheme: t.Optional(t.String({ maxLength: 32 })),
+        network: t.Optional(t.String({ maxLength: 64 })),
+        extensions: t.Optional(t.String({ maxLength: 64 })),
       }),
       response: {
         200: "x402DiscoveryResources",

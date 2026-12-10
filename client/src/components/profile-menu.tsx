@@ -26,7 +26,6 @@ const trustWallet = (folder: string) =>
 
 const chainTypes = {
   Evm: { label: "EVM", logo: trustWallet("ethereum") },
-  Near: { label: "NEAR", logo: trustWallet("near") },
   Stellar: { label: "Stellar", logo: trustWallet("stellar") },
   Gno: { label: "Gno.land", logo: "https://gno.land/public/imgs/gnoland.svg" },
 };
