@@ -1,11 +1,11 @@
-import { count, and, eq, sql as drizzleSql } from "drizzle-orm";
-import { x402Resource } from "../db/schema";
+import { sql as drizzleSql } from "drizzle-orm";
 import { db } from "../db";
 
 type ResourceMetrics = {
   id: string;
   url: string;
   description: string | null;
+  mimeType: string | null;
   serviceName: string | null;
   tags: string[] | null;
   iconUrl: string | null;
@@ -29,12 +29,30 @@ export class X402DiscoveryService {
     limit?: number;
     offset?: number;
     appId?: string;
+    payTo?: string;
+    scheme?: string;
+    network?: string;
+    extensions?: string;
   }) => {
     const limit = input.limit ?? 20;
     const offset = input.offset ?? 0;
-    const appFilter = input.appId
-      ? drizzleSql`AND resource.app_id = ${input.appId}`
-      : drizzleSql.empty();
+
+    const accepts = (field: string, value: string) => {
+      return drizzleSql`resource.accepts @> ${JSON.stringify([{ [field]: value }])}::jsonb`;
+    };
+
+    const filters = [
+      drizzleSql`resource.last_settled_at >= now() - interval '30 days'`,
+      input.appId ? drizzleSql`resource.app_id = ${input.appId}` : undefined,
+      input.payTo ? accepts("payTo", input.payTo) : undefined,
+      input.scheme ? accepts("scheme", input.scheme) : undefined,
+      input.network ? accepts("network", input.network) : undefined,
+      input.extensions
+        ? drizzleSql`resource.extensions ? ${input.extensions}`
+        : undefined,
+    ].filter((filter) => filter !== undefined);
+
+    const where = drizzleSql.join(filters, drizzleSql` AND `);
 
     const [page, total] = await Promise.all([
       db.execute(drizzleSql`
@@ -79,6 +97,7 @@ export class X402DiscoveryService {
           resource.id,
           resource.url,
           resource.description,
+          resource.mime_type AS "mimeType",
           resource.service_name AS "serviceName",
           resource.tags,
           resource.icon_url AS "iconUrl",
@@ -98,23 +117,17 @@ export class X402DiscoveryService {
         FROM kite_x402_resource resource
         INNER JOIN metrics ON metrics.resource_id = resource.id
         LEFT JOIN returning_payers ON returning_payers.resource_id = resource.id
-        WHERE resource.last_settled_at >= now() - interval '30 days'
-          ${appFilter}
+        WHERE ${where}
         ORDER BY metrics.l30_days_unique_payers DESC,
           metrics.l30_days_total_calls DESC,
           resource.last_settled_at DESC
         LIMIT ${limit} OFFSET ${offset}
       `),
       db
-        .select({ total: count() })
-        .from(x402Resource)
-        .where(
-          and(
-            drizzleSql`${x402Resource.lastSettledAt} >= now() - interval '30 days'`,
-            input.appId ? eq(x402Resource.appId, input.appId) : undefined,
-          ),
+        .execute(
+          drizzleSql`SELECT count(*)::int AS total FROM kite_x402_resource resource WHERE ${where}`,
         )
-        .then(([row]) => row.total),
+        .then((rows) => (rows as unknown as { total: number }[])[0].total),
     ]);
 
     const rows = page as unknown as ResourceMetrics[];
@@ -126,6 +139,7 @@ export class X402DiscoveryService {
         type: "http" as const,
         x402Version: 2 as const,
         ...(row.description ? { description: row.description } : {}),
+        ...(row.mimeType ? { mimeType: row.mimeType } : {}),
         ...(row.serviceName ? { serviceName: row.serviceName } : {}),
         ...(row.tags ? { tags: row.tags } : {}),
         ...(row.iconUrl ? { iconUrl: row.iconUrl } : {}),

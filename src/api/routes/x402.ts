@@ -1,4 +1,10 @@
+import {
+  x402NetworkOf,
+  x402PayerOf,
+  x402RefusalOf,
+} from "../../services/x402Refusal";
 import { UuidIdParams, Uuid } from "../schema";
+import { x402OfferService } from "../../services/x402Offer.service";
 import { x402Service } from "../../services/x402.service";
 import { ApiKeyScope } from "../../shared/constants";
 import { models } from "../models";
@@ -39,6 +45,35 @@ export const x402Routes = new Elysia({ name: "x402Route", prefix: "/x402" })
       summary: "Payment kinds this facilitator supports",
     },
   })
+  .post(
+    "/offers",
+    async ({ actor, body }) =>
+      await new x402OfferService().offer({
+        appId: Auth.requireAppId(actor),
+        price: body.price,
+        currency: body.currency,
+        networks: body.networks,
+      }),
+    {
+      beforeHandle: Auth.access({ scope: ApiKeyScope.x402 }),
+      parse: "json",
+      body: t.Object({
+        price: t.String({ pattern: "^\\d+(\\.\\d+)?$", maxLength: 32 }),
+        currency: t.String({ pattern: "^[A-Za-z]{3}$" }),
+        networks: t.Optional(
+          t.Array(t.String({ maxLength: 64 }), { minItems: 1, maxItems: 20 }),
+        ),
+      }),
+      response: {
+        200: "x402Offers",
+      },
+      detail: {
+        operationId: "x402.offers",
+        tags: ["x402"],
+        summary: "Offers for a price on every network the app takes x402 on",
+      },
+    },
+  )
   .post(
     "/pay",
     async ({ actor, body, set }) => {
@@ -87,12 +122,28 @@ export const x402Routes = new Elysia({ name: "x402Route", prefix: "/x402" })
   )
   .post(
     "/verify",
-    ({ actor, body }) => {
-      return x402.verify(
-        Auth.requireAppId(actor),
-        body.paymentPayload,
-        body.paymentRequirements,
-      );
+    async ({ actor, body }) => {
+      const appId = Auth.requireAppId(actor);
+
+      try {
+        return await x402.verify(
+          appId,
+          body.paymentPayload,
+          body.paymentRequirements,
+        );
+      } catch (error) {
+        const refusal = x402RefusalOf(error);
+        if (!refusal) {
+          throw error;
+        }
+
+        return {
+          isValid: false,
+          invalidReason: refusal.reason,
+          invalidMessage: refusal.message,
+          payer: x402PayerOf(body.paymentPayload),
+        };
+      }
     },
     {
       parse: "json",
@@ -110,14 +161,32 @@ export const x402Routes = new Elysia({ name: "x402Route", prefix: "/x402" })
   )
   .post(
     "/settle",
-    ({ actor, body }) => {
-      return x402.settle(
-        Auth.requireAppId(actor),
-        body.paymentPayload,
-        body.paymentRequirements,
-        undefined,
-        body.resource,
-      );
+    async ({ actor, body }) => {
+      const appId = Auth.requireAppId(actor);
+
+      try {
+        return await x402.settle(
+          appId,
+          body.paymentPayload,
+          body.paymentRequirements,
+          undefined,
+          body.resource,
+        );
+      } catch (error) {
+        const refusal = x402RefusalOf(error);
+        if (!refusal) {
+          throw error;
+        }
+
+        return {
+          success: false,
+          errorReason: refusal.reason,
+          errorMessage: refusal.message,
+          payer: x402PayerOf(body.paymentPayload),
+          transaction: "",
+          network: x402NetworkOf(body.paymentRequirements),
+        };
+      }
     },
     {
       parse: "json",

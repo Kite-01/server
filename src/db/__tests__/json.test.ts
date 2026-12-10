@@ -3,9 +3,10 @@ import { eq } from "drizzle-orm";
 import { db, sql } from "..";
 import { quote } from "../schema";
 import { parseJsonExact } from "../json";
-import { createNearQuoteRow, setupNearChain } from "../../test/near";
+import { createApp, createChain, createToken } from "../../test/factories";
+import { createQuoteRow } from "../../test/transfers";
 
-const NEAR = 1_800_000_000_000_000_000_000_000n;
+const LARGE = 1_800_000_000_000_000_000_000_000n;
 
 describe("parseJsonExact", () => {
   it("parses like JSON.parse when every number fits a double", () => {
@@ -15,8 +16,8 @@ describe("parseJsonExact", () => {
   });
 
   it("keeps integers past the safe range as text", () => {
-    expect(parseJsonExact(`[${NEAR},-9007199254740993,7]`)).toEqual([
-      NEAR.toString(),
+    expect(parseJsonExact(`[${LARGE},-9007199254740993,7]`)).toEqual([
+      LARGE.toString(),
       "-9007199254740993",
       7,
     ]);
@@ -43,8 +44,8 @@ describe("parseJsonExact", () => {
 describe("json from postgres", () => {
   it("returns numerics in json exactly", async () => {
     const [row] =
-      await sql`select json_build_array(${NEAR.toString()}::numeric) as v`;
-    expect(row.v).toEqual([NEAR.toString()]);
+      await sql`select json_build_array(${LARGE.toString()}::numeric) as v`;
+    expect(row.v).toEqual([LARGE.toString()]);
   });
 
   it("keeps jsonb on the default parser", async () => {
@@ -53,13 +54,16 @@ describe("json from postgres", () => {
   });
 
   it("keeps a 24-decimal amount exact on a related row", async () => {
-    const { appId, chainId, nearId, usdcId } = await setupNearChain();
-    const created = await createNearQuoteRow({
+    const appId = (await createApp()).id;
+    const chainId = (await createChain()).id;
+    const sourceTokenId = (await createToken(chainId, { decimals: 24 })).id;
+    const usdcId = (await createToken(chainId, { decimals: 6 })).id;
+    const created = await createQuoteRow({
       appId,
       chainId,
-      sourceTokenId: nearId,
+      sourceTokenId,
       targetTokenId: usdcId,
-      sourceAmount: NEAR,
+      sourceAmount: LARGE,
       targetAmount: 4_500_000n,
     });
 
@@ -68,8 +72,8 @@ describe("json from postgres", () => {
     });
     const nested = await db.query.chain.findFirst({ with: { quotes: true } });
 
-    expect(top?.sourceAmount).toBe(NEAR);
-    expect(nested?.quotes[0].sourceAmount).toBe(NEAR);
+    expect(top?.sourceAmount).toBe(LARGE);
+    expect(nested?.quotes[0].sourceAmount).toBe(LARGE);
     expect(nested?.quotes[0].targetAmount).toBe(4_500_000n);
   });
 });

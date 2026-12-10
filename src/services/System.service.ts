@@ -1,5 +1,4 @@
 import { getOnchainActor } from "../shared/onchainActor";
-import { NearNativeToken } from "../shared/nearAccount";
 import { GnoNativeToken } from "../shared/gnoAddress";
 import { ChainService } from "./Chain.service";
 import { zeroAddress } from "viem";
@@ -11,7 +10,6 @@ export class SystemService {
   getGas = async () => {
     const chains = await new ChainService().getChains();
     const config = {
-      [ChainType.Near]: 10n ** 24n,
       [ChainType.Stellar]: 5n * 10n ** 7n,
       [ChainType.Gno]: 5n * 10n ** 6n,
       [ChainType.Evm]: 1_500_000n,
@@ -31,13 +29,11 @@ export class SystemService {
           const native =
             registry.type === ChainType.Evm
               ? zeroAddress
-              : registry.type === ChainType.Near
-                ? NearNativeToken
-                : registry.type === ChainType.Stellar
-                  ? registry.contracts.nativeToken
-                  : registry.type === ChainType.Gno
-                    ? GnoNativeToken
-                    : null;
+              : registry.type === ChainType.Stellar
+                ? registry.contracts.nativeToken
+                : registry.type === ChainType.Gno
+                  ? GnoNativeToken
+                  : null;
 
           let low = false;
           let balance: bigint | null = null;

@@ -9,7 +9,6 @@ import {
 } from "../../../test/factories";
 import {
   fakeActor,
-  nearOperator,
   fakeStellarActor,
   operatorAddress,
   resetMocks,
@@ -23,7 +22,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { declarePaymentIdentifierExtension } from "@x402/extensions/payment-identifier";
 import { enableChainX402, enableX402 } from "../../../test/factories";
 import { ApiKeyScope, QuoteChannel } from "../../../shared/constants";
-import { transfer as transferTable } from "../../../db/schema";
+import {
+  quote as quoteTable,
+  transfer as transferTable,
+} from "../../../db/schema";
+import { x402OfferRenewals } from "../../../services/x402Offer.service";
 import { client, rootCredentials } from "../../../test/api";
 import { common } from "../../../shared/common";
 import { kite } from "../../../shared/kiteContract";
@@ -158,7 +161,6 @@ describe("x402 API", () => {
 
     expect(res.json.signers).toEqual({
       "eip155:*": [operatorAddress],
-      "near:*": [nearOperator],
       "stellar:*": [fakeStellarActor.keypair(1).publicKey()],
     });
     expect(res.json.extensions).toEqual(["bazaar", "payment-identifier"]);
@@ -273,8 +275,13 @@ describe("x402 API", () => {
     });
 
     const duplicate = await api.post("/api/x402/settle", makeBody(second));
-    expect(duplicate.status).toBe(409);
-    expect(duplicate.json.error.code).toBe("Conflict");
+    expect(duplicate.status).toBe(200);
+    expect(duplicate.json).toMatchObject({
+      success: false,
+      errorReason: "payment_identifier_conflict",
+      errorMessage: "Payment identifier is already used",
+      transaction: "",
+    });
     expect(facilitator.settle).toHaveBeenCalledTimes(1);
   });
 
@@ -302,18 +309,43 @@ describe("x402 API", () => {
       body(),
     );
 
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject({
+      success: false,
+      errorReason: "unknown_pay_to",
+      transaction: "",
+      network: body().paymentRequirements.network,
+    });
     expect(facilitator.settle).not.toHaveBeenCalled();
   });
 
-  it("reports mismatched payment terms as a conflict", async () => {
+  it("refuses mismatched payment terms as an invalid payment", async () => {
     const wrong = body();
     wrong.paymentRequirements.amount = "5";
 
     const res = await client(key.credentials).post("/api/x402/verify", wrong);
 
-    expect(res.status).toBe(409);
-    expect(res.json.error.code).toBe("PreconditionFailed");
+    expect(res.status).toBe(200);
+    expect(res.json).toEqual({
+      isValid: false,
+      invalidReason: "invalid_payment_requirements",
+      invalidMessage: "Payment amount does not match the quote",
+      payer: wrong.paymentPayload.payload.authorization.from,
+    });
+  });
+
+  it("refuses a malformed payload as invalid_payload", async () => {
+    const res = await client(key.credentials).post("/api/x402/verify", {
+      x402Version: 2,
+      paymentPayload: { x402Version: 2, payload: {} },
+      paymentRequirements: {},
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject({
+      isValid: false,
+      invalidReason: "invalid_payload",
+    });
   });
 
   it("opens transfers as offers, hidden from the transfer list until paid", async () => {
@@ -365,5 +397,70 @@ describe("x402 API", () => {
     );
 
     expect(res.status).toBe(200);
+  });
+
+  describe("POST /x402/offers", () => {
+    const offers = (body: Record<string, unknown>) =>
+      client(key.credentials).post("/api/x402/offers", body);
+
+    it("opens one offer per network for a price, and reuses it", async () => {
+      const first = await offers({ price: "0.01", currency: "usd" });
+
+      expect(first.status).toBe(200);
+      expect(first.json.accepts).toEqual([
+        expect.objectContaining({
+          scheme: "exact",
+          network: "eip155:8453",
+          asset: USDC,
+          amount: "10000",
+        }),
+      ]);
+      expect(first.json.networks["eip155:8453"]).toMatchObject({
+        symbol: "USDC",
+        decimals: 6,
+      });
+
+      const again = await offers({ price: "0.010", currency: "USD" });
+      expect(again.json.accepts[0].payTo).toBe(first.json.accepts[0].payTo);
+
+      const other = await offers({ price: "0.02", currency: "USD" });
+      expect(other.json.accepts[0].payTo).not.toBe(first.json.accepts[0].payTo);
+      expect(other.json.accepts[0].amount).toBe("20000");
+    });
+
+    it("renews an offer before it stops being reused", async () => {
+      const first = await offers({ price: "0.01", currency: "USD" });
+      const payTo = first.json.accepts[0].payTo;
+      const offered = await db.query.transfer.findFirst({
+        where: eq(transferTable.payinAddress, payTo),
+      });
+      await db
+        .update(quoteTable)
+        .set({ expiresAt: new Date(Date.now() + common.toMs(180)) })
+        .where(eq(quoteTable.id, offered!.quoteId));
+
+      const still = await offers({ price: "0.01", currency: "USD" });
+      expect(still.json.accepts[0].payTo).toBe(payTo);
+      await x402OfferRenewals();
+
+      const next = await offers({ price: "0.01", currency: "USD" });
+      expect(next.json.accepts[0].payTo).not.toBe(payTo);
+    });
+
+    it("offers only the networks asked for", async () => {
+      const res = await offers({
+        price: "1",
+        currency: "USD",
+        networks: ["eip155:10"],
+      });
+
+      expect(res.status).toBe(409);
+    });
+
+    it("refuses a currency without a price feed", async () => {
+      const res = await offers({ price: "1", currency: "XYZ" });
+
+      expect(res.status).toBe(422);
+    });
   });
 });

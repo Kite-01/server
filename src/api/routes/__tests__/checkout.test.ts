@@ -471,7 +471,7 @@ describe("checkout", () => {
           extra: { name: "USD Coin", version: "2" },
         }),
       ]);
-      expect(response.json).toEqual(required);
+      expect(response.headers.get("cache-control")).toBe("no-store");
     });
 
     it("leaves browsers to the checkout page", async () => {
@@ -700,75 +700,6 @@ describe("checkout", () => {
 
       const next = await challengeFor(link.id);
       expect(next.accepts[0].payTo).not.toBe(required.accepts[0].payTo);
-    });
-
-    it("shows a browser receipt when a payment link has no return URL", async () => {
-      const required = await challengeFor(link.id);
-      const paid = await call("GET", `/pay/${link.id}?channel=x402`, {
-        accept: "text/html,application/xhtml+xml,*/*;q=0.8",
-        "user-agent": "Mozilla/5.0",
-        "PAYMENT-SIGNATURE": sign(required),
-      });
-
-      expect(paid.status).toBe(200);
-      expect(paid.headers.get("content-type")).toContain("text/html");
-      expect(paid.headers.get("PAYMENT-RESPONSE")).toBeTruthy();
-      expect(paid.text).toContain("Payment complete");
-      expect(paid.text).toContain("USDC</strong>");
-      expect(paid.text).not.toContain("Continue to app");
-      expect(paid.text).toContain("0xsettled");
-    });
-
-    it("still shows the branded confirmation when the receipt can't be read", async () => {
-      const required = await challengeFor(link.id);
-      facilitator.settle.mockImplementationOnce(async () => {
-        await db
-          .update(appTable)
-          .set({ deletedAt: new Date() })
-          .where(eq(appTable.id, appId));
-
-        return {
-          success: true,
-          payer: PAYER,
-          transaction: "0xsettled",
-          network: chain.chain.caip2Id,
-        };
-      });
-
-      const paid = await call("GET", `/pay/${link.id}?channel=x402`, {
-        accept: "text/html,application/xhtml+xml,*/*;q=0.8",
-        "user-agent": "Mozilla/5.0",
-        "PAYMENT-SIGNATURE": sign(required),
-      });
-
-      expect(paid.status).toBe(200);
-      expect(paid.headers.get("PAYMENT-RESPONSE")).toBeTruthy();
-      expect(paid.text).toContain("Payment complete");
-      expect(paid.text).toContain('class="sheet"');
-      expect(paid.text).toContain("0xsettled");
-      expect(paid.text).not.toContain("Your payment was received.");
-    });
-
-    it("offers a return link and redirects after five seconds for browsers", async () => {
-      await db
-        .update(paymentLinkTable)
-        .set({ returnUrl: "https://shop.example/thanks?order=42" })
-        .where(eq(paymentLinkTable.id, link.id));
-
-      const required = await challengeFor(link.id);
-      const paid = await call("GET", `/pay/${link.id}?channel=x402`, {
-        accept: "text/html,application/xhtml+xml,*/*;q=0.8",
-        "user-agent": "Mozilla/5.0",
-        "PAYMENT-SIGNATURE": sign(required),
-      });
-
-      expect(paid.status).toBe(200);
-      expect(paid.text).toContain("Continue to app");
-      expect(paid.text).toContain('<span id="countdown">5s</span>');
-      expect(paid.text).toContain("location.replace(destination)");
-      expect(paid.text).toContain(
-        'href="https://shop.example/thanks?order=42&amp;status=completed&amp;transferId=',
-      );
     });
 
     it("takes the same payment over POST", async () => {

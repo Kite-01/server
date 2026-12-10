@@ -40,13 +40,6 @@ import {
 import { isNativeToken, shortAddress, txUrl } from "@/lib/format";
 import { EvmWalletProvider, useConnectEvmWallet } from "@/lib/evm-wallet";
 import {
-  connectNearWallet,
-  isNearAccountId,
-  nearNetworkOf,
-  sendNearPayment,
-  type NearWallet,
-} from "@/lib/near-wallet";
-import {
   connectStellarWallet,
   isStellarAddress,
   sendStellarPayment,
@@ -94,26 +87,17 @@ import { useParams } from "react-router-dom";
 import { formatUnits, isAddress, type Address } from "viem";
 import { Badge } from "@/components/ui/badge";
 
-const isNear = (chain: CheckoutChain) => chain.chainType === "Near";
 const isStellar = (chain: CheckoutChain) => chain.chainType === "Stellar";
 const isGno = (chain: CheckoutChain) => chain.chainType === "Gno";
 const EthereumLogo =
   "https://cdn.jsdelivr.net/gh/trustwallet/assets@master/blockchains/ethereum/info/logo.png";
-type AnyWallet = Wallet | NearWallet | StellarWallet | GnoWallet;
-const isNearWallet = (wallet: AnyWallet): wallet is NearWallet =>
-  "kind" in wallet && wallet.kind === "near";
+type AnyWallet = Wallet | StellarWallet | GnoWallet;
 const isStellarWallet = (wallet: AnyWallet): wallet is StellarWallet =>
   "kind" in wallet && wallet.kind === "stellar";
 const isGnoWallet = (wallet: AnyWallet): wallet is GnoWallet =>
   "kind" in wallet && wallet.kind === "gno";
 const chainTypeOf = (wallet: AnyWallet) =>
-  isNearWallet(wallet)
-    ? "Near"
-    : isStellarWallet(wallet)
-      ? "Stellar"
-      : isGnoWallet(wallet)
-        ? "Gno"
-        : "Evm";
+  isStellarWallet(wallet) ? "Stellar" : isGnoWallet(wallet) ? "Gno" : "Evm";
 
 type Token = CheckoutChain["tokens"][number];
 
@@ -1088,7 +1072,7 @@ const InstructionsStep = ({
         <div className="rounded-xl bg-white p-3">
           <QRCodeSVG
             value={
-              isNear(chain) || chain.chainId === null
+              chain.chainId === null
                 ? pay.address
                 : paymentUri(pay, chain.chainId)
             }
@@ -1681,7 +1665,6 @@ const PayFlow = () => {
         : allChains,
     [allChains, wallet],
   );
-  const nearChain = allChains.find(isNear);
   const stellarChain = allChains.find(isStellar);
   const gnoChain = allChains.find(isGno);
   const chain = chains.find((item) => item.id === chainId) ?? chains[0];
@@ -1801,20 +1784,6 @@ const PayFlow = () => {
     setStep({ kind: "token" });
   };
 
-  const chooseNearWallet = () =>
-    run("near-wallet", async (progress) => {
-      if (!nearChain) return;
-      progress("Waiting for your NEAR wallet…");
-      const near = await connectNearWallet(nearNetworkOf(nearChain.caip2Id));
-      if (!near) return;
-
-      setWallet(near);
-      setAccount(near.accountId);
-      setChainId(nearChain.id);
-      setToken(null);
-      setStep({ kind: "token" });
-    });
-
   const chooseStellarWallet = () =>
     run("stellar-wallet", async (progress) => {
       if (!stellarChain) return;
@@ -1856,19 +1825,6 @@ const PayFlow = () => {
         />
       ),
       connect: () => chooseWallet(),
-    },
-    {
-      type: "Near",
-      name: "NEAR",
-      logo: nearChain?.icon,
-      icon: (
-        <IconTile className="bg-ink">
-          {nearChain && (
-            <img src={nearChain.icon} alt="" className="size-10 rounded-full" />
-          )}
-        </IconTile>
-      ),
-      connect: () => chooseNearWallet(),
     },
     {
       type: "Stellar",
@@ -1931,23 +1887,6 @@ const PayFlow = () => {
   const payWithWallet = (q: Quote) =>
     run("pay", async (progress) => {
       if (!wallet || !account || !chain) return;
-
-      if (isNearWallet(wallet)) {
-        progress("Preparing payment…");
-        const transfer = await openTransfer(q, wallet.accountId);
-        const { address, tokenAddress, amount } = transfer.paymentInstructions;
-
-        progress("Confirm in your wallet…");
-        const txHash = await sendNearPayment(
-          wallet,
-          tokenAddress,
-          address,
-          amount,
-        );
-
-        setStep({ kind: "status", transferId: transfer.id, txHash });
-        return;
-      }
 
       if (isStellarWallet(wallet)) {
         progress("Preparing payment…");
@@ -2111,12 +2050,9 @@ const PayFlow = () => {
                 disabled={!!busy || !families.length}
                 busy={
                   families.length === 1 &&
-                  [
-                    "wallet",
-                    "near-wallet",
-                    "stellar-wallet",
-                    "gno-wallet",
-                  ].includes(busy?.on ?? "")
+                  ["wallet", "stellar-wallet", "gno-wallet"].includes(
+                    busy?.on ?? "",
+                  )
                 }
               />
               <Option
@@ -2186,7 +2122,6 @@ const PayFlow = () => {
                 busy={
                   busy?.on ===
                   ({
-                    Near: "near-wallet",
                     Stellar: "stellar-wallet",
                     Gno: "gno-wallet",
                   }[family.type] ?? "wallet")
@@ -2268,13 +2203,11 @@ const PayFlow = () => {
     );
   } else if (step.kind === "review" && chain && token) {
     const refund = refundAddress.trim();
-    const refundValid = isNear(chain)
-      ? isNearAccountId(refund)
-      : isStellar(chain)
-        ? isStellarAddress(refund)
-        : isGno(chain)
-          ? isGnoAddress(refund)
-          : isAddress(refund);
+    const refundValid = isStellar(chain)
+      ? isStellarAddress(refund)
+      : isGno(chain)
+        ? isGnoAddress(refund)
+        : isAddress(refund);
 
     body = (
       <>

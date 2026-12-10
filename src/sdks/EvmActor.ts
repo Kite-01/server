@@ -62,7 +62,9 @@ export class EvmActor implements OnchainActor {
     if (!client) {
       client = createPublicClient({
         chain: getViemChain(caip2Id),
-        transport: getRpcsTransport(urls),
+        transport: getRpcsTransport(urls, {
+          rank: true,
+        }),
       });
 
       this.clients.set(key, client);

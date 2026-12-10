@@ -24,6 +24,7 @@ describe("x402 discovery API", () => {
     ownerAppId: string,
     url: string,
     lastSettledAt = new Date(),
+    values: Partial<typeof x402Resource.$inferInsert> = {},
   ) => {
     const [row] = await db
       .insert(x402Resource)
@@ -33,6 +34,7 @@ describe("x402 discovery API", () => {
         accepts: [{ network: "eip155:8453" }],
         extensions: { bazaar: {} },
         lastSettledAt,
+        ...values,
       })
       .returning();
     return row;
@@ -157,6 +159,55 @@ describe("x402 discovery API", () => {
 
     const allApps = await call("GET", "/api/x402/discovery/resources", {});
     expect(allApps.json.pagination.total).toBe(3);
+  });
+
+  it("filters by the standard payTo, scheme, network and extensions parameters", async () => {
+    const base = await resource(
+      appId,
+      "https://api.example.com/base",
+      undefined,
+      {
+        mimeType: "application/json",
+        accepts: [{ scheme: "exact", network: "eip155:8453", payTo: "0xbase" }],
+        extensions: { bazaar: {}, "payment-identifier": {} },
+      },
+    );
+    await callForResource(base, { ageHours: 1, payer: "0x1", usd: "1" });
+
+    const stellar = await resource(
+      appId,
+      "https://api.example.com/stellar",
+      undefined,
+      {
+        accepts: [
+          { scheme: "exact", network: "stellar:pubnet", payTo: "CSTELLAR" },
+        ],
+      },
+    );
+    await callForResource(stellar, { ageHours: 1, payer: "0x2", usd: "1" });
+
+    const urls = async (query: string) => {
+      const response = await call(
+        "GET",
+        `/api/x402/discovery/resources?${query}`,
+        {},
+      );
+      expect(response.status).toBe(200);
+      return response.json.items.map(
+        (item: { resource: string }) => item.resource,
+      );
+    };
+
+    expect(await urls("network=stellar:pubnet")).toEqual([stellar.url]);
+    expect(await urls("payTo=0xbase")).toEqual([base.url]);
+    expect(await urls("scheme=exact")).toHaveLength(2);
+    expect(await urls("scheme=upto")).toEqual([]);
+    expect(await urls("extensions=payment-identifier")).toEqual([base.url]);
+
+    const [item] = (
+      await call("GET", "/api/x402/discovery/resources?payTo=0xbase", {})
+    ).json.items;
+    expect(item.mimeType).toBe("application/json");
   });
 
   it("rejects unsupported resource types", async () => {

@@ -56,18 +56,15 @@ vi.mock("../shared/scheduler", async () => {
 });
 
 vi.mock("../shared/onchainActor", async () => {
-  const { fakeActor, fakeNearActor, fakeStellarActor, fakeGnoActor } =
+  const { fakeActor, fakeStellarActor, fakeGnoActor } =
     await import("./mocks.js");
   return {
     getOnchainActor: (chainType: string) =>
-      chainType === "Near"
-        ? fakeNearActor
-        : chainType === "Stellar"
-          ? fakeStellarActor
-          : chainType === "Gno"
-            ? fakeGnoActor
-            : fakeActor,
-    getNearActor: () => fakeNearActor,
+      chainType === "Stellar"
+        ? fakeStellarActor
+        : chainType === "Gno"
+          ? fakeGnoActor
+          : fakeActor,
     getStellarActor: () => fakeStellarActor,
     getGnoActor: () => fakeGnoActor,
     OnchainActorMap: {},
