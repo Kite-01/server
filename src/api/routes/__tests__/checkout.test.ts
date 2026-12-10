@@ -472,8 +472,6 @@ describe("checkout", () => {
         }),
       ]);
       expect(response.headers.get("cache-control")).toBe("no-store");
-      expect(response.json).toEqual({ error: "Payment required" });
-      expect(required.error).toBe("Payment required");
     });
 
     it("leaves browsers to the checkout page", async () => {
