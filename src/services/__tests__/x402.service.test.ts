@@ -24,7 +24,6 @@ import {
 } from "../../test/transfers";
 import {
   fakeActor,
-  nearOperator,
   fakeStellarActor,
   operatorAddress,
   resetMocks,
@@ -47,6 +46,8 @@ import { declarePaymentIdentifierExtension } from "@x402/extensions/payment-iden
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TransferStatus } from "../../shared/constants";
 import { ChainService } from "../Chain.service";
+import { clearTokenDomains } from "../Token.service";
+import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { x402Service } from "../x402.service";
 import { common } from "../../shared/common";
 import { kite } from "../../shared/kiteContract";
@@ -183,6 +184,7 @@ describe("x402Service", () => {
 
   beforeEach(async () => {
     resetMocks();
+    clearTokenDomains();
     for (const fn of [
       ...Object.values(client),
       ...Object.values(facilitator),
@@ -262,7 +264,6 @@ describe("x402Service", () => {
       expect(supported.extensions).toEqual(["bazaar", "payment-identifier"]);
       expect(supported.signers).toEqual({
         "eip155:*": [operatorAddress],
-        "near:*": [nearOperator],
         "stellar:*": [fakeStellarActor.keypair(1).publicKey()],
       });
     });
@@ -835,6 +836,79 @@ describe("x402Service", () => {
       expect(await db.query.x402Resource.findFirst()).toMatchObject({
         iconUrl: null,
       });
+    });
+
+    it("catalogs the resource and bazaar info the client signed", async () => {
+      const { bazaar } = declareDiscoveryExtension({
+        input: {
+          city: "Paris",
+        },
+        inputSchema: {
+          properties: {
+            city: {
+              type: "string",
+            },
+          },
+        },
+        output: {
+          example: {
+            temp: 20,
+          },
+        },
+      });
+
+      const info = bazaar.info as {
+        input: Record<string, unknown>;
+      };
+      info.input.method = "GET";
+
+      const row = await open();
+      const requirements = requirementsFor(row);
+      const payload = {
+        ...payloadFor(requirements),
+        resource: {
+          url: "https://api.example.com/weather?city=Paris",
+          description: "Current weather",
+          mimeType: "application/json",
+        },
+        extensions: { bazaar },
+      };
+
+      const result = await service.settle(
+        appId,
+        payload as never,
+        requirements as never,
+      );
+
+      expect(result.success).toBe(true);
+      const catalogued = await db.query.x402Resource.findFirst();
+      expect(catalogued).toMatchObject({
+        appId,
+        // one entry per route: the official extractor drops the query
+        url: "https://api.example.com/weather",
+        description: "Current weather",
+        mimeType: "application/json",
+        accepts: [requirements],
+        extensions: { bazaar },
+      });
+      expect((await reload(row.id)).x402ResourceId).toBe(catalogued!.id);
+    });
+
+    it("does not catalog a payment whose bazaar info doesn't validate", async () => {
+      const row = await open();
+      const requirements = requirementsFor(row);
+
+      await service.settle(
+        appId,
+        {
+          ...payloadFor(requirements),
+          resource: { url: "https://api.example.com/weather" },
+          extensions: { bazaar: { info: { input: { type: "http" } } } },
+        } as never,
+        requirements as never,
+      );
+
+      expect(await db.query.x402Resource.findMany()).toEqual([]);
     });
 
     it("does not catalog failed or non-bazaar settlements", async () => {

@@ -10,7 +10,6 @@ import {
   OperatorTransactionFailedError,
 } from "../shared/errors";
 import {
-  getNearActor,
   getOnchainActor,
   getStellarActor,
   getGnoActor,
@@ -20,16 +19,12 @@ import { Address as StellarAddress, nativeToScVal } from "@stellar/stellar-sdk";
 import { db, dbWithTransaction, type Transaction } from "../db";
 import { chain, deposit, operatorForward, token } from "../db/schema";
 import { StellarSimulationError } from "../sdks/StellarActor";
-import { type NearFunctionCall } from "../sdks/NearActor";
 import { and, eq, inArray, lt } from "drizzle-orm";
-import { NearNativeToken } from "../shared/nearAccount";
 import { GnoCallError } from "../sdks/GnoActor";
 import { Scheduler } from "../shared/scheduler";
 import { KvService } from "./Kv.service";
 import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
-
-const NearFtGas = 30_000_000_000_000n;
 
 export class OperatorForwardService {
   private markSent = async (forwardId: string, blockchainHash: string) => {
@@ -392,27 +387,6 @@ export class OperatorForwardService {
       return;
     }
 
-    if (chain.type === ChainType.Near) {
-      const result = await this.sendOnNear(
-        caip2Id,
-        row.transfer.quote.chain.config?.rpcUrls ?? [],
-        tokenAddress,
-        row.recipient,
-        row.amount,
-      );
-
-      if (result.status === "success") {
-        await this.markSent(row.id, result.transactionHash);
-      } else {
-        await this.markFailed(
-          row.id,
-          `The forward failed on-chain: ${result.failure ?? "unknown error"}`,
-        );
-      }
-
-      return;
-    }
-
     try {
       const transactionHash = await onchainActor.sendTransaction(
         {
@@ -447,56 +421,6 @@ export class OperatorForwardService {
 
       throw e;
     }
-  };
-
-  private sendOnNear = async (
-    caip2Id: Caip2Id,
-    rpcUrls: string[],
-    tokenAddress: string,
-    recipient: string,
-    amount: bigint,
-  ) => {
-    const actor = getNearActor();
-
-    if (tokenAddress === NearNativeToken) {
-      return actor.transferNear(caip2Id, recipient, amount, rpcUrls);
-    }
-
-    const registered = await actor.view<unknown>(
-      caip2Id,
-      tokenAddress,
-      "storage_balance_of",
-      { account_id: recipient },
-      rpcUrls,
-    );
-
-    const calls: NearFunctionCall[] = [];
-    if (!registered) {
-      const bounds = await actor.view<{ min: string }>(
-        caip2Id,
-        tokenAddress,
-        "storage_balance_bounds",
-        {},
-        rpcUrls,
-      );
-      calls.push({
-        contractId: tokenAddress,
-        method: "storage_deposit",
-        args: { account_id: recipient, registration_only: true },
-        deposit: BigInt(bounds.min),
-        gas: NearFtGas,
-      });
-    }
-
-    calls.push({
-      contractId: tokenAddress,
-      method: "ft_transfer",
-      args: { receiver_id: recipient, amount: amount.toString() },
-      deposit: 1n,
-      gas: NearFtGas,
-    });
-
-    return actor.functionCall(caip2Id, calls, rpcUrls);
   };
 
   requeueStuck = async () => {

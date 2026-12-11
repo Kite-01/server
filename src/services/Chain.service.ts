@@ -3,7 +3,6 @@ import {
   isProviderConfiguredForAction,
 } from "../shared/providers";
 import {
-  getNearActor,
   getOnchainActor,
   getStellarActor,
   getGnoActor,
@@ -25,7 +24,6 @@ import { db, dbWithTransaction } from "../db";
 import { KiteFactory__factory } from "@kite-01/contracts/typechain/factories/contracts/KiteFactory__factory.js";
 import { type OnchainNotifier } from "../sdks/interfaces/OnchainNotifier";
 import { isStellarContract } from "../shared/stellarAddress";
-import { isNearAccountId } from "../shared/kiteNearContract";
 import { chainStatusOf } from "./x402Access.service";
 import { isGnoRealm } from "../shared/gnoAddress";
 import { Scheduler } from "../shared/scheduler";
@@ -176,46 +174,6 @@ export class ChainService {
     }
   };
 
-  private assertNearFactory = async (
-    caip2Id: Caip2Id,
-    input: Omit<typeof chainConfig.$inferInsert, "chainId">,
-  ) => {
-    if (!isNearAccountId(input.kiteFactoryAddress)) {
-      throw new AppError(
-        "The Kite factory account is not a valid NEAR account",
-      );
-    }
-
-    if (input.onchainNotifierProviders?.length) {
-      throw new AppError(
-        "NEAR has no onchain notifier; deposits are found by the balance check",
-      );
-    }
-
-    if (input.gasSponsorProviders?.length) {
-      throw new AppError("NEAR has no gas sponsor; the operator pays gas");
-    }
-
-    const actor = getNearActor();
-    const isOperator = await actor
-      .view<boolean>(
-        caip2Id,
-        input.kiteFactoryAddress,
-        "is_operator",
-        { account_id: actor.getAddress() },
-        input.rpcUrls ?? [],
-      )
-      .catch(() => {
-        throw new AppError("Is this a valid Kite factory contract?");
-      });
-
-    if (!isOperator) {
-      throw new AppError(
-        "The server's NEAR account is not an operator on the provided Kite factory",
-      );
-    }
-  };
-
   private assertGnoRealm = async (
     caip2Id: Caip2Id,
     input: Omit<typeof chainConfig.$inferInsert, "chainId">,
@@ -305,9 +263,7 @@ export class ChainService {
     const internalChain = getChain(chain.caip2Id);
     const onchainActor = getOnchainActor(internalChain.type);
 
-    if (internalChain.type === ChainType.Near) {
-      await this.assertNearFactory(chain.caip2Id, input);
-    } else if (internalChain.type === ChainType.Stellar) {
+    if (internalChain.type === ChainType.Stellar) {
       await this.assertStellarFactory(chain.caip2Id, input);
 
       const settlementToken = await db.query.token.findFirst({

@@ -13,7 +13,7 @@ Kite is an open-source crypto payment processor that a business runs itself. The
 
 Each payment settles to the business's own address on the chain it was paid on, or, where the business sets a payout chain, is carried there as USDC through Circle's CCTP.
 
-This repository is the server: the API, the dashboard the business runs it from, and the checkout page customers pay on. The contracts ([EVM](https://github.com/Kite-01/contracts), [NEAR](https://github.com/Kite-01/near-contracts), [Stellar](https://github.com/Kite-01/stellar-contracts), [Gno.land](https://github.com/Kite-01/gno-contracts)) and the [SDK](https://github.com/Kite-01/monorepo) live in their own repositories.
+This repository is the server: the API, the dashboard the business runs it from, and the checkout page customers pay on. The contracts ([EVM](https://github.com/Kite-01/contracts), [Stellar](https://github.com/Kite-01/stellar-contracts), [Gno.land](https://github.com/Kite-01/gno-contracts)) and the [SDK](https://github.com/Kite-01/monorepo) live in their own repositories.
 
 ## Try it
 
@@ -44,12 +44,9 @@ What Kite can do on a chain depends on the providers that support it. [`src/shar
 - **On chains without an onchain notifier**, deposits are found by a balance check every minute, and deposit webhooks aren't sent.
 - **On chains without a gas sponsor**, the operator wallet pays the gas. The dashboard warns when it runs low.
 - **x402 is off** until it's turned on for the chain and for the app.
-- **x402 needs EIP-3009** on EVM chains: where the settlement token doesn't support it, agents can't pay. On NEAR, agents pay any NEP-141 token with a delegated `ft_transfer`, not native NEAR.
-- **NEAR, Stellar and Gno.land are in beta.**
-- **On NEAR**:
-  - Deposits are found by the balance check, as on chains without a notifier.
-  - Swap quotes come from Rhea's spot price rather than a time-weighted average, though the deposit contract still enforces the minimum it settles for.
-  - A token transfer costs one registration on the pay-in token (about 0.00125 NEAR) when it opens; a native NEAR one costs nothing. The deposit account is only created once there's a payment to settle or refund, and its reserve and registration deposits come back when it's finished.
+- **x402 needs EIP-3009** on EVM chains: where the settlement token doesn't support it, agents can't pay.
+- **Stellar and Gno.land are in beta.**
+- **NEAR isn't a settlement chain**: a customer holding tokens on NEAR pays through NEAR Intents, which swaps them into a chain the app accepts.
 - **On Stellar:**
   - Deposits are found by the balance check, as on chains without a notifier.
   - The pay-in address is a contract (`C…`). Customers pay with the token's own `transfer`, from a wallet that can send to a contract address, or from the checkout's wallet button (Stellar Wallets Kit: Freighter, xBull, Lobstr, Albedo, Rabet, Hana and others). Classic payments, and most exchanges, can't send to it.
@@ -70,13 +67,15 @@ What Kite can do on a chain depends on the providers that support it. [`src/shar
 - **Agent payments**: a payment link is also an [x402](https://www.x402.org) resource. An agent that requests `/pay/<id>?channel=x402` with GET or POST gets a `402` offering every network where the app and the chain take x402, signs one and pays by repeating the request. A plain `/pay/<id>` still serves the checkout page, and advertises the x402 URL in `X-Kite-X402-URL`.
 - **Its own x402 facilitator**: Kite verifies and settles x402 payments itself, with no third-party facilitator. The agent only signs, and never needs gas:
   - on EVM chains it signs an EIP-3009 authorization, which the operator wallet submits, through the gas sponsor where one is set;
-  - on NEAR it signs a delegated `ft_transfer`, which the operator relays as a meta transaction;
   - on Stellar it signs a Soroban authorization for one token `transfer`, which Kite's facilitator account submits and the operator fee-bumps.
   - on Gno.land it signs a bank send of GNOT with [`@gnolang/x402`](https://github.com/gnolang/x402), which Kite verifies and broadcasts. This is the one chain where the agent pays its own gas: Gno.land has no fee sponsorship.
   - A settlement that is still confirming answers `402` with `settlement_pending`; retry the same signed request. Kite finishes the settlement even if the client stops retrying.
-  - Your backend can use it too, with an API key scoped to `x402`: `/api/x402/supported`, `/api/x402/pay`, `/api/x402/transfer/<id>/requirements`, `/api/x402/verify` and `/api/x402/settle`.
-  - Settled resources are listed publicly at `/api/x402/discovery/resources`, with per-resource call, payer and volume metrics.
-  - A client can send the `payment-identifier` extension; paying with an identifier another transfer already used answers `409`.
+  - Your backend can use it too, with an API key scoped to `x402`: `/api/x402/supported`, `/api/x402/offers`, `/api/x402/pay`, `/api/x402/transfer/<id>/requirements`, `/api/x402/verify` and `/api/x402/settle`. [`@kite-01/x402`](https://github.com/Kite-01/monorepo) plugs these into x402's own resource server.
+  - `POST /api/x402/offers` takes a `price` and `currency` and returns the payment requirements for every network the app takes x402 on, one Kite offer each. It reuses an offer while a payer still has time to pay it, and opens the next one in the background a minute before that, so call it again before the offers expire.
+  - `/verify` and `/settle` answer as any x402 facilitator does: a refused payment is a `200` with `isValid: false` and an `invalidReason`, or `success: false` and an `errorReason`, such as `invalid_payload`, `unknown_pay_to`, `offer_expired`, `invalid_network`, `invalid_payment_requirements`, `payment_already_used`, `settlement_in_progress` or `payment_identifier_conflict`. A missing or invalid API key, or a server error, is still an HTTP error.
+  - Settled resources are listed publicly at `/api/x402/discovery/resources`, with per-resource call, payer and volume metrics. As in x402's Bazaar, the entry comes from the `bazaar` extension the payer signed, and the list filters by `type`, `payTo`, `scheme`, `network` and `extensions`. The `resource` that `/settle` still takes is deprecated, and will be removed in the next major release.
+  - A client can send the `payment-identifier` extension; paying with an identifier another transfer already used is refused with `payment_identifier_conflict`, or answers `409` on a payment link.
+  - Where Kite differs from a stock facilitator, it's on purpose: every offer is a transfer to its own Kite contract, so `payTo` changes from offer to offer; requests are signed with an API key; a settlement can answer `settlement_pending`; and one resource is offered on several chains.
 - **Any token in, your token out**: payments in another token are swapped through Uniswap V3, or V2 where a chain has no V3. They're priced from time-weighted averages, so a pool someone just moved can't skew a quote.
 - **Settlement on-chain**: each payment runs through its own [Kite contract](https://github.com/Kite-01/contracts), which settles, pays fees or refunds.
 - **Stellar as a chain**: each payment gets its own Soroban contract, at a `C…` address derived from the transfer before anything is deployed, as on the other chains.
@@ -90,10 +89,6 @@ What Kite can do on a chain depends on the providers that support it. [`src/shar
   - A customer can pay in another GRC20 than the settlement token: `Settle` swaps it on GnoSwap as the deposit address, with a minimum output, before paying anyone.
   - Quotes come from GnoSwap's `DrySwapRoute`, held to the pool's time-weighted price from `Observe`, as on Uniswap. Onyx prices GNOT through a GNOT/tUSD pool, tUSD being a test dollar with a faucet.
   - Agents pay with x402, in GNOT.
-- **NEAR as a chain** (beta): on NEAR, each payment gets its own deposit account in the same way, which the customer pays with any NEAR wallet or exchange.
-  - The account's id is derived from the transfer, before it exists (a [NEP-616](https://github.com/near/NEPs/pull/616) `0s…` account running the `kite-deposit` global contract).
-  - Swaps go through Rhea Finance.
-  - Agents pay with x402.
 - **CCTP payouts**: an app can set a payout chain and address. A payment on another CCTP chain settles by burning its USDC through Circle's CCTP, and Kite mints it on the payout chain once Circle attests the burn. Where that can't happen, the payment settles locally to the app's address on the paying chain.
 - **Webhooks** for transfers, deposits, recoveries, excess refunds and payouts, signed so you can verify them. System webhooks, made with the root key and no app, get chain events.
 - **Apps and API keys**: separate businesses or projects, each with the chains it accepts and an address on each, and scoped API keys.
@@ -157,7 +152,7 @@ You need [Bun](https://bun.sh) 1.4+ and PostgreSQL.
 
    The API and dashboard run together on `KITE_PORT` with hot reload.
 
-5. **Deploy your own Kite factory** on each chain you'll take payments on, as described in [Deploying](https://github.com/Kite-01/contracts#deploying) in the contracts repository ([NEAR](https://github.com/Kite-01/near-contracts#deploying-from-scratch), [Stellar](https://github.com/Kite-01/stellar-contracts#deploying-on-testnet), [Gno.land](https://github.com/Kite-01/gno-contracts#deploying-on-testnet)). Make your server's operator wallet its operator. Kite only settles through a factory where its operator wallet holds the operator role, so it refuses anyone else's, ours included.
+5. **Deploy your own Kite factory** on each chain you'll take payments on, as described in [Deploying](https://github.com/Kite-01/contracts#deploying) in the contracts repository ([Stellar](https://github.com/Kite-01/stellar-contracts#deploying-on-testnet), [Gno.land](https://github.com/Kite-01/gno-contracts#deploying-on-testnet)). Make your server's operator wallet its operator. Kite only settles through a factory where its operator wallet holds the operator role, so it refuses anyone else's, ours included.
 
    The operator wallet comes from `KITE_OPERATOR_MNEMONIC`, with an address on each kind of chain. The dashboard lists them under the settings menu, at the bottom of the sidebar.
 
@@ -223,23 +218,23 @@ The full API is documented at `/openapi`, with the spec at `/openapi/json`. Ever
 
 All settings come from environment variables, checked at startup:
 
-| Variable                          | Required | Description                                                                                                                                        |
-| --------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `KITE_PUBLIC_BASE_URL`            | yes      | The public URL of this server, used for provider callbacks and links                                                                               |
-| `KITE_PG_DB_URL`                  | yes      | Postgres connection URL                                                                                                                            |
-| `KITE_PG_DB_CERTIFICATE`          | no       | CA certificate (PEM) to verify Postgres over TLS; `\n` escapes work. Leave `sslmode` out of the URL when it's set                                  |
-| `KITE_ENCRYPTION_KEY`             | yes      | 32 random bytes, base64 (`openssl rand -base64 32`); encrypts secrets at rest                                                                      |
-| `KITE_OPERATOR_MNEMONIC`          | yes      | BIP-39 mnemonic of the operator wallet that settles and refunds transfers. On NEAR the operator is the implicit account of its `m/44'/397'/0'` key |
-| `KITE_ROOT_KEY`                   | yes      | At least 16 characters; signs you into the dashboard and grants full API access                                                                    |
-| `KITE_DEMO_KEY`                   | no       | At least 16 characters; signs into the dashboard view only. It can't change anything or see providers and the KV store                             |
-| `KITE_PORT`                       |          | Default `3000`                                                                                                                                     |
-| `KITE_ENABLE_DASHBOARD`           |          | Serve the dashboard. The checkout at `/pay` is served either way. Default `true`                                                                   |
-| `KITE_ENABLE_OPENAPI_UI_SPECS`    |          | Serve `/openapi`. Default `true`                                                                                                                   |
-| `KITE_ENABLE_OPENAPI_UI_PROVIDER` |          | `scalar` (default) or `swagger`                                                                                                                    |
-| `KITE_IS_TESTNET`                 |          | Run on testnets instead of mainnets. Default `false`                                                                                               |
-| `KITE_CCTP_IRIS_URL`              |          | Circle's attestation API for payouts. Default `https://iris-api-sandbox.circle.com` on testnet, `https://iris-api.circle.com` otherwise            |
-| `KITE_PG_POOL_MAX`                |          | Most connections the app's queries hold. Default `10`                                                                                              |
-| `KITE_PG_BOSS_POOL_MAX`           |          | Most connections the job queue holds, plus one it keeps for listening. Default `20`                                                                |
+| Variable                          | Required | Description                                                                                                                             |
+| --------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `KITE_PUBLIC_BASE_URL`            | yes      | The public URL of this server, used for provider callbacks and links                                                                    |
+| `KITE_PG_DB_URL`                  | yes      | Postgres connection URL                                                                                                                 |
+| `KITE_PG_DB_CERTIFICATE`          | no       | CA certificate (PEM) to verify Postgres over TLS; `\n` escapes work. Leave `sslmode` out of the URL when it's set                       |
+| `KITE_ENCRYPTION_KEY`             | yes      | 32 random bytes, base64 (`openssl rand -base64 32`); encrypts secrets at rest                                                           |
+| `KITE_OPERATOR_MNEMONIC`          | yes      | BIP-39 mnemonic of the operator wallet that settles and refunds transfers                                                               |
+| `KITE_ROOT_KEY`                   | yes      | At least 16 characters; signs you into the dashboard and grants full API access                                                         |
+| `KITE_DEMO_KEY`                   | no       | At least 16 characters; signs into the dashboard view only. It can't change anything or see providers and the KV store                  |
+| `KITE_PORT`                       |          | Default `3000`                                                                                                                          |
+| `KITE_ENABLE_DASHBOARD`           |          | Serve the dashboard. The checkout at `/pay` is served either way. Default `true`                                                        |
+| `KITE_ENABLE_OPENAPI_UI_SPECS`    |          | Serve `/openapi`. Default `true`                                                                                                        |
+| `KITE_ENABLE_OPENAPI_UI_PROVIDER` |          | `scalar` (default) or `swagger`                                                                                                         |
+| `KITE_IS_TESTNET`                 |          | Run on testnets instead of mainnets. Default `false`                                                                                    |
+| `KITE_CCTP_IRIS_URL`              |          | Circle's attestation API for payouts. Default `https://iris-api-sandbox.circle.com` on testnet, `https://iris-api.circle.com` otherwise |
+| `KITE_PG_POOL_MAX`                |          | Most connections the app's queries hold. Default `10`                                                                                   |
+| `KITE_PG_BOSS_POOL_MAX`           |          | Most connections the job queue holds, plus one it keeps for listening. Default `20`                                                     |
 
 Each running instance can hold `KITE_PG_POOL_MAX + KITE_PG_BOSS_POOL_MAX + 1` connections, and a deploy briefly runs two. On a database with few connections, size the pools to fit twice in its limit: with 20, for example, `KITE_PG_POOL_MAX=3` and `KITE_PG_BOSS_POOL_MAX=3`.
 
@@ -310,7 +305,6 @@ The code lives in `src/`: routes in `api/`, business logic in `services/`, chain
 ## Related repositories
 
 - [Kite-01/contracts](https://github.com/Kite-01/contracts): the `KiteFactory` and `Kite` contracts, published as `@kite-01/contracts` (MIT).
-- [Kite-01/near-contracts](https://github.com/Kite-01/near-contracts): `factory` and `kite`, the same on NEAR (MIT).
 - [Kite-01/stellar-contracts](https://github.com/Kite-01/stellar-contracts): `factory` and `kite`, the same on Stellar, as Soroban contracts (MIT).
 - [Kite-01/gno-contracts](https://github.com/Kite-01/gno-contracts): the Kite realm and its transfer package on Gno.land (MIT).
 - [Kite-01/monorepo](https://github.com/Kite-01/monorepo): `@kite-01/sdk`, for calling the API and verifying webhooks (MIT).

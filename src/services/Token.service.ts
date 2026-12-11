@@ -4,7 +4,6 @@ import {
   type WithPageInput,
 } from "../shared/pagination";
 import {
-  getNearActor,
   getOnchainActor,
   getStellarActor,
   getGnoActor,
@@ -13,7 +12,6 @@ import { type Address, type Hex, erc20Abi, isAddress, parseAbi } from "viem";
 import { AppError, NotFoundError, PreconditionError } from "../shared/errors";
 import { and, eq, desc, count, ilike, or, isNull } from "drizzle-orm";
 import { ChainType, Provider, zeroBytes32 } from "../shared/constants";
-import { isNearAccountId, NearNativeToken } from "../shared/kiteNearContract";
 import { GnoNativeToken, isGnoToken } from "../shared/gnoAddress";
 import { getChain, readContracts } from "../shared/chains";
 import { chainConfig, token } from "../db/schema";
@@ -23,11 +21,17 @@ import { common } from "../shared/common";
 import { Http } from "../sdks/Http";
 import { db } from "../db";
 
+const tokenDomains = new Map<
+  string,
+  Promise<{ name: string; version: string } | null>
+>();
+
+export const clearTokenDomains = () => tokenDomains.clear();
+
 export class TokenService {
   findTokenByAddress = async (chainId: string, tokenAddress: string) => {
     if (
       !isAddress(tokenAddress, { strict: false }) &&
-      !isNearAccountId(tokenAddress) &&
       !isStellarContract(tokenAddress.toUpperCase()) &&
       !isGnoToken(tokenAddress)
     ) {
@@ -87,13 +91,11 @@ export class TokenService {
       string | undefined;
 
     const isNative =
-      chain_.type === ChainType.Near
-        ? address === NearNativeToken
-        : chain_.type === ChainType.Stellar
-          ? address === chain_.contracts.nativeToken
-          : chain_.type === ChainType.Gno
-            ? address === GnoNativeToken
-            : common.isZeroAddress(address);
+      chain_.type === ChainType.Stellar
+        ? address === chain_.contracts.nativeToken
+        : chain_.type === ChainType.Gno
+          ? address === GnoNativeToken
+          : common.isZeroAddress(address);
 
     const isToken =
       chain_.type === ChainType.Gno
@@ -113,40 +115,6 @@ export class TokenService {
         name: chain_.nativeCurrency.name,
         supportsEIP3009: false,
         icon: descriptor ? `${TWAssetsUrl}/${descriptor}/info/logo.png` : null,
-      });
-    }
-
-    if (chain_.type === ChainType.Near) {
-      const metadata = await getNearActor()
-        .view<{
-          name: string;
-          symbol: string;
-          decimals: number;
-          icon: string | null;
-        }>(
-          chain.caip2Id,
-          address,
-          "ft_metadata",
-          {},
-          chain.config?.rpcUrls ?? [],
-        )
-        .catch(() => null);
-
-      if (!metadata || typeof metadata.decimals !== "number") {
-        throw new AppError("Could not get meta information for token");
-      }
-
-      return saveToken({
-        chainId,
-        address,
-        symbol: metadata.symbol,
-        decimals: metadata.decimals,
-        name: metadata.name,
-        supportsEIP3009: false,
-        icon:
-          metadata.icon && metadata.icon.length <= 16_384
-            ? metadata.icon
-            : null,
       });
     }
 
@@ -375,15 +343,31 @@ export class TokenService {
     });
   };
 
-  readTokenDomain = async (
+  // a token's name and version never change, so each is read from the chain once per process
+  readTokenDomain = (caip2Id: Caip2Id, tokenAddress: string) => {
+    const key = `${caip2Id}:${tokenAddress.toLowerCase()}`;
+    const cached = tokenDomains.get(key);
+    if (cached) return cached;
+
+    const reading = this.readTokenDomainOnchain(caip2Id, tokenAddress);
+    tokenDomains.set(key, reading);
+
+    // a failed read or a token without a domain is read again next time
+    const forget = () => {
+      if (tokenDomains.get(key) === reading) tokenDomains.delete(key);
+    };
+    reading.then((domain) => domain ?? forget(), forget);
+
+    return reading;
+  };
+
+  private readTokenDomainOnchain = async (
     caip2Id: Caip2Id,
     tokenAddress: string,
-    payer?: string,
-    nonce?: string,
   ) => {
     const onchainActor = getOnchainActor(getChain(caip2Id).type);
-    if (!payer) payer = onchainActor.getAddress();
-    if (!nonce) nonce = zeroBytes32;
+    const payer = onchainActor.getAddress();
+    const nonce = zeroBytes32;
 
     const address = tokenAddress as Address;
     const abi = parseAbi([

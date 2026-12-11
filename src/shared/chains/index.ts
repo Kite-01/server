@@ -44,15 +44,6 @@ export const getEvmChain = (caip2Id: Caip2Id) => {
   return chain;
 };
 
-export const getNearChain = (caip2Id: Caip2Id) => {
-  const chain = getChain(caip2Id);
-  if (chain.type !== ChainType.Near) {
-    throw new AppError(`${chain.name} is not a NEAR chain`);
-  }
-
-  return chain;
-};
-
 export const getStellarChain = (caip2Id: Caip2Id) => {
   const chain = getChain(caip2Id);
   if (chain.type !== ChainType.Stellar) {
@@ -71,10 +62,13 @@ export const getGnoChain = (caip2Id: Caip2Id) => {
   return chain;
 };
 
-export const getRpcsTransport = (urls: string[]) => {
+export const getRpcsTransport = (
+  urls: string[],
+  options: { rank?: boolean } = {},
+) => {
   return fallback(
-    urls.map((url) => http(url)),
-    { retryCount: 3 },
+    urls.map((url) => http(url, { timeout: 5000, retryCount: 1 })),
+    { retryCount: 3, rank: !!options.rank && urls.length > 1 },
   );
 };
 

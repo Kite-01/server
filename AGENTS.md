@@ -29,14 +29,14 @@ bun run lint
 - `src/api/`: Elysia routes (`routes/`) and the TypeBox response models (`models.ts`).
 - `src/services/`: business logic.
 - `src/sdks/`: chain and provider integrations:
-  - `EvmActor`, `NearActor`, `StellarActor` and `GnoActor`: the operator wallet on EVM, on NEAR, on Stellar and on Gno.land;
+  - `EvmActor`, `StellarActor` and `GnoActor`: the operator wallet on EVM, on Stellar and on Gno.land;
   - `QuickNode` and `Alchemy`: deposit notifiers;
   - `Alchemy` and `Thirdweb`: gas sponsors;
-  - `Uniswap`, `Rhea`, `Soroswap` and `GnoSwap`: swap quotes on EVM, on NEAR, on Stellar and on Gno.land;
+  - `Uniswap`, `Soroswap` and `GnoSwap`: swap quotes on EVM, on Stellar and on Gno.land;
   - `x402GnoFacilitator`: verifies and broadcasts x402 payments on Gno.land.
   - `Iris`: Circle's attestations for CCTP payouts, which `Payout.service.ts` mints on the payout chain.
 - `src/shared/chains/registry.ts`: every supported chain, with each provider's name for it under `descriptors`.
-- `src/shared/kiteContract.ts`, `src/shared/kiteNearContract.ts`, `src/shared/kiteStellarContract.ts` and `src/shared/kiteGnoContract.ts`: the Kite contracts on EVM, on NEAR, on Stellar and on Gno.land. `predictAddress` on NEAR, on Stellar and on Gno.land must stay byte for byte with the `types` crates of [Kite-01/near-contracts](https://github.com/Kite-01/near-contracts) and [Kite-01/stellar-contracts](https://github.com/Kite-01/stellar-contracts), and with `p/kite` in [Kite-01/gno-contracts](https://github.com/Kite-01/gno-contracts); their tests pin the same vectors.
+- `src/shared/kiteContract.ts`, `src/shared/kiteStellarContract.ts` and `src/shared/kiteGnoContract.ts`: the Kite contracts on EVM, on Stellar and on Gno.land. `predictAddress` on Stellar and on Gno.land must stay byte for byte with the `types` crate of [Kite-01/stellar-contracts](https://github.com/Kite-01/stellar-contracts), and with `p/kite` in [Kite-01/gno-contracts](https://github.com/Kite-01/gno-contracts); their tests pin the same vectors.
 - `src/db/schema/`: drizzle tables. The migrations generated from them are in `drizzle/`.
 - `src/shared/scheduler/`: pg-boss queues and workers.
 - `src/test/`: test setup, factories and API helpers. `setup.mts` stubs the scheduler and the operator wallets.

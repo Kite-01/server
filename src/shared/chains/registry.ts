@@ -82,21 +82,6 @@ export type EvmChain = ChainBase & {
   };
 };
 
-export type NearChain = ChainBase & {
-  type: ChainType.Near;
-  networkId: "mainnet" | "testnet";
-  contracts: {
-    wrapNear: string;
-    /**
-     * @see https://guide.rhea.finance/developers/contracts
-     */
-    Rhea?: {
-      dcl?: string;
-      refV1?: string;
-    };
-  };
-};
-
 export type StellarChain = ChainBase & {
   type: ChainType.Stellar;
   networkPassphrase: string;
@@ -127,7 +112,7 @@ export type GnoChain = ChainBase & {
   };
 };
 
-export type Chain = EvmChain | NearChain | StellarChain | GnoChain;
+export type Chain = EvmChain | StellarChain | GnoChain;
 
 export const icon = (folder: string) => {
   return `https://cdn.jsdelivr.net/gh/trustwallet/assets@master/blockchains/${folder}/info/logo.png`;
@@ -604,36 +589,6 @@ export const Chains: Record<Caip2Id, Chain> = {
         tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
         messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
         usdc: "0xB6CEceAB302E2E4948951eE7843FC24E92933061",
-      },
-    },
-  },
-  "near:mainnet": {
-    caip2Id: "near:mainnet",
-    type: ChainType.Near,
-    networkId: "mainnet",
-    name: "NEAR",
-    icon: icon("near"),
-    beta: true,
-    publicRpcUrls: ["https://free.rpc.fastnear.com"],
-    confirmations: 1,
-    blockExplorer: {
-      name: "NearBlocks",
-      url: "https://nearblocks.io",
-    },
-    nativeCurrency: {
-      name: "NEAR",
-      symbol: "NEAR",
-      decimals: 24,
-    },
-    descriptors: {
-      NearIntents: "near",
-      TrustWallet: "near",
-    },
-    contracts: {
-      wrapNear: "wrap.near",
-      Rhea: {
-        dcl: "dclv2.ref-labs.near",
-        refV1: "v2.ref-finance.near",
       },
     },
   },
@@ -1197,35 +1152,6 @@ export const Chains: Record<Caip2Id, Chain> = {
         tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
         messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
         usdc: "0xDec90b78111Ba2fc6FC6d84d8B9ec159A2d4b9B3",
-      },
-    },
-  },
-  "near:testnet": {
-    caip2Id: "near:testnet",
-    type: ChainType.Near,
-    networkId: "testnet",
-    name: "NEAR Testnet",
-    icon: icon("near"),
-    testnet: true,
-    publicRpcUrls: ["https://test.rpc.fastnear.com"],
-    confirmations: 1,
-    blockExplorer: {
-      name: "NearBlocks",
-      url: "https://testnet.nearblocks.io",
-    },
-    nativeCurrency: {
-      name: "NEAR",
-      symbol: "NEAR",
-      decimals: 24,
-    },
-    descriptors: {
-      TrustWallet: "near",
-    },
-    contracts: {
-      wrapNear: "wrap.testnet",
-      Rhea: {
-        dcl: "dclv2.ref-dev.testnet",
-        refV1: "ref-finance-101.testnet",
       },
     },
   },

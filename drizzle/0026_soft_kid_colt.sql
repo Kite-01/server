@@ -1,0 +1,1 @@
+ALTER TABLE "kite_x402_resource" ADD COLUMN "mime_type" text;

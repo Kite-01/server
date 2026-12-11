@@ -14,11 +14,8 @@ import {
   QuoteExpiredError,
 } from "../../shared/errors";
 import { declarePaymentIdentifierExtension } from "@x402/extensions/payment-identifier";
-import { paymentComplete, paywall } from "@kite-01/paywall";
 import { CheckoutService } from "../../services/Checkout.service";
-import { formatUnits } from "viem";
-import { ChainType } from "../../shared/constants";
-import { getChain } from "../../shared/chains";
+import { paywall } from "@kite-01/paywall";
 import { Elysia } from "elysia";
 import { env } from "../../shared/env";
 
@@ -85,49 +82,6 @@ const safeReturnUrl = (returnUrl: string) => {
     : null;
 };
 
-const explorerLink = (
-  network: {
-    type: ChainType;
-    explorerUrl?: string;
-  },
-  entity: "address" | "transaction",
-  value: string,
-) => {
-  if (!network.explorerUrl) {
-    return undefined;
-  }
-
-  const url = new URL(network.explorerUrl);
-  const path =
-    entity === "transaction"
-      ? network.type === ChainType.Near
-        ? "txns"
-        : "tx"
-      : network.type === ChainType.Stellar || network.type === ChainType.Gno
-        ? "account"
-        : "address";
-
-  url.pathname = `${url.pathname.replace(/\/$/, "")}/${path}/${encodeURIComponent(value)}`;
-  return url.toString();
-};
-
-const quoteAmount = (amount: string, currency: string) => {
-  const numericAmount = Number(amount);
-  if (!Number.isFinite(numericAmount)) {
-    return `${amount} ${currency}`;
-  }
-
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 8,
-    }).format(numericAmount);
-  } catch {
-    return `${amount} ${currency}`;
-  }
-};
-
 const isBrowser = (request: Request) => {
   const accept = request.headers.get("accept") ?? "";
   const userAgent = request.headers.get("user-agent") ?? "";
@@ -138,6 +92,7 @@ const challenge = async (request: Request, id: string, error?: string) => {
   const offer = await checkoutService.offerX402(id);
   const required: PaymentRequired = {
     x402Version: 2,
+    error,
     resource: {
       url: resourceUrl(id),
       description: offer.title,
@@ -147,7 +102,11 @@ const challenge = async (request: Request, id: string, error?: string) => {
     extensions: {
       "payment-identifier": declarePaymentIdentifierExtension(false),
     },
-    ...(error ? { error } : {}),
+  };
+
+  const headers = {
+    "cache-control": "no-store",
+    "PAYMENT-REQUIRED": encodePaymentRequiredHeader(required),
   };
 
   if (isBrowser(request)) {
@@ -161,16 +120,13 @@ const challenge = async (request: Request, id: string, error?: string) => {
         status: 402,
         headers: {
           "content-type": "text/html; charset=utf-8",
-          "cache-control": "no-store",
-          "PAYMENT-REQUIRED": encodePaymentRequiredHeader(required),
+          ...headers,
         },
       },
     );
   }
 
-  return json(402, required, {
-    "PAYMENT-REQUIRED": encodePaymentRequiredHeader(required),
-  });
+  return json(402, { error }, headers);
 };
 
 const settle = async (
@@ -205,81 +161,6 @@ const settle = async (
       receipt?.returnUrl && safeReturnUrl(receipt.returnUrl)
         ? completedUrl(receipt.returnUrl, transferId)
         : null;
-
-    if (isBrowser(request)) {
-      try {
-        const chain = (() => {
-          try {
-            return getChain(result.network as Caip2Id);
-          } catch {
-            return undefined;
-          }
-        })();
-
-        const network =
-          receipt?.network ??
-          (chain
-            ? {
-                name: chain.name,
-                icon: chain.icon,
-                type: chain.type,
-                explorerUrl: chain.blockExplorer?.url,
-              }
-            : undefined);
-
-        return new Response(
-          paymentComplete({
-            title: receipt?.title,
-            amount: receipt
-              ? `${formatUnits(BigInt(payment.accepted.amount), receipt.token.decimals)} ${receipt.token.symbol}`
-              : undefined,
-            quote: receipt
-              ? quoteAmount(receipt.amount, receipt.currency)
-              : undefined,
-            network: {
-              name: network?.name,
-              icon: network?.icon,
-            },
-            payer: {
-              address: result.payer,
-              explorerUrl:
-                result.payer && network
-                  ? explorerLink(network, "address", result.payer)
-                  : undefined,
-            },
-            transaction: {
-              hash: result.transaction,
-              explorerUrl: network
-                ? explorerLink(network, "transaction", result.transaction)
-                : undefined,
-            },
-            returnUrl,
-          }),
-          {
-            status: 200,
-            headers: {
-              "content-type": "text/html; charset=utf-8",
-              "cache-control": "no-store",
-              ...headers,
-            },
-          },
-        );
-      } catch {
-        // the settlement still stands; show the plain confirmation below
-      }
-
-      return new Response(
-        `<!doctype html><meta charset="utf-8"><title>Payment complete</title><p>Your payment was received.</p>${returnUrl ? `<p><a href="${returnUrl}">Continue</a></p>` : ""}`,
-        {
-          status: 200,
-          headers: {
-            "content-type": "text/html; charset=utf-8",
-            "cache-control": "no-store",
-            ...headers,
-          },
-        },
-      );
-    }
 
     return json(
       200,

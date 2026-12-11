@@ -7,7 +7,7 @@ import {
 import { fakeActor, resetMocks } from "../../test/mocks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppError, NotFoundError } from "../../shared/errors";
-import { TokenService } from "../Token.service";
+import { clearTokenDomains, TokenService } from "../Token.service";
 import { env } from "../../shared/env";
 
 const httpGet = vi.hoisted(() => vi.fn());
@@ -28,6 +28,7 @@ describe("TokenService", () => {
 
   beforeEach(async () => {
     resetMocks();
+    clearTokenDomains();
     httpGet.mockReset();
     multicall.mockReset();
     fakeActor.publicClient.mockResolvedValue({ multicall });
@@ -291,6 +292,49 @@ describe("TokenService", () => {
       expect((await service.getTokens({ chainId, q: "stable" })).total).toBe(1);
       expect((await service.getTokens({ chainId })).total).toBe(2);
       expect((await service.getTokensByChainId(chainId)).length).toBe(2);
+    });
+  });
+
+  describe("readTokenDomain", () => {
+    const domain = [{ result: "USD Coin" }, { result: "2" }, { result: false }];
+
+    it("reads a token's domain from the chain once", async () => {
+      multicall.mockResolvedValue(domain);
+
+      const [first, second] = await Promise.all([
+        service.readTokenDomain("eip155:8453", TOKEN),
+        service.readTokenDomain("eip155:8453", TOKEN.toLowerCase()),
+      ]);
+      const third = await new TokenService().readTokenDomain(
+        "eip155:8453",
+        TOKEN,
+      );
+
+      expect([first, second, third]).toEqual(
+        Array(3).fill({ name: "USD Coin", version: "2" }),
+      );
+      expect(multicall).toHaveBeenCalledOnce();
+    });
+
+    it("reads again after a failed read or a token without a domain", async () => {
+      multicall
+        .mockRejectedValueOnce(new Error("rpc down"))
+        .mockResolvedValueOnce([
+          { result: undefined },
+          { result: undefined },
+          { result: undefined },
+        ])
+        .mockResolvedValue(domain);
+
+      await expect(
+        service.readTokenDomain("eip155:8453", TOKEN),
+      ).rejects.toThrow("rpc down");
+      expect(await service.readTokenDomain("eip155:8453", TOKEN)).toBeNull();
+      expect(await service.readTokenDomain("eip155:8453", TOKEN)).toEqual({
+        name: "USD Coin",
+        version: "2",
+      });
+      expect(multicall).toHaveBeenCalledTimes(3);
     });
   });
 

@@ -22,7 +22,6 @@ describe("CCTPPayout", () => {
     expect(CCTPPayout("eip155:84532")).toBe(true);
     expect(CCTPPayout("stellar:testnet")).toBe(true);
     expect(CCTPPayout("eip155:97")).toBe(false);
-    expect(CCTPPayout("near:testnet")).toBe(false);
   });
 
   it("needs the chain to settle in its native USDC", () => {

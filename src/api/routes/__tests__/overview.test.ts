@@ -5,7 +5,6 @@ import {
 } from "../../../test/factories";
 import { client, rootCredentials } from "../../../test/api";
 import {
-  nearOperator,
   operatorAddress,
   stellarOperator,
   gnoOperator,
@@ -27,7 +26,6 @@ describe("overview", () => {
     ]);
     expect(res.json.operators).toEqual([
       { chainType: "Evm", address: operatorAddress },
-      { chainType: "Near", address: nearOperator },
       { chainType: "Stellar", address: stellarOperator },
       { chainType: "Gno", address: gnoOperator },
     ]);

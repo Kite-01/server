@@ -326,16 +326,19 @@ export class QuoteService {
 
   createX402OfferQuote = (
     appId: string,
-    link: { id: string; currency: string; amount: string },
+    offer: {
+      paymentLinkId?: string;
+      currency: string;
+      price: string;
+      meta?: Record<string, unknown>;
+    },
     preloaded: Preloaded,
   ) =>
     this.createPricedQuote(appId, {
+      ...offer,
       chainId: preloaded.chain.id,
       sourceTokenAddress: preloaded.chain.config!.settlementToken.address,
       channel: QuoteChannel.x402,
-      currency: link.currency,
-      price: link.amount,
-      paymentLinkId: link.id,
       preloaded,
     });
 

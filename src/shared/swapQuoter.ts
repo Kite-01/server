@@ -3,7 +3,6 @@ import { Soroswap } from "../sdks/Soroswap";
 import { getChain } from "./chains";
 import { Uniswap } from "../sdks/Uniswap";
 import { GnoSwap } from "../sdks/GnoSwap";
-import { Rhea } from "../sdks/Rhea";
 
 export type SwapQuote = {
   amount: bigint;
@@ -50,17 +49,6 @@ export const swapQuoter = {
       );
     }
 
-    if (getChain(input.caip2Id).type === ChainType.Near) {
-      const q = await new Rhea().quoteExactInput(input);
-      return (
-        q && {
-          amount: q.amount,
-          feeTier: null,
-          pool: q.pool,
-        }
-      );
-    }
-
     const q = await new Uniswap().quoteExactInput(input);
     return (
       q && {
@@ -85,17 +73,6 @@ export const swapQuoter = {
 
     if (getChain(input.caip2Id).type === ChainType.Gno) {
       const q = await new GnoSwap().quoteExactOutput(input);
-      return (
-        q && {
-          amount: q.amount,
-          feeTier: null,
-          pool: q.pool,
-        }
-      );
-    }
-
-    if (getChain(input.caip2Id).type === ChainType.Near) {
-      const q = await new Rhea().quoteExactOutput(input);
       return (
         q && {
           amount: q.amount,

@@ -19,6 +19,7 @@ export const x402Resource = pgTable(
       .references(() => app.id, { onDelete: "restrict" }),
     url: text("url").notNull(),
     description: text("description"),
+    mimeType: text("mime_type"),
     serviceName: text("service_name"),
     tags: text("tags").array(),
     iconUrl: text("icon_url"),

@@ -1,4 +1,5 @@
 import {
+  chain,
   chainConfig,
   customer,
   event,
@@ -51,7 +52,6 @@ import {
   sql,
 } from "drizzle-orm";
 import {
-  getNearActor,
   getOnchainActor,
   getStellarActor,
   getGnoActor,
@@ -69,19 +69,11 @@ import {
   type xdr,
 } from "@stellar/stellar-sdk";
 import {
-  isLegacyNearImplementation,
-  kiteNear,
-  nearNativeAvailable,
-  NearNativeToken,
-  type NearKiteStatus,
-  type NearKiteTransfer,
-} from "../shared/kiteNearContract";
-import {
   getChain,
   getEvmChain,
-  getNearChain,
   getStellarChain,
   getGnoChain,
+  getSupportedChains,
 } from "../shared/chains";
 import { db, dbWithTransaction, type DatabaseOrTransaction } from "../db";
 import { formatUnits, getAddress, zeroAddress, type Hex } from "viem";
@@ -145,8 +137,6 @@ type PreparedTransfer = {
   refundAddress: string;
   settlementRecipient: string;
 };
-
-const NearFactoryCallGas = 300_000_000_000_000n;
 
 export class TransferService {
   private sdkOptions = async (): Promise<SdkOptions> => {
@@ -429,15 +419,6 @@ export class TransferService {
     destinationAddress: string,
     useGasSponsor = true,
   ) => {
-    const _isNearTransfer = await this.isNearTransfer(transferId);
-    if (_isNearTransfer) {
-      return this.recoverNearToken(
-        transferId,
-        tokenAddress,
-        destinationAddress,
-      );
-    }
-
     const _isStellarTransfer = await this.isStellarTransfer(transferId);
     if (_isStellarTransfer) {
       return this.recoverStellarToken(
@@ -792,670 +773,6 @@ export class TransferService {
       refundAddress: struct.refundAddress,
       settlementRecipient,
     };
-  };
-
-  private prepareNearTransfer = async (
-    input: PrepareTransferInput,
-  ): Promise<PreparedTransfer> => {
-    const { quote: quote_, config } = input;
-    const caip2Id = quote_.chain.caip2Id;
-    const chain = getNearChain(caip2Id);
-    const actor = getNearActor();
-    const rpcUrls = config.rpcUrls ?? [];
-    const factory = config.kiteFactoryAddress;
-
-    const isSameToken = quote_.sourceToken.id === quote_.targetToken.id;
-    const dcl = chain.contracts.Rhea?.dcl;
-    if (!isSameToken && (!dcl || !quote_.swapPool)) {
-      throw new AppError("This chain has no swap route for this token");
-    }
-
-    const implementation = await actor.view<string>(
-      caip2Id,
-      factory,
-      "implementation",
-      {},
-      rpcUrls,
-    );
-
-    const struct = kiteNear.buildTransferInput({
-      transferId: input.transferId,
-      payInToken: quote_.sourceToken.address,
-      amountIn: quote_.sourceAmount,
-      settlementToken: quote_.targetToken.address,
-      settlementRecipient: input.settlementRecipient,
-      minAmountOut: input.minAmountOut,
-      fees: quote_.fees.map((fee) => ({
-        id: fee.id,
-        recipient: fee.feeAddress,
-        amount: fee.amount,
-      })),
-      refundAccount: input.refundAddress,
-      expiresAt: quote_.expiresAt,
-      swap:
-        isSameToken || !dcl || !quote_.swapPool
-          ? null
-          : {
-              router: dcl,
-              pool: { Dcl: quote_.swapPool },
-              wrap: chain.contracts.wrapNear,
-            },
-      implementation,
-    });
-
-    const error = kiteNear.validateTransferInput(struct);
-    if (error) {
-      throw new AppError(error);
-    }
-
-    const payinAddress = kiteNear.predictAddress(factory, struct);
-    const derived = await actor.view<string>(
-      caip2Id,
-      factory,
-      "predict_address",
-      { transfer: struct },
-      rpcUrls,
-    );
-
-    if (derived !== payinAddress) {
-      throw new AppError(
-        `The Kite factory derives ${derived} for this transfer, not ${payinAddress}`,
-      );
-    }
-
-    if (struct.pay_in !== "Native") {
-      const bounds = await actor.view<{ min: string }>(
-        caip2Id,
-        struct.pay_in.Token,
-        "storage_balance_bounds",
-        {},
-        rpcUrls,
-      );
-
-      const result = await actor.functionCall(
-        caip2Id,
-        {
-          contractId: factory,
-          method: "register",
-          args: { transfer: struct },
-          deposit: BigInt(bounds.min),
-          gas: 50_000_000_000_000n,
-        },
-        rpcUrls,
-      );
-
-      if (result.status !== "success") {
-        throw new AppError(
-          `Could not register the deposit account on ${struct.pay_in.Token}: ${result.failure ?? "unknown error"}`,
-        );
-      }
-    }
-
-    return {
-      kiteTransferInput: struct,
-      payinAddress,
-      trackedBy: [],
-      refundAddress: input.refundAddress,
-      settlementRecipient: input.settlementRecipient,
-    };
-  };
-
-  private isNearTransfer = async (transferId: string) => {
-    const row = await this.loadTransfer(transferId);
-    return !!row && getChain(row.quote.chain.caip2Id).type === ChainType.Near;
-  };
-
-  private getNearTransfer = async (transferId: string) => {
-    const row = await this.loadTransfer(transferId);
-    if (!row) throw new NotFoundError("transfer", transferId);
-
-    const config = row.quote.chain.config;
-    if (!config) throw new AppError("Selected chain is not configured");
-
-    const struct = row.kiteTransferInput as unknown as NearKiteTransfer;
-    const predicted = kiteNear.predictAddress(
-      config.kiteFactoryAddress,
-      struct,
-    );
-
-    if (predicted !== row.payinAddress) {
-      throw new TransferStructMismatchError(
-        row.id,
-        row.payinAddress,
-        predicted,
-      );
-    }
-
-    return {
-      row,
-      caip2Id: row.quote.chain.caip2Id,
-      factory: config.kiteFactoryAddress,
-      rpcUrls: config.rpcUrls ?? [],
-      struct,
-      actor: getNearActor(),
-    };
-  };
-
-  private nearBalance = async (
-    ctx: Awaited<ReturnType<TransferService["getNearTransfer"]>>,
-    token: string,
-  ) => {
-    return this.nearPayinBalance(
-      ctx.caip2Id,
-      token,
-      ctx.row.payinAddress,
-      ctx.struct.implementation,
-    );
-  };
-
-  private nearPayinBalance = async (
-    caip2Id: Caip2Id,
-    token: string,
-    address: string,
-    implementation: string,
-  ) => {
-    const actor = getNearActor();
-    if (token !== NearNativeToken) {
-      return actor.getBalance(caip2Id, token, address);
-    }
-
-    const account = await actor.getAccount(caip2Id, address);
-    return account ? nearNativeAvailable(account, implementation) : 0n;
-  };
-
-  private nearStatus = async (
-    ctx: Awaited<ReturnType<TransferService["getNearTransfer"]>>,
-  ) => {
-    const account = await ctx.actor.getAccount(
-      ctx.caip2Id,
-      ctx.row.payinAddress,
-      ctx.rpcUrls,
-    );
-
-    if (!account?.contract) {
-      return null;
-    }
-
-    return ctx.actor.view<NearKiteStatus>(
-      ctx.caip2Id,
-      ctx.row.payinAddress,
-      "get_status",
-      {},
-      ctx.rpcUrls,
-    );
-  };
-
-  private deployNearDeposit = async (
-    ctx: Awaited<ReturnType<TransferService["getNearTransfer"]>>,
-  ) => {
-    const deposit = await ctx.actor.view<string>(
-      ctx.caip2Id,
-      ctx.factory,
-      "deploy_deposit",
-      { transfer: ctx.struct },
-      ctx.rpcUrls,
-    );
-
-    const result = await ctx.actor.functionCall(
-      ctx.caip2Id,
-      {
-        contractId: ctx.factory,
-        method: "deploy",
-        args: { transfer: ctx.struct },
-        deposit: BigInt(deposit),
-        gas: 100_000_000_000_000n,
-      },
-      ctx.rpcUrls,
-    );
-
-    if (result.status !== "success") {
-      throw new AppError(
-        `Could not create the deposit account: ${result.failure ?? "unknown error"}`,
-      );
-    }
-  };
-
-  private reportStrandedExcess = async (
-    ctx: Awaited<ReturnType<TransferService["getNearTransfer"]>>,
-  ) => {
-    const payIn = kiteNear.payInToken(ctx.struct);
-    if (payIn === NearNativeToken) {
-      return;
-    }
-
-    const amount = await this.nearBalance(ctx, payIn);
-    if (amount === 0n) {
-      return;
-    }
-
-    const { row } = ctx;
-
-    const to = ctx.struct.refund_account;
-    const { symbol, decimals } = row.quote.sourceToken;
-
-    await db.transaction(async (tx) => {
-      const [createdEvent] = await tx
-        .insert(event)
-        .values({
-          appId: row.appId,
-          category: WebhookCategory.ExcessRefund,
-          currentCategoryStatus: "Failed",
-          sourceId: `excess-refund-failed:${row.id}`,
-          data: common.serializeData({
-            transferId: row.id,
-            caip2Id: ctx.caip2Id,
-            tokenAddress: payIn,
-            amount,
-            to,
-          }),
-        })
-        .onConflictDoNothing()
-        .returning({ id: event.id });
-
-      if (!createdEvent) return;
-
-      await tx.insert(transferTimeline).values({
-        transferId: row.id,
-        eventId: createdEvent.id,
-        description: `The overpayment of ${formatUnits(amount, decimals)} ${symbol} couldn't be returned; recover it from the pay-in address`,
-        refs: [
-          {
-            kind: "address",
-            caip2Id: ctx.caip2Id,
-            value: to,
-            label: "Refund address",
-          },
-          {
-            kind: "address",
-            caip2Id: ctx.caip2Id,
-            value: row.payinAddress,
-            label: "Pay-in address",
-          },
-        ],
-      });
-
-      await Scheduler.enqueueEvent(
-        row.appId,
-        createdEvent.id,
-        dbWithTransaction(tx),
-      );
-    });
-  };
-
-  private closeNearDeposit = async (
-    ctx: Awaited<ReturnType<TransferService["getNearTransfer"]>>,
-  ) => {
-    if (isLegacyNearImplementation(ctx.struct.implementation)) {
-      return;
-    }
-
-    const failed = (reason: unknown) => {
-      return console.warn(
-        `Could not close the deposit account of transfer ${ctx.row.id}: ${reason}`,
-      );
-    };
-
-    try {
-      const result = await ctx.actor.functionCall(
-        ctx.caip2Id,
-        {
-          contractId: ctx.factory,
-          method: "close",
-          args: { transfer: ctx.struct },
-          gas: NearFactoryCallGas,
-        },
-        ctx.rpcUrls,
-      );
-
-      if (result.status !== "success") {
-        failed(result.failure);
-      }
-    } catch (error) {
-      failed(error);
-    }
-  };
-
-  private sendNearFactoryCall = async (
-    ctx: Awaited<ReturnType<TransferService["getNearTransfer"]>>,
-    method: "settle" | "refund" | "recover",
-    args: Record<string, unknown> = {},
-  ) => {
-    const result = await ctx.actor.functionCall(
-      ctx.caip2Id,
-      {
-        contractId: ctx.factory,
-        method,
-        args: { transfer: ctx.struct, ...args },
-        gas: NearFactoryCallGas,
-      },
-      ctx.rpcUrls,
-    );
-
-    const parsed = kiteNear.parseEvents(ctx.caip2Id, result.outcome);
-    await this.handleOnchainNotifierCallback(
-      parsed.items.filter((item) => item.payinAddress === ctx.row.payinAddress),
-    );
-
-    return { ...result, stopped: parsed.stopped };
-  };
-
-  private registerNearRecipients = async (
-    ctx: Awaited<ReturnType<TransferService["getNearTransfer"]>>,
-  ) => {
-    await this.registerOnNearToken(ctx, kiteNear.settlementToken(ctx.struct), [
-      ctx.struct.settlement_recipient,
-      ...ctx.struct.fees.map((fee) => fee.recipient),
-    ]);
-
-    const payIn = kiteNear.payInToken(ctx.struct);
-
-    if (
-      payIn !== NearNativeToken &&
-      (await this.nearBalance(ctx, payIn)) > BigInt(ctx.struct.amount_in)
-    ) {
-      await this.registerOnNearToken(ctx, payIn, [ctx.struct.refund_account]);
-    }
-  };
-
-  private registerOnNearToken = async (
-    ctx: Awaited<ReturnType<TransferService["getNearTransfer"]>>,
-    token: string,
-    recipients: string[],
-  ) => {
-    if (token === NearNativeToken) return;
-    const accounts = [...new Set(recipients)];
-
-    const unregistered: string[] = [];
-
-    for (const account of accounts) {
-      const balance = await ctx.actor.view<unknown>(
-        ctx.caip2Id,
-        token,
-        "storage_balance_of",
-        { account_id: account },
-        ctx.rpcUrls,
-      );
-
-      if (!balance) {
-        unregistered.push(account);
-      }
-    }
-
-    if (!unregistered.length) {
-      return;
-    }
-
-    const bounds = await ctx.actor.view<{ min: string }>(
-      ctx.caip2Id,
-      token,
-      "storage_balance_bounds",
-      {},
-      ctx.rpcUrls,
-    );
-
-    const result = await ctx.actor.functionCall(
-      ctx.caip2Id,
-      unregistered.map((account) => ({
-        contractId: token,
-        method: "storage_deposit",
-        args: { account_id: account, registration_only: true },
-        deposit: BigInt(bounds.min),
-        gas: 10_000_000_000_000n,
-      })),
-      ctx.rpcUrls,
-    );
-
-    if (result.status !== "success") {
-      throw new AppError(
-        `Could not register ${unregistered.join(", ")} on ${token}: ${result.failure}`,
-      );
-    }
-  };
-
-  private settleNearTransfer = async (transferId: string) => {
-    const ctx = await this.getNearTransfer(transferId);
-    let row = ctx.row;
-
-    if (!SettleableTransferStatuses.includes(row.status)) {
-      return;
-    }
-
-    const status = await this.nearStatus(ctx);
-    if (status === "Settled" || status === "Refunded") {
-      return this.reconcileClosedTransfer(ctx, status);
-    }
-
-    // a settlement that stopped after its swap resumes; nothing is checked again
-    const resuming = status === "Executing";
-    const amountIn = BigInt(ctx.struct.amount_in);
-    const balance = await this.nearBalance(
-      ctx,
-      kiteNear.payInToken(ctx.struct),
-    );
-
-    if (!resuming) {
-      const expired =
-        BigInt(Math.floor(Date.now() / 1000)) > BigInt(ctx.struct.expires_at);
-
-      if (balance < amountIn) {
-        if (expired) {
-          return this.abandonSettlement(
-            row,
-            "Transfer expired before it was paid in full",
-            balance,
-          );
-        }
-
-        if (row.status === TransferStatus.AwaitingDeposit) {
-          return;
-        }
-
-        throw new AppError("Transfer is awaiting full deposit");
-      }
-
-      if (expired) {
-        return this.abandonSettlement(
-          row,
-          "Transfer expired before it was settled",
-          balance,
-        );
-      }
-    }
-
-    if (row.status !== TransferStatus.Processing) {
-      const moved = await this.transitionTransferStatus(
-        row.id,
-        row.status,
-        TransferStatus.Processing,
-        "Transfer settlement submitted",
-      );
-
-      if (!moved) {
-        return;
-      }
-
-      row = {
-        ...row,
-        status: TransferStatus.Processing,
-      };
-    }
-
-    if (status === null || status === "Uninitialized") {
-      await this.deployNearDeposit(ctx);
-    }
-
-    await this.registerNearRecipients(ctx);
-
-    let stop;
-
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const result = await this.sendNearFactoryCall(ctx, "settle");
-      if (result.status !== "success") {
-        throw new AppError(`Settlement failed: ${result.failure}`);
-      }
-
-      stop = result.stopped.at(-1);
-
-      if (!stop || stop.status !== "Executing") {
-        break;
-      }
-    }
-
-    if (!stop) {
-      await this.reportStrandedExcess(ctx);
-      await this.closeNearDeposit(ctx);
-      return;
-    }
-
-    if (stop.status === "Open") {
-      if (stop.reason.startsWith("InsufficientPayment")) {
-        throw new AppError("Deposit not visible to the contract yet");
-      }
-
-      return this.abandonSettlement(row, stop.reason, balance);
-    }
-
-    throw new AppError(
-      `Settlement stopped at ${stop.step} (${stop.reason}); it resumes on the next attempt`,
-    );
-  };
-
-  private refundNearTransfer = async (
-    transferId: string,
-  ): Promise<{ refunded: true } | { refunded: false; reason: string }> => {
-    const ctx = await this.getNearTransfer(transferId);
-    const row = ctx.row;
-
-    const closed = this.closedReason(row);
-    if (closed) {
-      return {
-        refunded: false,
-        reason: closed,
-      };
-    }
-
-    const status = await this.nearStatus(ctx);
-    if (status === "Settled" || status === "Refunded") {
-      await this.reconcileClosedTransfer(ctx, status);
-      return {
-        refunded: false,
-        reason: "The transfer has already closed on-chain",
-      };
-    }
-
-    if (status === "Executing") {
-      throw new AppError("The transfer is settling; it can't be refunded now");
-    }
-
-    const progress =
-      status === "Open"
-        ? await ctx.actor.view<{ wrapped: boolean }>(
-            ctx.caip2Id,
-            row.payinAddress,
-            "get_progress",
-            {},
-            ctx.rpcUrls,
-          )
-        : null;
-
-    const balance = await this.nearBalance(
-      ctx,
-      kiteNear.payInToken(ctx.struct),
-    );
-
-    if (balance === 0n && !progress?.wrapped) {
-      return {
-        refunded: false,
-        reason: `There is nothing to refund: the pay-in address holds no ${row.quote.sourceToken.symbol}`,
-      };
-    }
-
-    await this.registerOnNearToken(ctx, kiteNear.payInToken(ctx.struct), [
-      ctx.struct.refund_account,
-    ]);
-
-    if (status === null || status === "Uninitialized") {
-      await this.deployNearDeposit(ctx);
-    }
-
-    const result = await this.sendNearFactoryCall(ctx, "refund");
-    if (result.status !== "success") {
-      throw new AppError(`Refund failed: ${result.failure}`);
-    }
-
-    await this.closeNearDeposit(ctx);
-    return { refunded: true };
-  };
-
-  private recoverNearToken = async (
-    transferId: string,
-    tokenAddress: string,
-    destinationAddress: string,
-  ) => {
-    const ctx = await this.getNearTransfer(transferId);
-    const balance = await this.nearBalance(ctx, tokenAddress);
-
-    if (balance === 0n) {
-      return { status: "empty" as const };
-    }
-
-    const revert = (errorName: string) => {
-      return {
-        status: "failed",
-        failure: {
-          ok: false,
-          kind: "revert",
-          errorName,
-          message: errorName,
-        },
-      } as const;
-    };
-
-    const status = await this.nearStatus(ctx);
-    if (status === "Executing") {
-      return revert("InvoiceNotOpen");
-    }
-
-    const ownTokens = [
-      kiteNear.payInToken(ctx.struct),
-      kiteNear.settlementToken(ctx.struct),
-    ];
-
-    if (status === "Open" && ownTokens.includes(tokenAddress)) {
-      return revert("RecoveryNotAllowed");
-    }
-
-    const destination =
-      !destinationAddress || common.isZeroAddress(destinationAddress)
-        ? null
-        : destinationAddress;
-
-    await this.registerOnNearToken(ctx, tokenAddress, [
-      destination ?? ctx.struct.refund_account,
-    ]);
-
-    if (status === null || status === "Uninitialized") {
-      await this.deployNearDeposit(ctx);
-    }
-
-    const result = await this.sendNearFactoryCall(ctx, "recover", {
-      token: tokenAddress === NearNativeToken ? null : tokenAddress,
-      destination,
-    });
-
-    if (result.status !== "success") {
-      return {
-        status: "failed",
-        failure: {
-          ok: false,
-          kind: "revert",
-          errorName: "Unknown",
-          message: result.failure ?? "Recovery failed",
-        },
-      } as const;
-    }
-
-    return { status: "sent" as const };
   };
 
   private prepareStellarTransfer = async (
@@ -2282,7 +1599,6 @@ export class TransferService {
 
     const prepare = {
       [ChainType.Evm]: this.prepareEvmTransfer,
-      [ChainType.Near]: this.prepareNearTransfer,
       [ChainType.Stellar]: this.prepareStellarTransfer,
       [ChainType.Gno]: this.prepareGnoTransfer,
     }[chain.type];
@@ -2504,10 +1820,6 @@ export class TransferService {
   };
 
   settleTransfer = async (transferId: string) => {
-    if (await this.isNearTransfer(transferId)) {
-      return this.settleNearTransfer(transferId);
-    }
-
     if (await this.isStellarTransfer(transferId)) {
       return this.settleStellarTransfer(transferId);
     }
@@ -2665,10 +1977,6 @@ export class TransferService {
     transferId: string,
     useGasSponsor = true,
   ): Promise<{ refunded: true } | { refunded: false; reason: string }> => {
-    if (await this.isNearTransfer(transferId)) {
-      return this.refundNearTransfer(transferId);
-    }
-
     if (await this.isStellarTransfer(transferId)) {
       return this.refundStellarTransfer(transferId);
     }
@@ -2818,14 +2126,6 @@ export class TransferService {
   };
 
   getRecoveryBalance = async (transferId: string, tokenAddress: string) => {
-    const _isNearTransfer = await this.isNearTransfer(transferId);
-    if (_isNearTransfer) {
-      return this.nearBalance(
-        await this.getNearTransfer(transferId),
-        common.normalizeAddress(tokenAddress),
-      );
-    }
-
     const _isStellarTransfer = await this.isStellarTransfer(transferId);
     if (_isStellarTransfer) {
       const ctx = await this.getStellarTransfer(transferId);
@@ -2857,8 +2157,23 @@ export class TransferService {
 
   sweep = async () => {
     const staleBefore = new Date(Date.now() - common.toMs(2 * OneMinute));
+    // transfers on a chain Kite no longer supports can't be settled, so they'd crowd out the rest
+    const supported = db
+      .select({ id: quote.id })
+      .from(quote)
+      .innerJoin(chain, eq(chain.id, quote.chainId))
+      .where(
+        inArray(
+          chain.caip2Id,
+          getSupportedChains().map((item) => item.caip2Id),
+        ),
+      );
+
     const rows = await db.query.transfer.findMany({
-      where: inArray(transfer.status, [...SettleableTransferStatuses]),
+      where: and(
+        inArray(transfer.status, [...SettleableTransferStatuses]),
+        inArray(transfer.quoteId, supported),
+      ),
       orderBy: asc(transfer.updatedAt),
       columns: {
         id: true,
@@ -3097,20 +2412,11 @@ export class TransferService {
 
           const chainType = getChain(item.caip2Id).type;
           const sourceToken = transfer_.quote.sourceToken.address;
-          const balance =
-            chainType === ChainType.Near
-              ? await this.nearPayinBalance(
-                  item.caip2Id,
-                  sourceToken,
-                  transfer_.payinAddress,
-                  (transfer_.kiteTransferInput as unknown as NearKiteTransfer)
-                    .implementation,
-                )
-              : await getOnchainActor(chainType).getBalance(
-                  item.caip2Id,
-                  sourceToken,
-                  transfer_.payinAddress,
-                );
+          const balance = await getOnchainActor(chainType).getBalance(
+            item.caip2Id,
+            sourceToken,
+            transfer_.payinAddress,
+          );
 
           const undelivered = item.amountRefunded === 0n && balance > 0n;
           const description = undelivered
