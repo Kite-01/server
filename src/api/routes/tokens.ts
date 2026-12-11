@@ -55,7 +55,11 @@ export const tokenRoutes = new Elysia({ name: "TokensRoute" })
   .patch(
     "/tokens/:id",
     async ({ params, body }) => {
-      const token = await tokenService.updateTokenIcon(params.id, body.icon);
+      const token = await tokenService.updateToken(params.id, {
+        icon: body.icon,
+        coingeckoId: body.coingeckoId,
+      });
+
       if (!token) throw new HttpError(404, "NotFound", "Token not found");
       return token;
     },
@@ -63,10 +67,19 @@ export const tokenRoutes = new Elysia({ name: "TokensRoute" })
       parse: "json",
       params: UuidIdParams,
       body: t.Object({
-        icon: t.Union([
-          t.String({ format: "uri", pattern: "^https?://", maxLength: 2048 }),
-          t.Null(),
-        ]),
+        icon: t.Optional(
+          t.Union([
+            t.String({
+              format: "uri",
+              pattern: "^https?://",
+              maxLength: 2048,
+            }),
+            t.Null(),
+          ]),
+        ),
+        coingeckoId: t.Optional(
+          t.Union([t.String({ maxLength: 128 }), t.Null()]),
+        ),
       }),
       response: {
         200: "Token",
@@ -76,7 +89,7 @@ export const tokenRoutes = new Elysia({ name: "TokensRoute" })
         operationId: "tokens.update",
         security: [{ rootKey: [] }],
         tags: ["Tokens"],
-        summary: "Change a token's icon",
+        summary: "Change a token's icon or CoinGecko id",
       },
     },
   )

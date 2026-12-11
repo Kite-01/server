@@ -18,12 +18,18 @@ import {
   stubPools,
   stubV2Pairs,
 } from "../../test/mocks";
-import { FeeType, KiteMaxFees, QuoteTTLSeconds } from "../../shared/constants";
+import {
+  FeeType,
+  KiteMaxFees,
+  Provider,
+  QuoteTTLSeconds,
+} from "../../shared/constants";
+import { appChain, chainConfig, quoteFee, token } from "../../db/schema";
 import { quoteAtTick, v2AmountIn, v2AmountOut } from "../../sdks/Uniswap";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { appChain, chainConfig, quoteFee } from "../../db/schema";
 import { AppError, NotFoundError } from "../../shared/errors";
 import { PriceFeedService } from "../PriceFeed.service";
+import { ProvidersMap } from "../../shared/providers";
 import { QuoteService } from "../Quote.service";
 import { eq } from "drizzle-orm";
 import { db } from "../../db";
@@ -734,6 +740,86 @@ describe("QuoteService", () => {
 
       const stored = await service.getQuote(appId, quote.id);
       expect(stored?.fees[0].blockchainHash).toBe("0xfirst");
+    });
+  });
+
+  describe("without a USD-pegged token", () => {
+    const withoutPeggedToken = async (
+      coingeckoId: string | null = "usd-coin",
+    ) => {
+      await db
+        .update(chainConfig)
+        .set({ usdPeggedTokenId: null })
+        .where(eq(chainConfig.chainId, chainId));
+      await db.update(token).set({ coingeckoId }).where(eq(token.id, usdcId));
+    };
+
+    const stubCoinGecko = (answer: bigint) => {
+      return vi
+        .spyOn(ProvidersMap[Provider.CoinGecko], "getUsdPrice")
+        .mockResolvedValue({ answer, decimals: 8 });
+    };
+
+    it("prices an amount quote with CoinGecko", async () => {
+      await withoutPeggedToken();
+      stubCoinGecko(100_000_000n);
+
+      const quote = await service.createQuote(appId, {
+        chainId,
+        sourceTokenAddress: USDC,
+        amount: 25_000_000n,
+      });
+
+      expect(quote).toMatchObject({
+        targetAmount: 25_000_000n,
+        sourceUsdAmount: "25.000000000000000000",
+        targetUsdAmount: "25.000000000000000000",
+      });
+    });
+
+    it("prices a priced quote by dividing the USD price by the token price", async () => {
+      await withoutPeggedToken();
+      stubCoinGecko(50_000_000n);
+
+      const quote = await service.createQuoteForPrice(appId, {
+        chainId,
+        sourceTokenAddress: USDC,
+        currency: "USD",
+        price: "0.05",
+      });
+
+      expect(quote).toMatchObject({
+        targetAmount: 100_000n,
+        sourceAmount: 100_000n,
+        targetUsdAmount: "0.050000000000000000",
+      });
+    });
+
+    it("refuses when the token has no CoinGecko id", async () => {
+      await withoutPeggedToken(null);
+      await expect(
+        service.createQuote(appId, {
+          chainId,
+          sourceTokenAddress: USDC,
+          amount: 25_000_000n,
+        }),
+      ).rejects.toThrowError("USDC/USD cannot be priced at the moment");
+    });
+
+    it("refuses with the same error when CoinGecko fails", async () => {
+      await withoutPeggedToken();
+      vi.spyOn(
+        ProvidersMap[Provider.CoinGecko],
+        "getUsdPrice",
+      ).mockRejectedValue(new Error("429"));
+
+      await expect(
+        service.createQuote(appId, {
+          chainId,
+          sourceTokenAddress: USDC,
+          amount: 25_000_000n,
+        }),
+      ).rejects.toThrowError("USDC/USD cannot be priced at the moment");
     });
   });
 });

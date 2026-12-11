@@ -7,6 +7,7 @@ import { and, eq, desc, isNull, count, ilike, or, sql } from "drizzle-orm";
 import {
   ChainType,
   KiteMaxFees,
+  Provider,
   QuoteChannel,
   QuoteTTLSeconds,
 } from "../shared/constants";
@@ -18,11 +19,14 @@ import { x402AccessService } from "./x402Access.service";
 import { PriceFeedService } from "./PriceFeed.service";
 import { getOnchainActor } from "../shared/onchainActor";
 import { CustomerService } from "./Customer.service";
+import { type CoinGecko } from "../sdks/CoinGecko";
 import { TokenService } from "./Token.service";
 import { ChainService } from "./Chain.service";
+import { getProvider } from "../shared/providers";
 import { swapQuoter } from "../shared/swapQuoter";
 import { FeeService } from "./Fee.service";
 import { AppService } from "./App.service";
+import { KvService } from "./Kv.service";
 import { getChain } from "../shared/chains";
 import { kiteGno } from "../shared/kiteGnoContract";
 import { common } from "../shared/common";
@@ -210,16 +214,16 @@ export class QuoteService {
     let sourceUsdAmount: string;
     let targetUsdAmount: string;
 
-    if (sourceToken.id === chainUsdToken.id) {
+    if (chainUsdToken && sourceToken.id === chainUsdToken.id) {
       sourceUsdAmount = formatUnits(sourceAmount, sourceToken.decimals);
       targetUsdAmount =
         settlementToken.id === chainUsdToken.id
           ? formatUnits(targetAmount, settlementToken.decimals)
           : sourceUsdAmount;
-    } else if (settlementToken.id === chainUsdToken.id) {
+    } else if (chainUsdToken && settlementToken.id === chainUsdToken.id) {
       targetUsdAmount = formatUnits(targetAmount, settlementToken.decimals);
       sourceUsdAmount = targetUsdAmount;
-    } else {
+    } else if (chainUsdToken) {
       const usd = await swapQuoter.quoteExactInput({
         caip2Id: chain.caip2Id,
         tokenIn: sourceToken.address,
@@ -231,6 +235,31 @@ export class QuoteService {
         throw new AppError("Unable to determine USD value at the moment");
 
       sourceUsdAmount = formatUnits(usd.amount, chainUsdToken.decimals);
+      targetUsdAmount = sourceUsdAmount;
+    } else if (sourceToken.id === settlementToken.id) {
+      const usd = this.usdValueOf(
+        sourceAmount,
+        sourceToken,
+        await this.tokenUsdPrice(sourceToken),
+      );
+
+      sourceUsdAmount = usd;
+      targetUsdAmount = usd;
+    } else if (settlementToken.coingeckoId) {
+      targetUsdAmount = this.usdValueOf(
+        targetAmount,
+        settlementToken,
+        await this.tokenUsdPrice(settlementToken),
+      );
+
+      sourceUsdAmount = targetUsdAmount;
+    } else {
+      sourceUsdAmount = this.usdValueOf(
+        sourceAmount,
+        sourceToken,
+        await this.tokenUsdPrice(sourceToken),
+      );
+
       targetUsdAmount = sourceUsdAmount;
     }
 
@@ -324,6 +353,35 @@ export class QuoteService {
       ? { answer: 1n, decimals: 0 }
       : new PriceFeedService().getPrice(currency, "USD");
 
+  private tokenUsdPrice = async (token: {
+    symbol: string;
+    coingeckoId: string | null;
+  }): Promise<FxPrice> => {
+    if (!token.coingeckoId)
+      throw new AppError(`${token.symbol}/USD cannot be priced at the moment`);
+
+    try {
+      return await getProvider<CoinGecko>(Provider.CoinGecko).getUsdPrice(
+        { variables: await new KvService().getSdkOptionVariables() },
+        token.coingeckoId,
+      );
+    } catch {
+      throw new AppError(`${token.symbol}/USD cannot be priced at the moment`);
+    }
+  };
+
+  private usdValueOf = (
+    amount: bigint,
+    token: { decimals: number },
+    price: FxPrice,
+  ) => {
+    return formatUnits(
+      (amount * price.answer * common.pow10(8)) /
+        common.pow10(token.decimals + price.decimals),
+      8,
+    );
+  };
+
   createX402OfferQuote = (
     appId: string,
     offer: {
@@ -385,16 +443,25 @@ export class QuoteService {
     const AmountDecimals = 8;
 
     const amountScaled = parseUnits(input.price, AmountDecimals);
-    const usdTokenAmount = common.ceilDiv(
-      amountScaled * fxPrice.answer * common.pow10(chainUsdToken.decimals),
-      common.pow10(AmountDecimals + fxPrice.decimals),
+    const usdTokenAmount = chainUsdToken
+      ? common.ceilDiv(
+          amountScaled * fxPrice.answer * common.pow10(chainUsdToken.decimals),
+          common.pow10(AmountDecimals + fxPrice.decimals),
+        )
+      : 0n;
+
+    const usdScaled = common.ceilDiv(
+      amountScaled * fxPrice.answer,
+      common.pow10(fxPrice.decimals),
     );
 
     let targetAmount: bigint;
+    let targetUsdAmount: string;
 
-    if (settlementToken.id === chainUsdToken.id) {
+    if (chainUsdToken && settlementToken.id === chainUsdToken.id) {
       targetAmount = usdTokenAmount;
-    } else {
+      targetUsdAmount = formatUnits(usdTokenAmount, chainUsdToken.decimals);
+    } else if (chainUsdToken) {
       const settlement = await swapQuoter.quoteExactInput({
         caip2Id: chain.caip2Id,
         tokenIn: chainUsdToken.address,
@@ -406,17 +473,28 @@ export class QuoteService {
         throw new AppError("Settlement token cannot be priced at the moment");
 
       targetAmount = settlement.amount;
-    }
+      targetUsdAmount = formatUnits(usdTokenAmount, chainUsdToken.decimals);
+    } else {
+      const tokenPrice = await this.tokenUsdPrice(settlementToken);
+      targetAmount = common.ceilDiv(
+        usdScaled *
+          common.pow10(tokenPrice.decimals + settlementToken.decimals),
+        tokenPrice.answer * common.pow10(AmountDecimals),
+      );
 
-    let targetUsdAmount = formatUnits(usdTokenAmount, chainUsdToken.decimals);
+      targetUsdAmount = formatUnits(usdScaled, AmountDecimals);
+    }
 
     if (input.delivered) {
       const delivered = await input.delivered(targetAmount, targetUsdAmount);
       if (delivered < targetAmount) {
-        targetUsdAmount = formatUnits(
-          (usdTokenAmount * delivered) / targetAmount,
-          chainUsdToken.decimals,
-        );
+        targetUsdAmount = chainUsdToken
+          ? formatUnits(
+              (usdTokenAmount * delivered) / targetAmount,
+              chainUsdToken.decimals,
+            )
+          : formatUnits((usdScaled * delivered) / targetAmount, AmountDecimals);
+
         targetAmount = delivered;
       }
     }

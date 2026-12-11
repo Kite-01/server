@@ -27,6 +27,7 @@ const keyLabels: Partial<Record<Key["key"], string>> = {
   QuickNodeApiKey: "API key",
   ThirdwebSecretKey: "Secret key",
   NearIntentsApiKey: "API key",
+  CoinGeckoApiKey: "API key",
 };
 
 const KeyField = ({ item, entry }: { item: Key; entry?: KvEntry }) => {

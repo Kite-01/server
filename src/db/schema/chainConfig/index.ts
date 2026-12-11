@@ -24,7 +24,7 @@ export const chainConfig = pgTable(
     rpcUrls: text("rpc_urls").array(),
     slippageBps: integer("slippage_bps").notNull(),
     kiteFactoryAddress: text("kite_factory_address").notNull(),
-    usdPeggedTokenId: uuid("usd_pegged_token_id").notNull(),
+    usdPeggedTokenId: uuid("usd_pegged_token_id"),
     settlementTokenId: uuid("settlement_token_id").notNull(),
     onchainNotifierProviders: text("onchain_notifier_providers", {
       enum: toEnum(Provider),

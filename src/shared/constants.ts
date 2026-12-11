@@ -162,12 +162,14 @@ export enum Provider {
   Thirdweb = "Thirdweb",
   TrustWallet = "TrustWallet",
   NearIntents = "NearIntents",
+  CoinGecko = "CoinGecko",
 }
 
 export enum ProviderAction {
   GasSponsor = "GasSponsor",
   OnchainNotifier = "OnchainNotifier",
   CrossChainCheckout = "CrossChainCheckout",
+  Pricing = "Pricing",
 }
 
 export enum KeyType {
@@ -186,6 +188,7 @@ export enum KeyVars {
   QuickNodeWebhookSecurityToken = "QuickNodeWebhookSecurityToken",
   ThirdwebSecretKey = "ThirdwebSecretKey",
   NearIntentsApiKey = "NearIntentsApiKey",
+  CoinGeckoApiKey = "CoinGeckoApiKey",
 }
 
 export enum KeyVarPrefix {

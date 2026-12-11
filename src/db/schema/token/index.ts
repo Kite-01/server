@@ -29,6 +29,7 @@ export const token = pgTable(
     name: text("name").notNull(),
     version: text("version"),
     icon: text("icon"),
+    coingeckoId: text("coingecko_id"),
     supportsEIP3009: boolean("supports_eip3009").notNull().default(false),
     listed: boolean("listed").notNull().default(false),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
