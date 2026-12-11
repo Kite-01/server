@@ -663,7 +663,7 @@ const Footer = ({
       className="flex items-center gap-1 transition-colors hover:text-ink"
     >
       <span>Powered by</span>
-      <Logo className="gap-1 text-xs font-semibold text-ink/70 [&_img]:size-4" />
+      <Logo className="gap-0.5 text-xs font-semibold text-ink/70 [&_img]:size-5" />
     </a>
 
     {(app.termsOfServiceUrl || app.privacyPolicyUrl) && (

@@ -133,7 +133,7 @@ const ConfigurationForm = ({
       setValues((current) => ({
         ...current,
         settlementTokenId: tokens[0].id,
-        usdPeggedTokenId: current.usdPeggedTokenId || tokens[0].id,
+        usdPeggedTokenId: current.usdPeggedTokenId,
       }));
     }
   }, [tokens, values.settlementTokenId]);
@@ -166,7 +166,7 @@ const ConfigurationForm = ({
         slippageBps: Number(values.slippageBps),
         kiteFactoryAddress: values.kiteFactoryAddress.trim(),
         settlementTokenId: values.settlementTokenId,
-        usdPeggedTokenId: values.usdPeggedTokenId,
+        usdPeggedTokenId: values.usdPeggedTokenId || null,
         maxGasPrice: values.maxGasPrice.trim() || null,
         onchainNotifierProviders: values.onchainNotifierProviders,
         gasSponsorProviders: values.gasSponsorProviders,
@@ -221,10 +221,12 @@ const ConfigurationForm = ({
               options={tokenOptions}
             />
           </Field>
-          <Field label="USD-pegged token" hint="Used to value payments in USD.">
+          <Field
+            label="USD-pegged token"
+            hint="Used to value payments in USD. Leave empty to price the settlement token with CoinGecko instead."
+          >
             <Picker
-              required
-              placeholder="Select a token"
+              placeholder="None"
               value={values.usdPeggedTokenId}
               onChange={(usdPeggedTokenId) =>
                 setValues({ ...values, usdPeggedTokenId })
@@ -372,23 +374,42 @@ const ConfigurationForm = ({
 const IconForm = ({
   id,
   current,
+  coingeckoId: currentCoingeckoId,
   chain,
   onClose,
 }: {
   id: string;
   current?: string | null;
+  coingeckoId?: string | null;
   chain?: boolean;
   onClose: () => void;
 }) => {
   const [icon, setIcon] = useState(current ?? "");
-  const options = { success: "Icon updated", onSuccess: onClose };
+  const [coingeckoId, setCoingeckoId] = useState(currentCoingeckoId ?? "");
+  const options = {
+    success: chain ? "Icon updated" : "Token updated",
+    onSuccess: onClose,
+  };
   const saveToken = useMutate(tokensUpdateMutation(), options);
   const saveChain = useMutate(chainsUpdateMutation(), options);
-  const save = chain ? saveChain : saveToken;
+  const saving = (chain ? saveChain : saveToken).isPending;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    save.mutate({ path: { id }, body: { icon: icon.trim() || null } });
+    if (chain) {
+      saveChain.mutate({
+        path: { id },
+        body: { icon: icon.trim() || null },
+      });
+    } else {
+      saveToken.mutate({
+        path: { id },
+        body: {
+          icon: icon.trim() || null,
+          coingeckoId: coingeckoId.trim() || null,
+        },
+      });
+    }
   };
 
   return (
@@ -400,11 +421,22 @@ const IconForm = ({
           onChange={(event) => setIcon(event.target.value)}
         />
       </Field>
+      {!chain && (
+        <Field
+          label="CoinGecko ID"
+          hint="Prices this token in USD when the chain has no USD-pegged token"
+        >
+          <Input
+            value={coingeckoId}
+            onChange={(event) => setCoingeckoId(event.target.value)}
+          />
+        </Field>
+      )}
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" disabled={saving}>
           Save
         </Button>
       </div>
@@ -527,7 +559,7 @@ const TokensTab = ({
               <RowActions
                 actions={[
                   {
-                    label: "Edit icon",
+                    label: "Edit token",
                     icon: <IconPencil className="size-4" />,
                     onSelect: () => setEditing(row),
                   },
@@ -547,12 +579,13 @@ const TokensTab = ({
       <Dialog
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
-        title={editing ? `Edit ${editing.symbol} icon` : "Edit icon"}
+        title={editing ? `Edit ${editing.symbol}` : "Edit token"}
       >
         {editing && (
           <IconForm
             id={editing.id}
             current={editing.icon}
+            coingeckoId={editing.coingeckoId}
             onClose={() => setEditing(null)}
           />
         )}

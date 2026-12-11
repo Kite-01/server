@@ -64,6 +64,15 @@ export const ProviderKeyVars: Record<
       },
     ],
   },
+  [Provider.CoinGecko]: {
+    [ProviderAction.Pricing]: [
+      {
+        key: KeyVars.CoinGeckoApiKey,
+        type: KeyType.SecureString,
+        required: false,
+      },
+    ],
+  },
 };
 
 export const SettableKeyVars = Object.fromEntries(

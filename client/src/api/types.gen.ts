@@ -78,16 +78,16 @@ export type ChainConfig = {
   rpcUrls: Array<string> | null;
   slippageBps: number;
   kiteFactoryAddress: string;
-  usdPeggedTokenId: string;
+  usdPeggedTokenId: string | null;
   settlementTokenId: string;
-  onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
-  gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
+  onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents' | 'CoinGecko'>;
+  gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents' | 'CoinGecko'>;
   maxGasPrice: string | null;
   x402Enabled: boolean;
   createdAt: string;
   updatedAt: string;
   settlementToken: Token;
-  usdPeggedToken: Token;
+  usdPeggedToken: Token | null;
 };
 
 export type ChainWithConfig = {
@@ -119,7 +119,7 @@ export type ConfiguredChain = {
   name: string;
   icon: string;
   settlementToken: Token;
-  usdPeggedToken: Token;
+  usdPeggedToken: Token | null;
   CCTPPayout: boolean;
 };
 
@@ -159,6 +159,7 @@ export type Token = {
   name: string;
   version: string | null;
   icon: string | null;
+  coingeckoId: string | null;
   supportsEIP3009: boolean;
   listed: boolean;
   deletedAt: string | null;
@@ -175,6 +176,7 @@ export type TokenWithChain = {
   name: string;
   version: string | null;
   icon: string | null;
+  coingeckoId: string | null;
   supportsEIP3009: boolean;
   listed: boolean;
   deletedAt: string | null;
@@ -1021,11 +1023,11 @@ export type KvEntry = {
 export type KvEntryList = Array<KvEntry>;
 
 export type ProviderStatus = {
-  provider: 'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents';
-  action: 'GasSponsor' | 'OnchainNotifier' | 'CrossChainCheckout';
+  provider: 'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents' | 'CoinGecko';
+  action: 'GasSponsor' | 'OnchainNotifier' | 'CrossChainCheckout' | 'Pricing';
   configured: boolean;
   keys: Array<{
-    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | 'NearIntentsApiKey';
+    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | 'NearIntentsApiKey' | 'CoinGeckoApiKey';
     type: 'String' | 'SecureString';
     required: boolean;
     set: boolean;
@@ -1808,10 +1810,10 @@ export type ChainsConfigureData = {
     rpcUrls?: Array<string> | null;
     slippageBps: string | number;
     kiteFactoryAddress: string;
-    usdPeggedTokenId: string;
+    usdPeggedTokenId?: string | null;
     settlementTokenId: string;
-    onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
-    gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents'>;
+    onchainNotifierProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents' | 'CoinGecko'>;
+    gasSponsorProviders: Array<'Alchemy' | 'QuickNode' | 'Thirdweb' | 'TrustWallet' | 'NearIntents' | 'CoinGecko'>;
     maxGasPrice?: string | null;
     x402Enabled?: boolean;
   };
@@ -1891,7 +1893,8 @@ export type TokensDeleteResponse = TokensDeleteResponses[keyof TokensDeleteRespo
 
 export type TokensUpdateData = {
   body: {
-    icon: string | null;
+    icon?: string | null;
+    coingeckoId?: string | null;
   };
   path: {
     id: string;
@@ -2369,7 +2372,7 @@ export type KvSetData = {
     value: string | null;
   };
   path: {
-    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | 'NearIntentsApiKey' | string;
+    key: 'AlchemyApiKey' | 'AlchemyGasPolicyId' | 'AlchemyAuthToken' | 'QuickNodeApiKey' | 'QuickNodeEvmWalletFilter_WalletsListName' | 'QuickNodeEvmContractEvents_ContractsListName' | 'QuickNodeEvmContractEvents_EventHashesListName' | 'QuickNodeWebhookSecurityToken' | 'ThirdwebSecretKey' | 'NearIntentsApiKey' | 'CoinGeckoApiKey' | string;
   };
   query?: never;
   url: '/api/kv/{key}';

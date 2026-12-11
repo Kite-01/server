@@ -11,16 +11,16 @@ import {
 // the dev namespace Kite-01/gno-contracts' tests use
 const NS = "g1dd5hgetyv4m97h6lta047h6lta047h6lcxye47";
 const REALM = `gno.land/r/${NS}/kite`;
-const TUSD = `gno.land/r/${NS}/tusd.tUSD`;
+const TOKEN = "gno.land/r/kitetest/token.KITE";
 const COIN = "gno.land/r/demo/defi/foo20.FOO";
 
 const swapVector = (): GnoKiteTransfer => ({
   ...vector(),
   token: COIN,
   amount: "5000000",
-  settle: TUSD,
+  settle: TOKEN,
   min_out: "990000",
-  route: `${COIN}:${TUSD}:3000`,
+  route: `${COIN}:${TOKEN}:3000`,
   fees: vector().fees.slice(0, 1),
 });
 
@@ -53,24 +53,24 @@ describe("kiteGno", () => {
       "g1vlddy9d5qm9wt78tkk57xvxge8r767yklum3j4",
     );
 
-    const tusd = {
+    const token = {
       ...t,
-      token: TUSD,
-      settle: TUSD,
+      token: TOKEN,
+      settle: TOKEN,
       fees: [],
     };
-    expect(kiteGno.hash(tusd)).toBe(
-      "a9bc035e2335a3e30cd783245de36702725d6927cd89e2c898659ec4ba78e40f",
+    expect(kiteGno.hash(token)).toBe(
+      "65783e62a4a3f674fe19bfd0d5e214d956a753cf7ecb182bd66902dd2cf72b1c",
     );
-    expect(kiteGno.predictAddress(REALM, tusd)).toBe(
-      "g1g5u0pcqxpqasj90qmatps0ltwkltp9lwtvlzd7",
+    expect(kiteGno.predictAddress(REALM, token)).toBe(
+      "g180s3zzu902e6ajwgzr08j34yxqptrgz0xskg7v",
     );
 
     expect(kiteGno.hash(swapVector())).toBe(
-      "d57d8a1d319cc1483737659ee0927b0fd8592f385045762156786defbfcc7f0c",
+      "901a541ec3b5842af92573dab8232c3a76496743b300ccbb2483f916dd59a42a",
     );
     expect(kiteGno.predictAddress(REALM, swapVector())).toBe(
-      "g1yr5qn0fyzxtfmgjwjhhekhwxmc59pnxkezlsnr",
+      "g1h05r24cujv4exlq26d3cc3agg90xzzgln68c0t",
     );
   });
 
@@ -102,9 +102,9 @@ describe("kiteGno", () => {
       transferId: "6f1c2a8e-4b3d-4f0a-9e7c-5b1d2f3a4e5b",
       token: COIN,
       amount: 5_000_000n,
-      settle: TUSD,
+      settle: TOKEN,
       minAmountOut: 990_000n,
-      route: `${COIN}:${TUSD}:3000`,
+      route: `${COIN}:${TOKEN}:3000`,
       recipient: vector().recipient,
       fees: [
         { id: "a", recipient: vector().fees[0].recipient, amount: 2_500n },
@@ -143,15 +143,15 @@ describe("kiteGno", () => {
     expect(
       kiteGno.validateTransferInput({
         ...swapVector(),
-        route: `${COIN}:${GNS}:500*POOL*${GNS}:${TUSD}:10000`,
+        route: `${COIN}:${GNS}:500*POOL*${GNS}:${TOKEN}:10000`,
       }),
     ).toBeNull();
     const badSwaps: Array<Partial<GnoKiteTransfer>> = [
       { route: "" },
-      { route: `${COIN}:${TUSD}:42` },
-      { route: `${GNS}:${TUSD}:3000` },
+      { route: `${COIN}:${TOKEN}:42` },
+      { route: `${GNS}:${TOKEN}:3000` },
       { route: `${COIN}:${GNS}:3000` },
-      { token: "ugnot", route: `ugnot:${TUSD}:3000` },
+      { token: "ugnot", route: `ugnot:${TOKEN}:3000` },
       { min_out: "0" },
       { fees: [{ recipient: vector().recipient, amount: "990001" }] },
     ];

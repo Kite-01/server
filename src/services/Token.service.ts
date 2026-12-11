@@ -298,10 +298,21 @@ export class TokenService {
     );
   };
 
-  updateTokenIcon = async (tokenId: string, icon: string | null) => {
+  updateToken = async (
+    tokenId: string,
+    input: {
+      icon?: string | null;
+      coingeckoId?: string | null;
+    },
+  ) => {
     const [row] = await db
       .update(token)
-      .set({ icon })
+      .set({
+        ...(input.icon !== undefined ? { icon: input.icon } : {}),
+        ...(input.coingeckoId !== undefined
+          ? { coingeckoId: input.coingeckoId }
+          : {}),
+      })
       .where(and(eq(token.id, tokenId), isNull(token.deletedAt)))
       .returning();
 

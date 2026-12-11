@@ -328,7 +328,7 @@ export const tokensDelete = <ThrowOnError extends boolean = true>(options: Optio
 });
 
 /**
- * Change a token's icon
+ * Change a token's icon or CoinGecko id
  */
 export const tokensUpdate = <ThrowOnError extends boolean = true>(options: Options<TokensUpdateData, ThrowOnError>): RequestResult<TokensUpdateResponses, unknown, ThrowOnError> => (options.client ?? client).patch<TokensUpdateResponses, unknown, ThrowOnError>({
   security: [{ name: 'x-kite-root-key', type: 'apiKey' }],

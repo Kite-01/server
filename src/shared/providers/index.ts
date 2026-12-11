@@ -5,10 +5,11 @@ import {
 } from "../errors";
 import { Provider, ProviderAction } from "../constants";
 import { ProviderKeyVars } from "./registry";
+import { NearIntents } from "../../sdks/NearIntents";
 import { QuickNode } from "../../sdks/QuickNode";
+import { CoinGecko } from "../../sdks/CoinGecko";
 import { Thirdweb } from "../../sdks/Thirdweb";
 import { Alchemy } from "../../sdks/Alchemy";
-import { NearIntents } from "../../sdks/NearIntents";
 
 export const ProvidersMap = {
   [Provider.Alchemy]: new Alchemy(),
@@ -16,6 +17,7 @@ export const ProvidersMap = {
   [Provider.Thirdweb]: new Thirdweb(),
   [Provider.TrustWallet]: null,
   [Provider.NearIntents]: new NearIntents(),
+  [Provider.CoinGecko]: new CoinGecko(),
 };
 
 export const getProvider = <T>(provider: Provider) =>

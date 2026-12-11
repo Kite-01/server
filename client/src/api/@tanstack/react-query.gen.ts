@@ -671,7 +671,7 @@ export const tokensDeleteMutation = (options?: Partial<Options<TokensDeleteData>
 };
 
 /**
- * Change a token's icon
+ * Change a token's icon or CoinGecko id
  */
 export const tokensUpdateMutation = (options?: Partial<Options<TokensUpdateData>>): UseMutationOptions<TokensUpdateResponse, DefaultError, Options<TokensUpdateData>> => {
   const mutationOptions: UseMutationOptions<TokensUpdateResponse, DefaultError, Options<TokensUpdateData>> = {

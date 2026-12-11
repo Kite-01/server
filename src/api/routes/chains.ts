@@ -216,7 +216,7 @@ export const chainRoutes = new Elysia({ name: "ChainsRoute" })
           maximum: 9900,
         }),
         kiteFactoryAddress: ChainAddress,
-        usdPeggedTokenId: Uuid,
+        usdPeggedTokenId: t.Optional(t.Union([Uuid, t.Null()])),
         settlementTokenId: Uuid,
         onchainNotifierProviders: Providers,
         gasSponsorProviders: Providers,
