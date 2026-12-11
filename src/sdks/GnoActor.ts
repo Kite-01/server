@@ -95,6 +95,26 @@ export class GnoActor implements OnchainActor {
     return rpcUrls.length ? rpcUrls : getGnoChain(caip2Id).publicRpcUrls;
   };
 
+  private withTimeout = async <T>(run: () => Promise<T>): Promise<T> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    try {
+      return await Promise.race([
+        run(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("Gno RPC request timed out")),
+            10000,
+          );
+        }),
+      ]);
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    }
+  };
+
   qeval = async (
     caip2Id: Caip2Id,
     pkgPath: string,
@@ -105,8 +125,10 @@ export class GnoActor implements OnchainActor {
 
     for (const url of this.rpcUrls(caip2Id, rpcUrls)) {
       try {
-        const provider = await this.providerFor(url);
-        return await provider.evaluateExpression(pkgPath, expression);
+        return await this.withTimeout(async () => {
+          const provider = await this.providerFor(url);
+          return provider.evaluateExpression(pkgPath, expression);
+        });
       } catch (error) {
         failure = error;
       }
