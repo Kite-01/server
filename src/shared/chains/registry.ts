@@ -1221,6 +1221,31 @@ export const Chains: Record<Caip2Id, Chain> = {
       },
     },
   },
+  "gno:gnoland-1": {
+    caip2Id: "gno:gnoland-1",
+    type: ChainType.Gno,
+    networkId: "gnoland-1",
+    name: "Gno.land",
+    icon: "https://gno.land/public/imgs/gnoland.svg",
+    publicRpcUrls: ["https://rpc.gno.land:443"],
+    confirmations: 1,
+    blockExplorer: {
+      name: "Gnoscan",
+      url: "https://gnoscan.io?chainId=gnoland-1",
+    },
+    nativeCurrency: {
+      name: "GNOT",
+      symbol: "GNOT",
+      decimals: 6,
+    },
+    contracts: {
+      wugnot: "gno.land/r/gnoland/wugnot.wugnot",
+      GnoSwap: {
+        router: "gno.land/r/gnoswap/router",
+        pool: "gno.land/r/gnoswap/pool",
+      },
+    },
+  },
   "eip155:31337": {
     caip2Id: "eip155:31337",
     type: ChainType.Evm,

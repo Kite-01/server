@@ -15,7 +15,7 @@ export const Logo = ({
       className,
     )}
   >
-    <img src="/icon.svg" alt="" className={cn("h-5 w-auto", imgClassName)} />
+    <img src="/icon.svg" alt="" className={cn("h-5.5 w-auto", imgClassName)} />
     {hideLabel ? null : "Kite"}
   </span>
 );
