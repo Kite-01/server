@@ -31,6 +31,10 @@ export const getChain = (caip2Id: Caip2Id) => {
   return chain;
 };
 
+export const findChain = (caip2Id: string) => {
+  return Chains[caip2Id as Caip2Id];
+};
+
 export const chainIcon = (row: { caip2Id: string; icon?: string | null }) => {
   return row.icon ?? getChain(row.caip2Id as Caip2Id).icon;
 };

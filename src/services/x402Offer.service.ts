@@ -245,10 +245,23 @@ export class x402OfferService {
       offer.status === "fulfilled" && offer.value ? [offer.value] : [],
     );
 
+    offers.forEach((offer, index) => {
+      if (offer.status === "rejected") {
+        console.warn(
+          `skipping ${chains[index]?.caip2Id}: no x402 offer at the moment`,
+          offer.reason,
+        );
+      }
+    });
+
     if (!opened.length) {
-      const failed = offers.find((offer) => offer.status === "rejected");
+      const failed = offers.some((offer) => offer.status === "rejected");
       if (failed) {
-        throw failed.reason;
+        throw new HttpError(
+          503,
+          "ServiceUnavailable",
+          "Server can't price an x402 offer right now, try again shortly",
+        );
       }
 
       throw new PreconditionError(
