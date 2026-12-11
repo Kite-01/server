@@ -12,7 +12,7 @@
         "@gnolang/gno-js-client": "3.1.0",
         "@gnolang/tm2-js-client": "3.3.0",
         "@kite-01/contracts": "3.0.0",
-        "@kite-01/paywall": "1.1.0",
+        "@kite-01/paywall": "1.1.1",
         "@noble/curves": "1.9.1",
         "@noble/hashes": "2.4.0",
         "@opentelemetry/api": "1.9.1",
@@ -241,7 +241,7 @@
 
     "@kite-01/contracts": ["@kite-01/contracts@3.0.0", "", { "dependencies": { "@nomicfoundation/hardhat-verify": "^3.1.4", "@openzeppelin/contracts": "^5.6.1", "@openzeppelin/contracts-upgradeable": "^5.6.1", "@uniswap/swap-router-contracts": "^1.3.1", "@uniswap/v3-periphery": "^1.4.4", "dotenv": "^18.0.8", "ethers": "^6.17.0" } }, "sha512-KfgAF+Tpr4Wle4uSZaTjDw+XR1wn8nPdveZRPpYhp8c+o0Qd+Is7nnPXagomQA5FVoCDd6y09dSbgaI8BLmzkw=="],
 
-    "@kite-01/paywall": ["@kite-01/paywall@1.1.0", "", { "dependencies": { "@x402/core": "2.32.0", "@x402/extensions": "2.32.0" }, "peerDependencies": { "@stellar/stellar-sdk": "^17.4.0", "@x402/evm": "^2.32.0", "@x402/stellar": "^2.32.0", "viem": "^2.30.0" }, "optionalPeers": ["@stellar/stellar-sdk", "@x402/evm", "@x402/stellar", "viem"] }, "sha512-z2xyGXW2yw8Z/Cmtki0NteLai3nUIT45OkUdTsZPGZytmR3/p7QGpmJ75UX1lnTnuJiZ5uUFk3Cemzh4FcP+vA=="],
+    "@kite-01/paywall": ["@kite-01/paywall@1.1.1", "", { "dependencies": { "@x402/core": "2.32.0", "@x402/extensions": "2.32.0" }, "peerDependencies": { "@stellar/stellar-sdk": "^17.4.0", "@x402/evm": "^2.32.0", "@x402/stellar": "^2.32.0", "viem": "^2.30.0" }, "optionalPeers": ["@stellar/stellar-sdk", "@x402/evm", "@x402/stellar", "viem"] }, "sha512-O+K/hGhDx1ZXoZjB36Mw1VMPx01htwoAl4GsUReVG3Qb3FAAymDtZRJt047/dkeCBETTl8xqX7KpR2h2xxcEMQ=="],
 
     "@noble/ciphers": ["@noble/ciphers@2.2.0", "", {}, "sha512-Z6pjIZ/8IJcCGzb2S/0Px5J81yij85xASuk1teLNeg75bfT07MV3a/O2Mtn1I2se43k3lkVEcFaR10N4cgQcZA=="],
 
