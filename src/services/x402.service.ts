@@ -24,7 +24,7 @@ import {
   x402_SettlementReserveSeconds,
   x402_MinTimeoutSeconds,
   x402_SettlementLeaseSeconds,
-  x402_RetryWindowMs,
+  x402_SettledRetryWindowMs,
   x402_SettleRequestBudgetMs,
   x402_SettlementFollowUpMs,
   x402_StellarMaxFeeStroops,
@@ -1365,7 +1365,8 @@ export class x402Service {
         (!!paymentId &&
           paymentId === transfer_.x402PaymentId &&
           !!transfer_.x402SettledAt &&
-          Date.now() - transfer_.x402SettledAt.getTime() < x402_RetryWindowMs);
+          Date.now() - transfer_.x402SettledAt.getTime() <
+            x402_SettledRetryWindowMs);
 
       if (!retry) {
         throw new PreconditionError("This payment has already been used");

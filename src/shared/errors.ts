@@ -12,7 +12,8 @@ type HttpErrorCode =
   | "Conflict"
   | "NotSupported"
   | "PayloadTooLarge"
-  | "BadGateway";
+  | "BadGateway"
+  | "ServiceUnavailable";
 
 export class HttpError extends Error {
   public readonly status: number;

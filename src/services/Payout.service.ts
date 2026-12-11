@@ -5,12 +5,12 @@ import type { TimelineRef } from "../db/schema/transferTimeline";
 import { ChainType, PayoutStatus, WebhookCategory } from "../shared/constants";
 import { getOnchainActor, getStellarActor } from "../shared/onchainActor";
 import { NotFoundError, PreconditionError } from "../shared/errors";
+import { findChain, getChain } from "../shared/chains";
 import { and, eq, inArray } from "drizzle-orm";
 import { ChainService } from "./Chain.service";
 import { Scheduler } from "../shared/scheduler";
 import { CCTPRoute } from "../shared/cctp";
 import { KvService } from "./Kv.service";
-import { getChain } from "../shared/chains";
 import { common } from "../shared/common";
 import { iris } from "../sdks/Iris";
 import { xdr } from "@stellar/stellar-sdk";
@@ -23,7 +23,7 @@ type PayoutRow = typeof payout.$inferSelect & {
 
 export class PayoutService {
   private explorerUrl = (caip2Id: Caip2Id, hash: string | null) => {
-    const url = getChain(caip2Id).blockExplorer?.url;
+    const url = findChain(caip2Id)?.blockExplorer?.url;
     return hash && url ? `${url}/tx/${hash}` : null;
   };
 

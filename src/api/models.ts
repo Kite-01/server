@@ -452,6 +452,47 @@ const GnoKiteTransferInput = t.Object(
   named("GnoKiteTransferInput"),
 );
 
+const NearAsset = t.Union([
+  t.Literal("Native"),
+  t.Object({ Token: ChainAddress }),
+]);
+
+const NearKiteTransferInput = t.Object(
+  {
+    id: t.String(),
+    pay_in: NearAsset,
+    amount_in: Digits,
+    settlement_token: NearAsset,
+    settlement_recipient: ChainAddress,
+    min_amount_out: Digits,
+    fees: t.Array(
+      t.Object({
+        id: t.String(),
+        recipient: ChainAddress,
+        amount: Digits,
+      }),
+    ),
+    refund_account: ChainAddress,
+    expires_at: Digits,
+    swap: Nullable(
+      t.Object({
+        router: ChainAddress,
+        pool: t.Union([
+          t.Object({ Dcl: t.String() }),
+          t.Object({ RefV1: Digits }),
+        ]),
+        wrap: ChainAddress,
+      }),
+    ),
+    implementation: t.String(),
+  },
+  {
+    ...named("NearKiteTransferInput"),
+    description:
+      "Deprecated: a transfer on NEAR, which Kite no longer supports.",
+  },
+);
+
 const Transfer = t.Object(
   {
     id: Uuid,
@@ -467,6 +508,7 @@ const Transfer = t.Object(
       EvmKiteTransferInput,
       StellarKiteTransferInput,
       GnoKiteTransferInput,
+      NearKiteTransferInput,
     ]),
     status: t.Enum(TransferStatus),
     settlementBlockchainHash: Nullable(t.String()),

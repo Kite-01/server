@@ -540,3 +540,32 @@ describe("CCTP payouts", () => {
     });
   });
 });
+
+describe("PayoutService.toView", () => {
+  it("skips the explorer link for a chain Kite no longer supports", () => {
+    const view = new PayoutService().toView(
+      {
+        transferId: crypto.randomUUID(),
+        destinationChainId: crypto.randomUUID(),
+        destinationChain: { caip2Id: BASE_SEPOLIA },
+        recipient: PAYOUT_EVM,
+        mintRecipient: PAYOUT_EVM,
+        amount: 1n,
+        maxFee: 1n,
+        message: null,
+        messageHash: null,
+        attestation: null,
+        burnHash: "0xburn",
+        destinationHash: null,
+        status: PayoutStatus.Failed,
+        attempts: 0,
+        error: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as unknown as Parameters<PayoutService["toView"]>[0],
+      "near:mainnet" as Caip2Id,
+    );
+
+    expect(view.burnExplorerUrl).toBeNull();
+  });
+});

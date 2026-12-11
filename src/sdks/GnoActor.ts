@@ -75,8 +75,7 @@ export class GnoActor implements OnchainActor {
     return this.key.address;
   };
 
-  provider = (caip2Id: Caip2Id, rpcUrls: string[] = []) => {
-    const url = rpcUrls[0] ?? getGnoChain(caip2Id).publicRpcUrls[0];
+  private providerFor = (url: string) => {
     let provider = this.providers.get(url);
     if (!provider) {
       provider = GnoJSONRPCProvider.create(url);
@@ -87,14 +86,33 @@ export class GnoActor implements OnchainActor {
     return provider;
   };
 
+  provider = (caip2Id: Caip2Id, rpcUrls: string[] = []) => {
+    const url = rpcUrls[0] ?? getGnoChain(caip2Id).publicRpcUrls[0];
+    return this.providerFor(url);
+  };
+
+  private rpcUrls = (caip2Id: Caip2Id, rpcUrls: string[] = []) => {
+    return rpcUrls.length ? rpcUrls : getGnoChain(caip2Id).publicRpcUrls;
+  };
+
   qeval = async (
     caip2Id: Caip2Id,
     pkgPath: string,
     expression: string,
     rpcUrls?: string[],
   ) => {
-    const provider = await this.provider(caip2Id, rpcUrls);
-    return provider.evaluateExpression(pkgPath, expression);
+    let failure: unknown;
+
+    for (const url of this.rpcUrls(caip2Id, rpcUrls)) {
+      try {
+        const provider = await this.providerFor(url);
+        return await provider.evaluateExpression(pkgPath, expression);
+      } catch (error) {
+        failure = error;
+      }
+    }
+
+    throw failure ?? new AppError(`No Gno RPC answered for ${caip2Id}`);
   };
 
   evaluate = async (
