@@ -21,10 +21,10 @@ Open a payment link to pay as a person, or point your agent at its x402 URL, the
 
 | Network | Price      | Link                                                                    | For agents                                                                                 |
 | ------- | ---------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Testnet | 1 USD      | <https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd> | [x402](https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd?channel=x402) |
-| Testnet | 1 GBP      | <https://testnet.usekite.tech/pay/6c103330-4adc-43a1-9335-084027a3f284> | [x402](https://testnet.usekite.tech/pay/6c103330-4adc-43a1-9335-084027a3f284?channel=x402) |
-| Mainnet | 1 USD      | <https://mainnet.usekite.tech/pay/a1b264be-d168-42a9-9a2e-d2b0b0aa0467> | [x402](https://mainnet.usekite.tech/pay/a1b264be-d168-42a9-9a2e-d2b0b0aa0467?channel=x402) |
-| Mainnet | 10,000 NGN | <https://mainnet.usekite.tech/pay/b42601ba-9cb7-4b94-a2c0-4382526f6bc3> | [x402](https://mainnet.usekite.tech/pay/b42601ba-9cb7-4b94-a2c0-4382526f6bc3?channel=x402) |
+| Testnet | 1 USD      | <https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd> | [here](https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd?channel=x402) |
+| Testnet | 1 GBP      | <https://testnet.usekite.tech/pay/6c103330-4adc-43a1-9335-084027a3f284> | [here](https://testnet.usekite.tech/pay/6c103330-4adc-43a1-9335-084027a3f284?channel=x402) |
+| Mainnet | 1 USD      | <https://mainnet.usekite.tech/pay/a1b264be-d168-42a9-9a2e-d2b0b0aa0467> | [here](https://mainnet.usekite.tech/pay/a1b264be-d168-42a9-9a2e-d2b0b0aa0467?channel=x402) |
+| Mainnet | 10,000 NGN | <https://mainnet.usekite.tech/pay/b42601ba-9cb7-4b94-a2c0-4382526f6bc3> | [here](https://mainnet.usekite.tech/pay/b42601ba-9cb7-4b94-a2c0-4382526f6bc3?channel=x402) |
 
 To see what an agent sees:
 
@@ -34,19 +34,15 @@ curl -i "https://testnet.usekite.tech/pay/cc4eaa8e-2673-4b5c-af09-c151b1736ffd?c
 
 It answers `402` with an x402 `accepts` list: one offer for each network the agent can pay on. An x402 client signs one and pays by repeating the request. Kite is its own facilitator: it verifies the signature and settles on-chain itself, paying the gas, so the agent only needs the token.
 
-The hosted dashboards are [testnet.usekite.tech](https://testnet.usekite.tech) and [mainnet.usekite.tech](https://mainnet.usekite.tech). Sign in with the demo key `KiteIsDope!!@001`, which can view everything but change nothing. To take payments yourself, create a store at [usekite.tech](https://usekite.tech).
-
 ### Limitations
 
 What Kite can do on a chain depends on the providers that support it. [`src/shared/chains/registry.ts`](src/shared/chains/registry.ts) lists every supported chain, with the providers that support it under `descriptors`.
 
 - **Agents only pay through payment links**: a store that keeps its own checkout still can't take payments from agents.
 - **On chains without an onchain notifier**, deposits are found by a balance check every minute, and deposit webhooks aren't sent.
-- **On chains without a gas sponsor**, the operator wallet pays the gas. The dashboard warns when it runs low.
+- **On chains without a gas sponsor**, the operator wallet pays the gas.
 - **x402 is off** until it's turned on for the chain and for the app.
 - **x402 needs EIP-3009** on EVM chains: where the settlement token doesn't support it, agents can't pay.
-- **Stellar and Gno.land are in beta.**
-- **NEAR isn't a settlement chain**: a customer holding tokens on NEAR pays through NEAR Intents, which swaps them into a chain the app accepts.
 - **On Stellar:**
   - Deposits are found by the balance check, as on chains without a notifier.
   - The pay-in address is a contract (`C…`). Customers pay with the token's own `transfer`, from a wallet that can send to a contract address, or from the checkout's wallet button (Stellar Wallets Kit: Freighter, xBull, Lobstr, Albedo, Rabet, Hana and others). Classic payments, and most exchanges, can't send to it.
