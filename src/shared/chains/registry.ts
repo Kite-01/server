@@ -598,7 +598,6 @@ export const Chains: Record<Caip2Id, Chain> = {
     networkPassphrase: "Public Global Stellar Network ; September 2015",
     name: "Stellar",
     icon: icon("stellar"),
-    beta: true,
     publicRpcUrls: ["https://mainnet.sorobanrpc.com"],
     confirmations: 1,
     blockExplorer: {
@@ -620,6 +619,9 @@ export const Chains: Record<Caip2Id, Chain> = {
     contracts: {
       nativeToken: "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
       usdc: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+      Soroswap: {
+        router: "CAG5LRYQ5JVEUI5TEID72EYOVX44TTUJT5BQR2J6J77FH65PCCFAJDDH",
+      },
       CCTP: {
         tokenMessenger:
           "CAE2G5Z77UP7GYPYGFOWFGW7C7J6I4YP2AFGSADRKQY62SYUFLPNFTXL",
