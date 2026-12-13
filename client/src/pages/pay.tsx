@@ -1640,6 +1640,39 @@ const PayFlow = () => {
     if (missing) notify({ type: "failed", reason: "not_found" });
   }, [missing]);
 
+  useEffect(() => {
+    const link = checkout.data?.paymentLink;
+    const appName = checkout.data?.app.name;
+    if (!link || !appName) return;
+
+    const heading = `${link.title} - ${appName}`;
+    const amount = link.amount.includes(".")
+      ? link.amount.replace(/0+$/, "").replace(/\.$/, "")
+      : link.amount;
+    const description = `Pay ${amount} ${link.currency} to ${appName}`;
+    document.title = heading;
+
+    const setMeta = (
+      attr: "name" | "property",
+      key: string,
+      content: string,
+    ) => {
+      let el = document.querySelector<HTMLMetaElement>(
+        `meta[${attr}="${key}"]`,
+      );
+      if (!el) {
+        el = document.createElement("meta");
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.content = content;
+    };
+
+    setMeta("name", "description", description);
+    setMeta("property", "og:title", heading);
+    setMeta("property", "og:description", description);
+  }, [checkout.data]);
+
   const [step, setStep] = useState<Step>({ kind: "method" });
   const [chainId, setChainId] = useState("");
   const [token, setToken] = useState<Token | null>(null);

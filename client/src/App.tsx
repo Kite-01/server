@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import {
   Navigate,
   Route,
@@ -106,9 +106,60 @@ const AppRoute = () => {
   );
 };
 
+const pageTitles: Record<string, string> = {
+  "/": "Overview",
+  "/apps": "Apps",
+  "/chains": "Chains",
+  "/fees": "Fees",
+  "/price-feeds": "Price feeds",
+  "/providers": "Providers",
+  "/kv": "KV store",
+  "/openapi": "API reference",
+  "/login": "Sign in",
+};
+
+const appTitles: Record<string, string> = {
+  "": "Overview",
+  chains: "Chains",
+  fees: "Fees",
+  customers: "Customers",
+  "api-keys": "API keys",
+  "payment-links": "Payment links",
+  quotes: "Quotes",
+  transfers: "Transfers",
+  webhooks: "Webhooks",
+};
+
 export const App = () => {
   const { status } = useSession();
   const { pathname } = useLocation();
+
+  useEffect(() => {
+    const isCheckout = pathname.startsWith("/pay/");
+    let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (isCheckout) {
+      robots?.remove();
+      return;
+    }
+
+    if (!robots) {
+      robots = document.createElement("meta");
+      robots.name = "robots";
+      document.head.appendChild(robots);
+    }
+
+    robots.content = "noindex, nofollow";
+
+    const seg = pathname.split("/").filter(Boolean);
+    let label: string | undefined;
+
+    if (seg[0] === "apps" && seg[1])
+      label = appTitles[seg.slice(2).join("/")] ?? "App";
+    else if (seg[0] === "chains" && seg[1]) return;
+    else label = pageTitles[pathname];
+
+    document.title = label ? `${label} - Kite` : "Kite";
+  }, [pathname]);
 
   if (pathname.startsWith("/pay/")) {
     return (
