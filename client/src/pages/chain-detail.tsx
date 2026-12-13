@@ -680,6 +680,14 @@ export const ChainDetail = () => {
 
   const chain = chains.data?.find((row) => row.id === chainId);
 
+  useEffect(() => {
+    const name = supported.data?.find(
+      (row) => row.caip2Id === chain?.caip2Id,
+    )?.name;
+
+    if (name) document.title = `${name} - Kite`;
+  }, [chain, supported.data]);
+
   // Right after a chain is added, the cached list predates it until the
   // refetch lands.
   if (

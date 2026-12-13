@@ -1,8 +1,12 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, resolve, sep } from "node:path";
 import { Elysia, type AnyElysia } from "elysia";
+import { app, paymentLink } from "../../db/schema";
 import { HttpError } from "../../shared/errors";
+import { common } from "../../shared/common";
 import { env } from "../../shared/env";
+import { db } from "../../db";
+import { eq } from "drizzle-orm";
 
 const readAsset = async (relative: string) => {
   const root = resolve(process.cwd(), "client/dist");
@@ -60,11 +64,70 @@ const respond = (
   });
 };
 
-// read by the client to show its testnet banner, on every page
 const markNetwork = (html: string) => {
   return env.KITE_IS_TESTNET
     ? html.replace("</head>", '<meta name="kite-testnet" /></head>')
     : html;
+};
+
+export type CheckoutMeta = {
+  title: string;
+  appName: string;
+  amount: string;
+  currency: string;
+  path: string;
+};
+
+export const withCheckoutMeta = (html: string, meta: CheckoutMeta) => {
+  const heading = `${meta.title} - ${meta.appName}`;
+  const amount = meta.amount.includes(".")
+    ? meta.amount.replace(/0+$/, "").replace(/\.$/, "")
+    : meta.amount;
+  const description = `Pay ${amount} ${meta.currency} to ${meta.appName}`;
+  const url = `${env.KITE_PUBLIC_BASE_URL}${meta.path}`;
+  const tags = [
+    `<meta name="description" content="${common.escapeHtml(description)}" />`,
+    `<meta property="og:title" content="${common.escapeHtml(heading)}" />`,
+    `<meta property="og:description" content="${common.escapeHtml(description)}" />`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:url" content="${common.escapeHtml(url)}" />`,
+    `<meta name="twitter:card" content="summary" />`,
+  ].join("");
+
+  return html
+    .replace(
+      /<title>[^<]*<\/title>/,
+      `<title>${common.escapeHtml(heading)}</title>`,
+    )
+    .replace("</head>", `${tags}</head>`);
+};
+
+const checkoutMeta = async (pathname: string): Promise<CheckoutMeta | null> => {
+  const match = /^\/pay\/([^/]+)$/.exec(pathname);
+  if (!match) return null;
+
+  try {
+    const [link] = await db
+      .select({
+        title: paymentLink.title,
+        amount: paymentLink.amount,
+        currency: paymentLink.currency,
+        appName: app.name,
+      })
+      .from(paymentLink)
+      .innerJoin(app, eq(app.id, paymentLink.appId))
+      .where(eq(paymentLink.id, match[1]))
+      .limit(1);
+
+    return link ? { ...link, path: pathname } : null;
+  } catch {
+    return null;
+  }
+};
+
+const withMeta = async (html: string, pathname: string) => {
+  const meta = /\/pay\//.test(pathname) ? await checkoutMeta(pathname) : null;
+  return meta ? withCheckoutMeta(html, meta) : html;
 };
 
 const notFound = () => new Response("Not found", { status: 404 });
@@ -96,8 +159,14 @@ const serve = async (request: Request, dashboard: boolean) => {
   const index = await readAsset("/index.html");
   if (!index) return notFound();
 
-  const html = markNetwork(index.body.toString());
-  return respond({ ...index, body: Buffer.from(html) }, false);
+  const html = await withMeta(markNetwork(index.body.toString()), pathname);
+  return respond(
+    {
+      ...index,
+      body: Buffer.from(html),
+    },
+    false,
+  );
 };
 
 export const clientRoutes = (options: { dashboard: boolean }) =>
@@ -154,7 +223,8 @@ export const dashboardDevRoutes = async (
 
       const html = await readFile(resolve(root, "index.html"), "utf8");
       const transformed = await server.transformIndexHtml(request.url, html);
-      return new Response(markNetwork(transformed), {
+      const marked = await withMeta(markNetwork(transformed), url.pathname);
+      return new Response(marked, {
         headers: {
           "content-type": "text/html; charset=utf-8",
         },
