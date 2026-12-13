@@ -18,15 +18,12 @@ import {
   hardhat,
   aurora,
   auroraTestnet,
-  zora,
-  zoraSepolia,
   unichain,
   unichainSepolia,
   arc,
   arcTestnet,
   avalanche,
   avalancheFuji,
-  hashkeyTestnet,
   xLayer,
   xLayerTestnet,
 } from "viem/chains";
@@ -201,7 +198,6 @@ export const Chains: Record<Caip2Id, Chain> = {
     chainId: bsc.id,
     name: bsc.name,
     icon: icon("binance"),
-    // viem's default, thirdweb, rate limits requests without an API key
     publicRpcUrls: [
       "https://bsc-dataseed.bnbchain.org",
       "https://bsc-rpc.publicnode.com",
@@ -397,32 +393,6 @@ export const Chains: Record<Caip2Id, Chain> = {
         tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
         messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
         usdc: "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
-      },
-    },
-  },
-  "eip155:7777777": {
-    caip2Id: "eip155:7777777",
-    type: ChainType.Evm,
-    chainId: zora.id,
-    name: zora.name,
-    icon: "https://icons.llamao.fi/icons/chains/rsz_zora.jpg",
-    publicRpcUrls: zora.rpcUrls.default.http,
-    confirmations: 6,
-    blockExplorer: {
-      name: zora.blockExplorers.default.name,
-      url: zora.blockExplorers.default.url,
-    },
-    nativeCurrency: zora.nativeCurrency,
-    descriptors: {
-      Alchemy: "ZORA_MAINNET",
-      QuickNode: "zora-mainnet",
-    },
-    contracts: {
-      multicall3: zora.contracts.multicall3,
-      WETH9: "0x4200000000000000000000000000000000000006",
-      Uniswap: {
-        SwapRouter02: "0x7De04c96BE5159c3b5CeffC82aa176dc81281557",
-        UniswapV2Router02: "0xa00F34A632630EFd15223B1968358bA4845bEEC7",
       },
     },
   },
@@ -629,6 +599,31 @@ export const Chains: Record<Caip2Id, Chain> = {
           "CACMENFFJPJMSDAJQLX4R7K3SFZIW2LJSE3R2UMLGSWHFHS353FVXAZV",
         forwarder: "CBZL2IH7F6BIDAA3WBNXYKIXSATJGMSW7K5P5MJ6STX5RXN47TZJDF5T",
         usdc: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+      },
+    },
+  },
+  "gno:gnoland-1": {
+    caip2Id: "gno:gnoland-1",
+    type: ChainType.Gno,
+    networkId: "gnoland-1",
+    name: "Gno.land",
+    icon: "https://gno.land/public/imgs/gnoland.svg",
+    publicRpcUrls: ["https://rpc.gno.land:443"],
+    confirmations: 1,
+    blockExplorer: {
+      name: "Gnoscan",
+      url: "https://gnoscan.io?chainId=gnoland-1",
+    },
+    nativeCurrency: {
+      name: "GNOT",
+      symbol: "GNOT",
+      decimals: 6,
+    },
+    contracts: {
+      wugnot: "gno.land/r/gnoland/wugnot.wugnot",
+      GnoSwap: {
+        router: "gno.land/r/gnoswap/router",
+        pool: "gno.land/r/gnoswap/pool",
       },
     },
   },
@@ -887,31 +882,6 @@ export const Chains: Record<Caip2Id, Chain> = {
       },
     },
   },
-  "eip155:999999999": {
-    caip2Id: "eip155:999999999",
-    type: ChainType.Evm,
-    chainId: zoraSepolia.id,
-    name: zoraSepolia.name,
-    icon: "https://icons.llamao.fi/icons/chains/rsz_zora.jpg",
-    testnet: zoraSepolia.testnet,
-    publicRpcUrls: zoraSepolia.rpcUrls.default.http,
-    confirmations: 6,
-    blockExplorer: {
-      name: zoraSepolia.blockExplorers.default.name,
-      url: zoraSepolia.blockExplorers.default.url,
-    },
-    nativeCurrency: zoraSepolia.nativeCurrency,
-    descriptors: {
-      Alchemy: "ZORA_SEPOLIA",
-    },
-    contracts: {
-      multicall3: zoraSepolia.contracts.multicall3,
-      WETH9: "0x4200000000000000000000000000000000000006",
-      Uniswap: {
-        SwapRouter02: "0x6B36d761981d82B1e07cF3c4daF4cB4615c4850a",
-      },
-    },
-  },
   "eip155:5042002": {
     caip2Id: "eip155:5042002",
     type: ChainType.Evm,
@@ -919,7 +889,12 @@ export const Chains: Record<Caip2Id, Chain> = {
     name: arcTestnet.name,
     icon: icon("arc"),
     testnet: arcTestnet.testnet,
-    publicRpcUrls: arcTestnet.rpcUrls.default.http,
+    publicRpcUrls: [
+      "https://arc-testnet.drpc.org",
+      "https://arc-testnet-rpc.publicnode.com",
+      "https://5042002.rpc.thirdweb.com",
+      "https://rpc.solidrpc.io/public/evm/5042002",
+    ],
     confirmations: 1,
     blockExplorer: {
       name: arcTestnet.blockExplorers.default.name,
@@ -1075,55 +1050,6 @@ export const Chains: Record<Caip2Id, Chain> = {
       },
     },
   },
-  "eip155:44005": {
-    caip2Id: "eip155:44005",
-    type: ChainType.Evm,
-    chainId: 44005,
-    name: "QDay Aevum Testnet",
-    icon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDMyIDMyIj48cmVjdCB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHJ4PSI3IiBmaWxsPSIjMTIxMjEyIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNi42NTIgNi44MTYpIHNjYWxlKDAuODIpIj48Y2lyY2xlIGN4PSIxMC41OTA2IiBjeT0iMTEuMTg1NCIgcj0iOS4zNjc3MSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjIuNDQzNzUiIGZpbGw9Im5vbmUiLz48cGF0aCBkPSJNMTYuNjc0NSAxOC40NjAyTDEzLjYyMDYgMTIuOTk3M0wxOS44Nzg2IDEyLjkxMDdMMjIuNzQ0NCAxOC4yNjVMMTYuNjc0NSAxOC40NjAyWiIgZmlsbD0iI2ZmZmZmZiIvPjwvZz48L3N2Zz4K",
-    testnet: true,
-    publicRpcUrls: ["https://rpc-test.qday.info"],
-    confirmations: 5,
-    blockExplorer: {
-      name: "QDay Testnet Explorer",
-      url: "https://explorer-test.qday.info",
-    },
-    nativeCurrency: {
-      name: "QDay Testnet",
-      symbol: "tQDAY",
-      decimals: 18,
-    },
-    contracts: {
-      multicall3: {
-        address: "0xcA11bde05977b3631167028862bE2a173976CA11",
-      },
-      WETH9: "0x4465f7e83932D2423dC60FdF364d551366c78344",
-    },
-  },
-  "eip155:133": {
-    caip2Id: "eip155:133",
-    type: ChainType.Evm,
-    chainId: hashkeyTestnet.id,
-    name: hashkeyTestnet.name,
-    icon: "https://icons.llamao.fi/icons/chains/rsz_hashkey%20chain.jpg",
-    testnet: hashkeyTestnet.testnet,
-    publicRpcUrls: hashkeyTestnet.rpcUrls.default.http,
-    confirmations: 6,
-    blockExplorer: {
-      name: "HashKey Chain Testnet Explorer",
-      url: "https://testnet-explorer.hskchain.net",
-    },
-    nativeCurrency: hashkeyTestnet.nativeCurrency,
-    contracts: {
-      multicall3: {
-        address: "0xcA11bde05977b3631167028862bE2a173976CA11",
-      },
-      WETH9: "0xCA8aAceEC5Db1e91B9Ed3a344bA026c4a2B3ebF6",
-      Uniswap: {
-        SwapRouter02: "0xa6914E66690c6794244B5f66a09eAEbf66254237",
-      },
-    },
-  },
   "eip155:1952": {
     caip2Id: "eip155:1952",
     type: ChainType.Evm,
@@ -1209,31 +1135,6 @@ export const Chains: Record<Caip2Id, Chain> = {
     blockExplorer: {
       name: "Gnoscan",
       url: "https://gnoscan.io?chainId=onyx-1",
-    },
-    nativeCurrency: {
-      name: "GNOT",
-      symbol: "GNOT",
-      decimals: 6,
-    },
-    contracts: {
-      wugnot: "gno.land/r/gnoland/wugnot.wugnot",
-      GnoSwap: {
-        router: "gno.land/r/gnoswap/router",
-        pool: "gno.land/r/gnoswap/pool",
-      },
-    },
-  },
-  "gno:gnoland-1": {
-    caip2Id: "gno:gnoland-1",
-    type: ChainType.Gno,
-    networkId: "gnoland-1",
-    name: "Gno.land",
-    icon: "https://gno.land/public/imgs/gnoland.svg",
-    publicRpcUrls: ["https://rpc.gno.land:443"],
-    confirmations: 1,
-    blockExplorer: {
-      name: "Gnoscan",
-      url: "https://gnoscan.io?chainId=gnoland-1",
     },
     nativeCurrency: {
       name: "GNOT",
