@@ -144,17 +144,19 @@ export class ChainService {
   private assertEvmFactory = async (
     caip2Id: Caip2Id,
     input: Omit<typeof chainConfig.$inferInsert, "chainId">,
+    checkOperator = true,
   ) => {
+    if (!isAddress(input.kiteFactoryAddress)) {
+      throw new AppError("The KiteFactory address is not a valid address");
+    }
+
+    if (!checkOperator) return;
+
     const onchainActor = getOnchainActor(ChainType.Evm);
     const client = await onchainActor.publicClient(
       caip2Id,
       input.rpcUrls ?? [],
     );
-
-    if (!isAddress(input.kiteFactoryAddress)) {
-      throw new AppError("The KiteFactory address is not a valid address");
-    }
-
     const operatorAddress = onchainActor.getAddress();
     const hasRole = await client
       .readContract({
@@ -177,6 +179,7 @@ export class ChainService {
   private assertGnoRealm = async (
     caip2Id: Caip2Id,
     input: Omit<typeof chainConfig.$inferInsert, "chainId">,
+    checkOperator = true,
   ) => {
     if (!isGnoRealm(input.kiteFactoryAddress)) {
       throw new AppError("The Kite realm is not a Gno realm path");
@@ -191,6 +194,8 @@ export class ChainService {
     if (input.gasSponsorProviders?.length) {
       throw new AppError("Gno has no gas sponsor; the operator pays fees");
     }
+
+    if (!checkOperator) return;
 
     const actor = getGnoActor();
     const isOperator = await actor
@@ -214,6 +219,7 @@ export class ChainService {
   private assertStellarFactory = async (
     caip2Id: Caip2Id,
     input: Omit<typeof chainConfig.$inferInsert, "chainId">,
+    checkOperator = true,
   ) => {
     if (!isStellarContract(input.kiteFactoryAddress)) {
       throw new AppError("The Kite factory is not a Stellar contract address");
@@ -228,6 +234,8 @@ export class ChainService {
     if (input.gasSponsorProviders?.length) {
       throw new AppError("Stellar has no gas sponsor; the operator pays fees");
     }
+
+    if (!checkOperator) return;
 
     const actor = getStellarActor();
     const isOperator = await actor
@@ -262,9 +270,15 @@ export class ChainService {
 
     const internalChain = getChain(chain.caip2Id);
     const onchainActor = getOnchainActor(internalChain.type);
+    const factoryChanged =
+      !chain.config ||
+      !common.isSameAddress(
+        chain.config.kiteFactoryAddress,
+        input.kiteFactoryAddress,
+      );
 
     if (internalChain.type === ChainType.Stellar) {
-      await this.assertStellarFactory(chain.caip2Id, input);
+      await this.assertStellarFactory(chain.caip2Id, input, factoryChanged);
 
       const settlementToken = await db.query.token.findFirst({
         where: eq(token.id, input.settlementTokenId),
@@ -278,9 +292,9 @@ export class ChainService {
         );
       }
     } else if (internalChain.type === ChainType.Gno) {
-      await this.assertGnoRealm(chain.caip2Id, input);
+      await this.assertGnoRealm(chain.caip2Id, input, factoryChanged);
     } else {
-      await this.assertEvmFactory(chain.caip2Id, input);
+      await this.assertEvmFactory(chain.caip2Id, input, factoryChanged);
     }
 
     const variables = await new KvService().getSdkOptionVariables();

@@ -1,4 +1,5 @@
 import { sql as drizzleSql } from "drizzle-orm";
+import { common } from "../shared/common";
 import { db } from "../db";
 
 type ResourceMetrics = {
@@ -143,7 +144,7 @@ export class X402DiscoveryService {
         ...(row.serviceName ? { serviceName: row.serviceName } : {}),
         ...(row.tags ? { tags: row.tags } : {}),
         ...(row.iconUrl ? { iconUrl: row.iconUrl } : {}),
-        accepts: row.accepts,
+        accepts: row.accepts.map(common.withoutKite),
         extensions: row.extensions,
         lastUpdated: row.lastSettledAt,
         quality: {

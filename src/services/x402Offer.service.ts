@@ -6,6 +6,7 @@ import {
 } from "../shared/constants";
 import { and, desc, eq, gt, gte, isNull, sql } from "drizzle-orm";
 import { HttpError, PreconditionError } from "../shared/errors";
+import { type PaymentRequirements } from "@x402/core/types";
 import { formatUnits, parseUnits } from "viem";
 import { chainIcon, getChain } from "../shared/chains";
 import { x402AccessService } from "./x402Access.service";
@@ -60,6 +61,34 @@ export type x402OfferInput = {
     updatedAt: Date;
   };
   networks?: string[];
+  exclude?: string[];
+};
+
+export type x402OfferScope = {
+  include?: string[];
+  exclude?: string[];
+};
+
+export const x402ScopeKey = (scope: x402OfferScope = {}) => {
+  const include = [...new Set(scope.include ?? [])].sort();
+  const exclude = [...new Set(scope.exclude ?? [])].sort();
+
+  if (!include.length && !exclude.length) {
+    return "*";
+  }
+
+  return JSON.stringify({
+    ...(include.length ? { include } : {}),
+    ...(exclude.length ? { exclude } : {}),
+  });
+};
+
+type x402OfferMatch = {
+  appId: string;
+  price: string;
+  currency: string;
+  link?: x402OfferInput["link"];
+  scope: string;
 };
 
 type ActiveChain = Awaited<ReturnType<ChainService["getActiveChains"]>>[number];
@@ -88,7 +117,24 @@ export class x402OfferService {
     );
   };
 
-  private find = async (input: x402OfferInput, chain: ActiveChain) => {
+  private scopeKey = (input: x402OfferInput) => {
+    return x402ScopeKey({
+      include: input.networks,
+      exclude: input.exclude,
+    });
+  };
+
+  private matchOf = (input: x402OfferInput): x402OfferMatch => {
+    return {
+      appId: input.appId,
+      price: input.price,
+      currency: input.currency,
+      ...(input.link ? { link: input.link } : {}),
+      scope: this.scopeKey(input),
+    };
+  };
+
+  private find = async (input: x402OfferMatch, chain: ActiveChain) => {
     const reusableUntil = new Date(
       Date.now() + common.toMs(ReuseMarginSeconds),
     );
@@ -116,6 +162,7 @@ export class x402OfferService {
                 sql`${quote.meta} @> ${JSON.stringify({
                   x402Offer: { price: input.price, currency: input.currency },
                 })}::jsonb`,
+                sql`coalesce(${quote.meta}->'x402Offer'->>'scope', '*') = ${input.scope}`,
               ]),
         ),
       )
@@ -138,7 +185,13 @@ export class x402OfferService {
         price: input.price,
         meta: input.link
           ? undefined
-          : { x402Offer: { price: input.price, currency: input.currency } },
+          : {
+              x402Offer: {
+                price: input.price,
+                currency: input.currency,
+                scope: this.scopeKey(input),
+              },
+            },
       },
       { chain, fxPrice },
     );
@@ -157,7 +210,8 @@ export class x402OfferService {
     const key = [
       input.appId,
       chain.id,
-      input.link?.id ?? `${input.price}:${input.currency}`,
+      input.link?.id ??
+        `${input.price}:${input.currency}:${this.scopeKey(input)}`,
     ].join(":");
 
     if (renewals.has(key)) {
@@ -165,7 +219,7 @@ export class x402OfferService {
     }
 
     const renewal = (async () => {
-      const next = await this.find(input, chain);
+      const next = await this.find(this.matchOf(input), chain);
       const renewBefore =
         Date.now() + common.toMs(ReuseMarginSeconds + RenewAheadSeconds);
 
@@ -210,18 +264,22 @@ export class x402OfferService {
     const renewBefore =
       Date.now() + common.toMs(ReuseMarginSeconds + RenewAheadSeconds);
 
+    const excluded = new Set(input.exclude ?? []);
+    const included = input.networks ? new Set(input.networks) : undefined;
+
     const offerOn = async (chain: ActiveChain) => {
       if (
         !chain.config ||
         !accepted.has(chain.id) ||
-        (input.networks && !input.networks.includes(chain.caip2Id)) ||
+        (included && !included.has(chain.caip2Id)) ||
+        excluded.has(chain.caip2Id) ||
         !takesX402(chain.caip2Id, chain.config) ||
         (await access.whyOff(input.appId, chain.id))
       ) {
         return null;
       }
 
-      const found = await this.find(input, chain);
+      const found = await this.find(this.matchOf(input), chain);
       let transferId = found?.id;
 
       if (!found) {
@@ -290,5 +348,72 @@ export class x402OfferService {
         }),
       ),
     };
+  };
+
+  catalog = async (input: {
+    appId: string;
+    price: string;
+    currency: string;
+    seed: PaymentRequirements;
+    scope?: string;
+  }) => {
+    const price = this.priceOf(input.price);
+    const currency = input.currency.toUpperCase();
+    const scope = input.scope ?? "*";
+    const [chains, accepted] = await Promise.all([
+      new ChainService().getActiveChains(),
+      new AppService().getChainIds(input.appId),
+    ]);
+
+    const x402 = new x402Service();
+    const access = new x402AccessService();
+    const accepts = [common.withoutKite(input.seed) as PaymentRequirements];
+    const networks = new Set([input.seed.network]);
+
+    await Promise.allSettled(
+      chains.map(async (chain) => {
+        if (
+          networks.has(chain.caip2Id) ||
+          !chain.config ||
+          !accepted.has(chain.id) ||
+          !takesX402(chain.caip2Id, chain.config) ||
+          (await access.whyOff(input.appId, chain.id))
+        ) {
+          return;
+        }
+
+        const found = await this.find(
+          {
+            appId: input.appId,
+            price,
+            currency,
+            scope,
+          },
+          chain,
+        );
+
+        if (!found) {
+          return;
+        }
+
+        try {
+          const requirements = await x402.getPaymentRequirements(
+            input.appId,
+            found.id,
+          );
+
+          if (!networks.has(requirements.network)) {
+            networks.add(requirements.network);
+            accepts.push(
+              common.withoutKite(requirements) as PaymentRequirements,
+            );
+          }
+        } catch {
+          // leave it out; its offer isn't payable
+        }
+      }),
+    );
+
+    return accepts;
   };
 }

@@ -48,6 +48,7 @@ import { TransferStatus } from "../../shared/constants";
 import { ChainService } from "../Chain.service";
 import { clearTokenDomains } from "../Token.service";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
+import { x402ScopeKey } from "../x402Offer.service";
 import { x402Service } from "../x402.service";
 import { common } from "../../shared/common";
 import { kite } from "../../shared/kiteContract";
@@ -772,6 +773,200 @@ describe("x402Service", () => {
         accepts: updatedResource.accepts,
       });
       expect((await reload(second.id)).x402ResourceId).toBe(firstCatalog!.id);
+    });
+
+    it("catalogs every option the route still offers, not just the one paid", async () => {
+      const other = await createConfiguredChain("eip155:1");
+      await acceptChain(appId, other.chain.id);
+      await enableX402(appId, other.chain.id);
+
+      const price = "0.01";
+      const currency = "USD";
+
+      const openOffer = async (target: {
+        chainId: string;
+        tokenId: string;
+      }) => {
+        const quoteRow = await createQuoteRow({
+          channel: QuoteChannel.x402,
+          appId,
+          chainId: target.chainId,
+          sourceTokenId: target.tokenId,
+          targetTokenId: target.tokenId,
+          expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+        });
+        await db
+          .update(quote)
+          .set({ meta: { x402Offer: { price, currency } } })
+          .where(eq(quote.id, quoteRow.id));
+        const transferRow = await createTransferRow({
+          appId,
+          quote: quoteRow,
+          refundAddress: operatorAddress,
+        });
+        await db
+          .update(transfer)
+          .set({ x402Offer: true })
+          .where(eq(transfer.id, transferRow.id));
+        return transferRow;
+      };
+
+      const paid = await openOffer({ chainId, tokenId: usdcId });
+      const offered = await openOffer({
+        chainId: other.chain.id,
+        tokenId: other.usdc.id,
+      });
+
+      const requirements = {
+        ...requirementsFor(paid),
+        extra: {
+          name: "USD Coin",
+          version: "2",
+        },
+      };
+
+      const { bazaar } = declareDiscoveryExtension({
+        input: { city: "Paris" },
+        inputSchema: { properties: { city: { type: "string" } } },
+        output: { example: { temp: 20 } },
+      });
+      (bazaar.info as { input: Record<string, unknown> }).input.method = "GET";
+
+      const result = await service.settle(
+        appId,
+        {
+          ...payloadFor(requirements),
+          resource: { url: "https://api.example.com/weather?city=Paris" },
+          extensions: { bazaar },
+        } as never,
+        requirements as never,
+      );
+
+      expect(result.success).toBe(true);
+      const catalogued = await db.query.x402Resource.findFirst();
+      expect(catalogued?.accepts).toHaveLength(2);
+      expect(catalogued?.accepts).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            network: CAIP2,
+            payTo: paid.payinAddress,
+          }),
+          expect.objectContaining({
+            network: "eip155:1",
+            payTo: offered.payinAddress,
+          }),
+        ]),
+      );
+      expect(JSON.stringify(catalogued?.accepts)).not.toContain('"kite"');
+    });
+
+    it("only lists offers opened for the paid route's network scope", async () => {
+      const other = await createConfiguredChain("eip155:1");
+      await acceptChain(appId, other.chain.id);
+      await enableX402(appId, other.chain.id);
+
+      const price = "0.01";
+      const currency = "USD";
+
+      const openOffer = async (
+        target: { chainId: string; tokenId: string },
+        scope: string,
+      ) => {
+        const quoteRow = await createQuoteRow({
+          channel: QuoteChannel.x402,
+          appId,
+          chainId: target.chainId,
+          sourceTokenId: target.tokenId,
+          targetTokenId: target.tokenId,
+        });
+        await db
+          .update(quote)
+          .set({ meta: { x402Offer: { price, currency, scope } } })
+          .where(eq(quote.id, quoteRow.id));
+        const transferRow = await createTransferRow({
+          appId,
+          quote: quoteRow,
+          refundAddress: operatorAddress,
+        });
+        await db
+          .update(transfer)
+          .set({ x402Offer: true })
+          .where(eq(transfer.id, transferRow.id));
+        return transferRow;
+      };
+
+      await openOffer({ chainId, tokenId: usdcId }, "*");
+      await openOffer({ chainId: other.chain.id, tokenId: other.usdc.id }, "*");
+      const paid = await openOffer(
+        { chainId, tokenId: usdcId },
+        x402ScopeKey({ include: [CAIP2] }),
+      );
+
+      const requirements = requirementsFor(paid);
+      const { bazaar } = declareDiscoveryExtension({
+        input: { city: "Paris" },
+        inputSchema: { properties: { city: { type: "string" } } },
+        output: { example: { temp: 20 } },
+      });
+      (bazaar.info as { input: Record<string, unknown> }).input.method = "GET";
+
+      const result = await service.settle(
+        appId,
+        {
+          ...payloadFor(requirements),
+          resource: { url: "https://api.example.com/weather?city=Paris" },
+          extensions: { bazaar },
+        } as never,
+        requirements as never,
+      );
+
+      expect(result.success).toBe(true);
+      const catalogued = await db.query.x402Resource.findFirst();
+      expect(catalogued?.accepts).toEqual([
+        expect.objectContaining({
+          network: CAIP2,
+          payTo: paid.payinAddress,
+        }),
+      ]);
+    });
+
+    it("leaves Kite's paywall data out of the catalogue", async () => {
+      const row = await open();
+      const requirements = requirementsFor(row);
+      const resource = {
+        url: "https://api.example.com/weather",
+        accepts: [
+          {
+            ...requirements,
+            extra: {
+              ...requirements.extra,
+              kite: {
+                price: "0.01",
+                currency: "USD",
+                network: { name: "Base", icon: "https://example.com/icon.png" },
+              },
+            },
+          },
+        ],
+        extensions: { bazaar: { info: { input: { type: "http" } } } },
+      };
+
+      const result = await service.settle(
+        appId,
+        payloadFor(requirements) as never,
+        requirements as never,
+        undefined,
+        resource,
+      );
+
+      expect(result.success).toBe(true);
+      const catalogued = await db.query.x402Resource.findFirst();
+      expect(catalogued?.accepts).toEqual([
+        expect.objectContaining({
+          network: CAIP2,
+          extra: { name: "USD Coin", version: "2" },
+        }),
+      ]);
     });
 
     it("drops invalid catalog metadata without failing settlement", async () => {

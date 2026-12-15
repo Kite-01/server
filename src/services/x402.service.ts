@@ -59,6 +59,7 @@ import { x402EvmFacilitatorSigner } from "../sdks/x402EvmFacilitatorSigner";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { ExactStellarScheme } from "@x402/stellar/exact/facilitator";
 import { x402AccessService } from "./x402Access.service";
+import { x402OfferService } from "./x402Offer.service";
 import { withX402Observer } from "../shared/context/x402";
 import { TransferService } from "./Transfer.service";
 import { x402Facilitator } from "@x402/core/facilitator";
@@ -148,6 +149,11 @@ const isSafeIconUrl = (value: string) => {
   } catch {
     return false;
   }
+};
+
+const acceptKey = (accept: unknown) => {
+  const value = accept as Partial<PaymentRequirements> | null;
+  return [value?.scheme, value?.network, value?.asset, value?.payTo].join(":");
 };
 
 export class x402Service {
@@ -911,6 +917,7 @@ export class x402Service {
               ? resource.iconUrl
               : null;
 
+          const accepts = resource.accepts.map(common.withoutKite);
           const extensions = {
             bazaar: resource.extensions.bazaar,
           };
@@ -925,7 +932,7 @@ export class x402Service {
               serviceName,
               tags,
               iconUrl,
-              accepts: resource.accepts,
+              accepts,
               extensions,
               lastSettledAt: new Date(),
             })
@@ -937,7 +944,7 @@ export class x402Service {
                 serviceName,
                 tags,
                 iconUrl,
-                accepts: resource.accepts,
+                accepts,
                 extensions,
                 lastSettledAt: new Date(),
               },
@@ -1123,6 +1130,58 @@ export class x402Service {
       accepts: [paymentRequirements],
       extensions: discovered.extensions ?? {},
     };
+  };
+
+  private catalogAccepts = async (
+    ctx: ValidatedPayment,
+    paymentRequirements: PaymentRequirements,
+    accepts: unknown[],
+  ): Promise<unknown[]> => {
+    const meta = ctx.payment.transfer.quote.meta as {
+      x402Offer?: {
+        price?: unknown;
+        currency?: unknown;
+        scope?: unknown;
+      };
+    } | null;
+
+    const offer = meta?.x402Offer;
+    const price =
+      typeof offer?.price === "string" || typeof offer?.price === "number"
+        ? String(offer.price)
+        : undefined;
+    const currency =
+      typeof offer?.currency === "string" ? offer.currency : undefined;
+
+    if (!price || !currency) {
+      return accepts;
+    }
+
+    const scope = typeof offer?.scope === "string" ? offer.scope : "*";
+
+    try {
+      const full = await new x402OfferService().catalog({
+        appId: ctx.payment.transfer.appId,
+        price,
+        currency,
+        seed: paymentRequirements,
+        scope,
+      });
+
+      // keep any option the seller sent that the live offers miss
+      const seen = new Set(full.map(acceptKey));
+      for (const accept of accepts) {
+        const key = acceptKey(accept);
+        if (!seen.has(key)) {
+          seen.add(key);
+          full.push(common.withoutKite(accept) as PaymentRequirements);
+        }
+      }
+
+      return full;
+    } catch {
+      return accepts;
+    }
   };
 
   x402SettlementDeadline = (expiresAt: Date) => {
@@ -1396,8 +1455,18 @@ export class x402Service {
       true,
     );
 
-    const resource =
+    const discovered =
       override ?? this.discoveredResource(paymentPayload, paymentRequirements);
+    const resource = discovered
+      ? {
+          ...discovered,
+          accepts: await this.catalogAccepts(
+            ctx,
+            paymentRequirements,
+            discovered.accepts,
+          ),
+        }
+      : undefined;
 
     const transfer_ = ctx.payment.transfer;
     const caip2Id = transfer_.quote.chain.caip2Id;
