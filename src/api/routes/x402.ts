@@ -53,6 +53,7 @@ export const x402Routes = new Elysia({ name: "x402Route", prefix: "/x402" })
         price: body.price,
         currency: body.currency,
         networks: body.networks,
+        exclude: body.exclude,
       }),
     {
       beforeHandle: Auth.access({ scope: ApiKeyScope.x402 }),
@@ -61,6 +62,9 @@ export const x402Routes = new Elysia({ name: "x402Route", prefix: "/x402" })
         price: t.String({ pattern: "^\\d+(\\.\\d+)?$", maxLength: 32 }),
         currency: t.String({ pattern: "^[A-Za-z]{3}$" }),
         networks: t.Optional(
+          t.Array(t.String({ maxLength: 64 }), { minItems: 1, maxItems: 20 }),
+        ),
+        exclude: t.Optional(
           t.Array(t.String({ maxLength: 64 }), { minItems: 1, maxItems: 20 }),
         ),
       }),

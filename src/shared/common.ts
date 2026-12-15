@@ -287,6 +287,31 @@ class Common {
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
   };
+
+  withoutKite = (accept: unknown) => {
+    if (!accept || typeof accept !== "object" || Array.isArray(accept)) {
+      return accept;
+    }
+
+    const entry = accept as Record<string, unknown>;
+    const extra = entry.extra;
+
+    if (!extra || typeof extra !== "object" || Array.isArray(extra)) {
+      return accept;
+    }
+
+    const clean = { ...(extra as Record<string, unknown>) };
+    if (!("kite" in clean)) {
+      return accept;
+    }
+
+    delete clean.kite;
+
+    const base = { ...entry };
+    delete base.extra;
+
+    return Object.keys(clean).length ? { ...base, extra: clean } : base;
+  };
 }
 
 export const common = new Common();

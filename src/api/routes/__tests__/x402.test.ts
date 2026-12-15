@@ -457,6 +457,51 @@ describe("x402 API", () => {
       expect(res.status).toBe(409);
     });
 
+    it("keeps offers separate for each network scope", async () => {
+      vi.spyOn(kite, "predictAddress").mockImplementation(
+        async (_client, _factory, struct) =>
+          payinFor(common.bytes32ToUuid(struct.id)!),
+      );
+      vi.spyOn(kite, "simulateFactoryCall").mockResolvedValue({ ok: true });
+      vi.spyOn(kite, "getImplementation").mockResolvedValue(IMPLEMENTATION);
+
+      const other = await createConfiguredChain("eip155:10");
+      await acceptChain(appId, other.chain.id);
+      await enableX402(appId, other.chain.id);
+
+      const all = await offers({ price: "0.01", currency: "USD" });
+      const withoutBase = await offers({
+        price: "0.01",
+        currency: "USD",
+        exclude: ["eip155:8453"],
+      });
+
+      expect(all.status).toBe(200);
+      expect(
+        all.json.accepts.map((accept: { network: string }) => accept.network),
+      ).toEqual(["eip155:10", "eip155:8453"]);
+      expect(withoutBase.status).toBe(200);
+      expect(
+        withoutBase.json.accepts.map(
+          (accept: { network: string }) => accept.network,
+        ),
+      ).toEqual(["eip155:10"]);
+
+      const otherAll = all.json.accepts.find(
+        (accept: { network: string }) => accept.network === "eip155:10",
+      );
+      expect(withoutBase.json.accepts[0].payTo).not.toBe(otherAll.payTo);
+
+      const again = await offers({
+        price: "0.01",
+        currency: "USD",
+        exclude: ["eip155:8453"],
+      });
+      expect(again.json.accepts[0].payTo).toBe(
+        withoutBase.json.accepts[0].payTo,
+      );
+    });
+
     it("refuses a currency without a price feed", async () => {
       const res = await offers({ price: "1", currency: "XYZ" });
 

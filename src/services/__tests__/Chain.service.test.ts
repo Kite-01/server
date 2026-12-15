@@ -174,6 +174,39 @@ describe("ChainService", () => {
       expect(updated?.config).not.toHaveProperty("settlementAddress");
     });
 
+    it("skips the factory RPC check when the factory didn't change", async () => {
+      await service.upsertChainConfig(chainId, config(tokens));
+      expect(readContract).toHaveBeenCalledTimes(1);
+
+      await service.upsertChainConfig(chainId, {
+        ...config(tokens),
+        rpcUrls: ["https://another-rpc.example"],
+        slippageBps: 250,
+      });
+
+      expect(readContract).toHaveBeenCalledTimes(1);
+      expect((await service.getChainById(chainId))?.config).toMatchObject({
+        rpcUrls: ["https://another-rpc.example"],
+        slippageBps: 250,
+      });
+    });
+
+    it("checks the factory again when its address changes", async () => {
+      await service.upsertChainConfig(chainId, config(tokens));
+      expect(readContract).toHaveBeenCalledTimes(1);
+
+      const another = "0x0000000000000000000000000000000000000001";
+      await service.upsertChainConfig(chainId, {
+        ...config(tokens),
+        kiteFactoryAddress: another,
+      });
+
+      expect(readContract).toHaveBeenCalledTimes(2);
+      expect(readContract.mock.calls[1]![0]).toMatchObject({
+        address: another,
+      });
+    });
+
     it("rejects an unknown chain", async () => {
       await expect(
         service.upsertChainConfig(crypto.randomUUID(), config(tokens)),
