@@ -37,24 +37,24 @@ export const simulationError = (
 ) => {
   const code = /Error\(Contract, #(\d+)\)/.exec(result.error)?.[1];
   const raised = (result.events ?? [])
-    .map((event) => event.event())
+    .map((event) => event.event)
     .find((event) => {
-      const [name, error] = event.body().v0().topics();
-      return (
-        event.contractId() &&
-        name?.switch().name === "scvSymbol" &&
-        name.sym().toString() === "error" &&
-        error?.switch().name === "scvError" &&
-        error.error().switch().name === "sceContract" &&
-        String(error.error().contractCode()) === code
-      );
+      const [name, error] = event.body.v0.topics;
+      if (event.contractId === null) return false;
+      if (name?.type !== "scvSymbol" || name.sym.toString() !== "error") {
+        return false;
+      }
+
+      if (error?.type !== "scvError") return false;
+      if (error.error.type !== "sceContract") return false;
+      return String(error.error.contractCode) === code;
     });
 
-  const contractId = raised?.contractId();
+  const contractId = raised?.contractId;
 
   return new StellarSimulationError(
     result.error,
-    contractId ? StrKey.encodeContract(contractId as unknown as Buffer) : null,
+    contractId ? StrKey.encodeContract(contractId.toBytes()) : null,
     code ? Number(code) : null,
   );
 };
@@ -173,7 +173,7 @@ export class StellarActor implements OnchainActor {
       const sent = await server.sendTransaction(tx);
       if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
         throw new AppError(
-          `Stellar refused the transaction (${sent.status}): ${sent.errorResult?.result().switch().name ?? "no detail"}`,
+          `Stellar refused the transaction (${sent.status}): ${sent.errorResult?.result.type ?? "no detail"}`,
         );
       }
 
@@ -209,7 +209,7 @@ export class StellarActor implements OnchainActor {
       return {
         transactionHash,
         status: "failure",
-        failure: result.resultXdr.result().switch().name,
+        failure: result.resultXdr.result.type,
         events: [],
       };
     }
@@ -297,12 +297,12 @@ export class StellarActor implements OnchainActor {
       ...keys,
     );
 
-    const found = (type: xdr.LedgerEntryType) => {
-      return entries.some((entry) => entry.key.switch() === type);
+    const found = (type: "account" | "trustline") => {
+      return entries.some((entry) => entry.key.type === type);
     };
 
-    if (!found(xdr.LedgerEntryType.account())) return "unfunded";
-    if (needsTrust && !found(xdr.LedgerEntryType.trustline())) {
+    if (!found("account")) return "unfunded";
+    if (needsTrust && !found("trustline")) {
       return "untrusted";
     }
 

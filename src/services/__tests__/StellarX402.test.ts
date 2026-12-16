@@ -166,7 +166,9 @@ describe("x402 on Stellar", () => {
       );
 
       expect(signed.error).toBeUndefined();
-      expect(broadcast).toHaveBeenCalledWith(bump.hash().toString("hex"));
+      expect(broadcast).toHaveBeenCalledWith(
+        Buffer.from(bump.hash()).toString("hex"),
+      );
     });
   });
 

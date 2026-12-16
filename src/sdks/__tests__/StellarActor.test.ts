@@ -10,11 +10,10 @@ const errorEvent = (contract: string, error: xdr.ScError) =>
   new xdr.DiagnosticEvent({
     inSuccessfulContractCall: false,
     event: new xdr.ContractEvent({
-      ext: new xdr.ExtensionPoint(0),
-      contractId: StrKey.decodeContract(contract) as never,
-      type: xdr.ContractEventType.diagnostic(),
-      body: new xdr.ContractEventBody(
-        0,
+      ext: xdr.ExtensionPoint.v0(),
+      contractId: new xdr.ContractId(StrKey.decodeContract(contract)),
+      type: xdr.ContractEventType.diagnostic,
+      body: xdr.ContractEventBody.v0(
         new xdr.ContractEventV0({
           topics: [xdr.ScVal.scvSymbol("error"), xdr.ScVal.scvError(error)],
           data: xdr.ScVal.scvVoid(),
@@ -31,7 +30,7 @@ describe("simulationError", () => {
         // the factory's try_get_status on a deposit not deployed yet
         errorEvent(
           FACTORY,
-          xdr.ScError.sceStorage(xdr.ScErrorCode.scecMissingValue()),
+          xdr.ScError.sceStorage(xdr.ScErrorCode.scecMissingValue),
         ),
         errorEvent(USDC, xdr.ScError.sceContract(13)),
         errorEvent(FACTORY, xdr.ScError.sceContract(13)),
@@ -56,7 +55,7 @@ describe("StellarActor.receivable", () => {
     const view = vi.fn(async (...args: unknown[]) => names[args[1] as string]);
     const getLedgerEntries = vi.fn(async (...keys: xdr.LedgerKey[]) => ({
       entries: keys
-        .filter((key) => held.includes(key.switch().name))
+        .filter((key) => held.includes(key.type))
         .map((key) => ({ key })),
     }));
     Object.assign(actor, {
@@ -83,9 +82,10 @@ describe("StellarActor.receivable", () => {
 
     expect(await actor.receivable(CAIP2, usdc, HOLDER)).toBe("ok");
     expect(getLedgerEntries).toHaveBeenCalledTimes(1);
-    expect(
-      getLedgerEntries.mock.calls[0].map((key) => key.switch().name),
-    ).toEqual(["account", "trustline"]);
+    expect(getLedgerEntries.mock.calls[0].map((key) => key.type)).toEqual([
+      "account",
+      "trustline",
+    ]);
   });
 
   it("tells an unfunded account from one without a trustline", async () => {

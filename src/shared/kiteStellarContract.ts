@@ -317,20 +317,20 @@ class KiteStellarContract {
     const id = (value: Buffer) => `0x${value.toString("hex")}` as const;
 
     events.forEach((event, index) => {
-      const contractId = event.contractId();
+      const contractId = event.contractId;
       if (!contractId) return;
 
-      const body = event.body().v0();
-      const topics = body.topics().map((topic) => scValToNative(topic));
+      const body = event.body.v0;
+      const topics = body.topics.map((topic) => scValToNative(topic));
 
       if (topics[0] !== "kite") return;
 
-      const data = scValToNative(body.data()) as Record<string, any>;
+      const data = scValToNative(body.data) as Record<string, any>;
       const base = {
         caip2Id,
         blockchainHash: transactionHash,
         logIndex: String(index),
-        payinAddress: StrKey.encodeContract(contractId as unknown as Buffer),
+        payinAddress: StrKey.encodeContract(contractId.toBytes()),
       };
 
       switch (topics[1]) {
