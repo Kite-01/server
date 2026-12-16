@@ -78,13 +78,13 @@ import {
 import { db, dbWithTransaction, type DatabaseOrTransaction } from "../db";
 import { formatUnits, getAddress, zeroAddress, type Hex } from "viem";
 import { buildCCTPLeg, noPayoutReason, type CCTPLeg } from "../shared/cctp";
+import { isStellarContract, isStellarMuxed } from "../shared/stellarAddress";
 import { kiteGno, type GnoKiteTransfer } from "../shared/kiteGnoContract";
 import { OperatorForwardService } from "./OperatorForward.service";
 import { StellarSimulationError } from "../sdks/StellarActor";
 import { type OnchainNotifier } from "../sdks/interfaces/OnchainNotifier";
 import { PaymentLinkService } from "./PaymentLink.service";
 import { runProviderMethod } from "../shared/providers";
-import { isStellarMuxed } from "../shared/stellarAddress";
 import { whyCantReceive } from "../shared/recipients";
 import { PayoutService } from "./Payout.service";
 import { GnoCallError } from "../sdks/GnoActor";
@@ -1137,15 +1137,22 @@ export class TransferService {
     return { refunded: true };
   };
 
+  private normalizeStellarToken = (tokenAddress: string) => {
+    const token = tokenAddress.toUpperCase();
+    if (!isStellarContract(token)) throw new AppError("Invalid token address");
+    return token;
+  };
+
   private recoverStellarToken = async (
     transferId: string,
     tokenAddress: string,
     destinationAddress: string,
   ) => {
+    const token = this.normalizeStellarToken(tokenAddress);
     const ctx = await this.getStellarTransfer(transferId);
     const balance = await ctx.actor.getBalance(
       ctx.caip2Id,
-      tokenAddress,
+      token,
       ctx.row.payinAddress,
     );
 
@@ -1174,7 +1181,7 @@ export class TransferService {
       const result = await this.sendStellarFactoryCall(ctx, "recover", [
         this.stellarOperator(),
         kiteStellar.toScVal(ctx.struct),
-        StellarAddress.fromString(tokenAddress).toScVal(),
+        StellarAddress.fromString(token).toScVal(),
         destination
           ? StellarAddress.fromString(destination).toScVal()
           : nativeToScVal(null),
@@ -2104,7 +2111,9 @@ export class TransferService {
 
     const result = await this.recoverToken(
       transferId,
-      common.normalizeAddress(tokenAddress),
+      (await this.isStellarTransfer(transferId))
+        ? this.normalizeStellarToken(tokenAddress)
+        : common.normalizeAddress(tokenAddress),
       common.normalizeAddress(destinationAddress),
       useGasSponsor,
     );
@@ -2128,12 +2137,9 @@ export class TransferService {
   getRecoveryBalance = async (transferId: string, tokenAddress: string) => {
     const _isStellarTransfer = await this.isStellarTransfer(transferId);
     if (_isStellarTransfer) {
+      const token = this.normalizeStellarToken(tokenAddress);
       const ctx = await this.getStellarTransfer(transferId);
-      return ctx.actor.getBalance(
-        ctx.caip2Id,
-        common.normalizeAddress(tokenAddress),
-        ctx.row.payinAddress,
-      );
+      return ctx.actor.getBalance(ctx.caip2Id, token, ctx.row.payinAddress);
     }
 
     const _isGnoTransfer = await this.isGnoTransfer(transferId);

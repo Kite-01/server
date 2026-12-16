@@ -334,4 +334,33 @@ describe("TransferService on Stellar", () => {
       expect((await reload(created.id)).status).toBe(TransferStatus.Refunded);
     });
   });
+
+  describe("recovery", () => {
+    it("refuses an account address as the token before touching the chain", async () => {
+      const created = await create();
+
+      await expect(
+        service.getRecoveryBalance(created.id, PAYER),
+      ).rejects.toThrow(/Stellar Asset Contract address/);
+      await expect(service.recover(created.id, PAYER, SHOP)).rejects.toThrow(
+        /Stellar Asset Contract address/,
+      );
+      expect(fakeStellarActor.getBalance).not.toHaveBeenCalled();
+      expect(fakeStellarActor.invoke).not.toHaveBeenCalled();
+    });
+
+    it("checks the balance of a Stellar Asset Contract token", async () => {
+      const created = await create();
+      fakeStellarActor.getBalance.mockResolvedValue(25n);
+
+      await expect(service.getRecoveryBalance(created.id, USDC)).resolves.toBe(
+        25n,
+      );
+      expect(fakeStellarActor.getBalance).toHaveBeenCalledWith(
+        CAIP2,
+        USDC,
+        created.payinAddress,
+      );
+    });
+  });
 });
