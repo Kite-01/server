@@ -55,8 +55,10 @@ const PAYOUT_EVM = address(0xb0a7);
 const REFUND_TO = address(0x7e7);
 const PAYOUT_STELLAR =
   "GDWUSKGGFDI4FRXK5EBTRECZSVQSSWJHHJOGH6JWG3AUMFFMQ435DIAG";
-const FORWARDER = `0x${StrKey.decodeContract(
-  "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ",
+const FORWARDER = `0x${Buffer.from(
+  StrKey.decodeContract(
+    "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ",
+  ),
 ).toString("hex")}`;
 
 const transfers = new TransferService();

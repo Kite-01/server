@@ -40,7 +40,7 @@ export const x402StellarFacilitatorSigner = (
             actor.passphrase(caip2Id),
           );
           await getX402Observer()?.onBroadcast(
-            transaction.hash().toString("hex"),
+            Buffer.from(transaction.hash()).toString("hex"),
           );
         }
 

@@ -343,8 +343,13 @@ export class x402Service {
       if (tx.operations.length !== 1 || op.type !== "invokeHostFunction") {
         throw new Error();
       }
-      call = op.func.invokeContract();
-      credentials = getAddressCredentials(op.auth![0].credentials());
+
+      if (op.func.type !== "hostFunctionTypeInvokeContract") {
+        throw new Error();
+      }
+
+      call = op.func.invokeContract;
+      credentials = getAddressCredentials(op.auth![0].credentials);
     } catch {
       throw new PreconditionError(
         "The payment must be a transaction with one token transfer",
@@ -352,8 +357,8 @@ export class x402Service {
     }
 
     if (
-      call.functionName().toString() !== "transfer" ||
-      call.args().length !== 3 ||
+      call.functionName.toString() !== "transfer" ||
+      call.args.length !== 3 ||
       !credentials
     ) {
       throw new PreconditionError(
@@ -362,14 +367,14 @@ export class x402Service {
     }
 
     if (
-      StellarAddress.fromScAddress(call.contractAddress()).toString() !==
+      StellarAddress.fromScAddress(call.contractAddress).toString() !==
       requirements.asset
     ) {
       throw new PreconditionError("Payment asset does not match source token");
     }
 
-    const [from, to, amount] = call.args().map((arg) => scValToNative(arg));
-    const expirationLedger = credentials.signatureExpirationLedger();
+    const expirationLedger = credentials.signatureExpirationLedger;
+    const [from, to, amount] = call.args.map((arg) => scValToNative(arg));
     const [latestLedger, ledgerSeconds] = await Promise.all([
       actor.getBlockNumber(caip2Id),
       getEstimatedLedgerCloseTimeSeconds(caip2Id),
@@ -384,7 +389,7 @@ export class x402Service {
         latestLedger: Number(latestLedger),
         ledgerSeconds,
       }),
-      nonce: `${from}:${credentials.nonce().toString()}`,
+      nonce: `${from}:${credentials.nonce.toString()}`,
       hash: keccak256(toHex(Buffer.from(transaction, "base64"))),
       expirationLedger,
     };
