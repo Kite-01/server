@@ -17,6 +17,7 @@ import {
   transfersRecoverBalanceMutation,
   transfersRecoverMutation,
   transfersRefundMutation,
+  transfersResolveMutation,
   transfersCreateMutation,
   transfersRetryPayoutMutation,
 } from "@/api/@tanstack/react-query.gen";
@@ -341,12 +342,14 @@ const Detail = ({
   supportedChains,
   onRefund,
   onRecover,
+  onResolve,
 }: {
   transfer: TransferListItem;
   explorer?: string;
   supportedChains?: SupportedChain[];
   onRefund: () => void;
   onRecover: () => void;
+  onResolve: (action: "settle" | "refund") => void;
 }) => {
   const { quote } = transfer;
   const headers = useAppHeaders();
@@ -478,7 +481,22 @@ const Detail = ({
         </ol>
       </div>
 
-      {(canRefund || canRecover) && (
+      {held && (
+        <div className="flex flex-col gap-2 pt-4">
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => onResolve("settle")}>
+              Settle
+              <IconRefresh className="size-4" />
+            </Button>
+            <Button variant="danger" onClick={() => onResolve("refund")}>
+              Refund
+              <IconArrowBackUp className="size-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {!held && (canRefund || canRecover) && (
         <div className="flex justify-end gap-2 pt-4">
           {canRecover && (
             <Button variant="secondary" onClick={onRecover}>
@@ -512,6 +530,9 @@ export const Transfers = () => {
     if (location.state) navigate(".", { replace: true, state: null });
   };
   const [action, setAction] = useState<"refund" | "recover" | null>(null);
+  const [resolveAction, setResolveAction] = useState<
+    "settle" | "refund" | null
+  >(null);
   const [tokenAddress, setTokenAddress] = useState("");
   const [destinationAddress, setDestinationAddress] = useState("");
   const [recoveryBalance, setRecoveryBalance] = useState<string | null>(null);
@@ -521,6 +542,13 @@ export const Transfers = () => {
     success: "Transfer refunded",
     onSuccess: () => {
       setAction(null);
+      close();
+    },
+  });
+  const resolve = useMutate(transfersResolveMutation({ headers }), {
+    success: "Transfer resolved",
+    onSuccess: () => {
+      setResolveAction(null);
       close();
     },
   });
@@ -631,8 +659,10 @@ export const Transfers = () => {
       />
 
       <Dialog
-        open={selected !== null && action === null}
-        onOpenChange={(open) => !open && action === null && close()}
+        open={selected !== null && action === null && resolveAction === null}
+        onOpenChange={(open) =>
+          !open && action === null && resolveAction === null && close()
+        }
         title={selected ? `Transfer #${shortId(selected.id)}` : "Transfer"}
         className="max-w-xl"
       >
@@ -652,7 +682,76 @@ export const Transfers = () => {
               setUseGasSponsor(true);
               setAction("recover");
             }}
+            onResolve={(next) => {
+              setUseGasSponsor(true);
+              setResolveAction(next);
+            }}
           />
+        )}
+      </Dialog>
+
+      <Dialog
+        open={resolveAction !== null}
+        onOpenChange={(open) =>
+          !open && !resolve.isPending && setResolveAction(null)
+        }
+        title={
+          resolveAction === "settle"
+            ? "Settle failed x402 transfer"
+            : "Refund failed x402 transfer"
+        }
+        description={
+          resolveAction === "settle"
+            ? "Submit the settlement again so the payin funds go to the merchant."
+            : "Send the payin funds to the transfer's refund address."
+        }
+        className="max-w-md"
+      >
+        {selected && resolveAction !== null && (
+          <div className="space-y-5">
+            {selected.quote.chain.isActive && (
+              <label
+                className={cn(
+                  "flex items-center gap-2 text-sm font-display",
+                  noGasSponsor && "text-muted",
+                )}
+              >
+                <Switch
+                  checked={!noGasSponsor && useGasSponsor}
+                  disabled={noGasSponsor}
+                  onCheckedChange={(checked) => setUseGasSponsor(checked)}
+                />
+                With Gas Sponsor?
+              </label>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                disabled={resolve.isPending}
+                onClick={() => setResolveAction(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant={resolveAction === "settle" ? "default" : "danger"}
+                disabled={resolve.isPending}
+                onClick={() =>
+                  resolve.mutate({
+                    path: { id: selected.id },
+                    body: {
+                      action: resolveAction,
+                      useGasSponsor:
+                        !noGasSponsor &&
+                        (!selected.quote.chain.isActive || useGasSponsor),
+                    },
+                  })
+                }
+              >
+                {resolveAction === "settle" ? "Settle" : "Refund"}
+              </Button>
+            </div>
+          </div>
         )}
       </Dialog>
 

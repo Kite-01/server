@@ -78,13 +78,13 @@ import {
 import { db, dbWithTransaction, type DatabaseOrTransaction } from "../db";
 import { formatUnits, getAddress, zeroAddress, type Hex } from "viem";
 import { buildCCTPLeg, noPayoutReason, type CCTPLeg } from "../shared/cctp";
+import { isStellarContract, isStellarMuxed } from "../shared/stellarAddress";
 import { kiteGno, type GnoKiteTransfer } from "../shared/kiteGnoContract";
 import { OperatorForwardService } from "./OperatorForward.service";
 import { StellarSimulationError } from "../sdks/StellarActor";
 import { type OnchainNotifier } from "../sdks/interfaces/OnchainNotifier";
 import { PaymentLinkService } from "./PaymentLink.service";
 import { runProviderMethod } from "../shared/providers";
-import { isStellarMuxed } from "../shared/stellarAddress";
 import { whyCantReceive } from "../shared/recipients";
 import { PayoutService } from "./Payout.service";
 import { GnoCallError } from "../sdks/GnoActor";
@@ -993,11 +993,16 @@ export class TransferService {
     return StellarAddress.fromString(getStellarActor().getAddress()).toScVal();
   };
 
-  private settleStellarTransfer = async (transferId: string) => {
+  private settleStellarTransfer = async (transferId: string, force = false) => {
     const ctx = await this.getStellarTransfer(transferId);
     let row = ctx.row;
 
-    if (!SettleableTransferStatuses.includes(row.status)) {
+    const heldX402 =
+      row.status === TransferStatus.Failed && !!row.x402SettledAt;
+    if (
+      !SettleableTransferStatuses.includes(row.status) &&
+      !(force && heldX402)
+    ) {
       return;
     }
 
@@ -1087,12 +1092,15 @@ export class TransferService {
 
   private refundStellarTransfer = async (
     transferId: string,
+    resolveHeld = false,
   ): Promise<{ refunded: true } | { refunded: false; reason: string }> => {
     const ctx = await this.getStellarTransfer(transferId);
     const row = ctx.row;
 
     const closed = this.closedReason(row);
-    if (closed) {
+    const heldX402 =
+      row.status === TransferStatus.Failed && !!row.x402SettledAt;
+    if (closed && !(resolveHeld && heldX402)) {
       return {
         refunded: false,
         reason: closed,
@@ -1137,15 +1145,26 @@ export class TransferService {
     return { refunded: true };
   };
 
+  private normalizeStellarToken = (tokenAddress: string) => {
+    const token = tokenAddress.toUpperCase();
+    if (!isStellarContract(token)) {
+      throw new AppError(
+        "On Stellar, the token address must be a Stellar Asset Contract address (C…), not an account or muxed address",
+      );
+    }
+    return token;
+  };
+
   private recoverStellarToken = async (
     transferId: string,
     tokenAddress: string,
     destinationAddress: string,
   ) => {
+    const token = this.normalizeStellarToken(tokenAddress);
     const ctx = await this.getStellarTransfer(transferId);
     const balance = await ctx.actor.getBalance(
       ctx.caip2Id,
-      tokenAddress,
+      token,
       ctx.row.payinAddress,
     );
 
@@ -1174,7 +1193,7 @@ export class TransferService {
       const result = await this.sendStellarFactoryCall(ctx, "recover", [
         this.stellarOperator(),
         kiteStellar.toScVal(ctx.struct),
-        StellarAddress.fromString(tokenAddress).toScVal(),
+        StellarAddress.fromString(token).toScVal(),
         destination
           ? StellarAddress.fromString(destination).toScVal()
           : nativeToScVal(null),
@@ -1327,11 +1346,16 @@ export class TransferService {
     return result;
   };
 
-  private settleGnoTransfer = async (transferId: string) => {
+  private settleGnoTransfer = async (transferId: string, force = false) => {
     const ctx = await this.getGnoTransfer(transferId);
     let row = ctx.row;
 
-    if (!SettleableTransferStatuses.includes(row.status)) {
+    const heldX402 =
+      row.status === TransferStatus.Failed && !!row.x402SettledAt;
+    if (
+      !SettleableTransferStatuses.includes(row.status) &&
+      !(force && heldX402)
+    ) {
       return;
     }
 
@@ -1411,12 +1435,20 @@ export class TransferService {
 
   private refundGnoTransfer = async (
     transferId: string,
+    resolveHeld = false,
   ): Promise<{ refunded: true } | { refunded: false; reason: string }> => {
     const ctx = await this.getGnoTransfer(transferId);
     const row = ctx.row;
 
     const closed = this.closedReason(row);
-    if (closed) return { refunded: false, reason: closed };
+    const heldX402 =
+      row.status === TransferStatus.Failed && !!row.x402SettledAt;
+    if (closed && !(resolveHeld && heldX402)) {
+      return {
+        refunded: false,
+        reason: closed,
+      };
+    }
 
     const status = await this.gnoStatus(ctx);
     if (status === "Settled" || status === "Refunded") {
@@ -1819,19 +1851,25 @@ export class TransferService {
     };
   };
 
-  settleTransfer = async (transferId: string) => {
+  settleTransfer = async (transferId: string, force = false) => {
     if (await this.isStellarTransfer(transferId)) {
-      return this.settleStellarTransfer(transferId);
+      return this.settleStellarTransfer(transferId, force);
     }
 
     if (await this.isGnoTransfer(transferId)) {
-      return this.settleGnoTransfer(transferId);
+      return this.settleGnoTransfer(transferId, force);
     }
 
     const ctx = await this.getOnchainTransfer(transferId);
     let row = ctx.row;
 
-    if (!SettleableTransferStatuses.includes(row.status)) {
+    const heldX402 =
+      row.status === TransferStatus.Failed && !!row.x402SettledAt;
+
+    if (
+      !SettleableTransferStatuses.includes(row.status) &&
+      !(force && heldX402)
+    ) {
       return;
     }
 
@@ -1976,20 +2014,23 @@ export class TransferService {
   refundTransfer = async (
     transferId: string,
     useGasSponsor = true,
+    resolveHeld = false,
   ): Promise<{ refunded: true } | { refunded: false; reason: string }> => {
     if (await this.isStellarTransfer(transferId)) {
-      return this.refundStellarTransfer(transferId);
+      return this.refundStellarTransfer(transferId, resolveHeld);
     }
 
     if (await this.isGnoTransfer(transferId)) {
-      return this.refundGnoTransfer(transferId);
+      return this.refundGnoTransfer(transferId, resolveHeld);
     }
 
     const ctx = await this.getOnchainTransfer(transferId);
     const row = ctx.row;
 
     const closed = this.closedReason(row);
-    if (closed) {
+    const heldX402 =
+      row.status === TransferStatus.Failed && !!row.x402SettledAt;
+    if (closed && !(resolveHeld && heldX402)) {
       return {
         refunded: false,
         reason: closed,
@@ -2076,6 +2117,56 @@ export class TransferService {
     }
   };
 
+  resolveTransfer = async (
+    transferId: string,
+    action: "settle" | "refund",
+    useGasSponsor = true,
+  ): Promise<{ status: "Settled" | "Processing" | "Refunded" }> => {
+    const row = await this.loadTransfer(transferId);
+    if (!row) throw new NotFoundError("transfer", transferId);
+    if (row.status !== TransferStatus.Failed || !row.x402SettledAt) {
+      throw new PreconditionError(
+        "Only failed x402 transfers with funds held for manual resolution can be resolved",
+      );
+    }
+
+    if (action === "refund") {
+      const result = await this.refundTransfer(transferId, useGasSponsor, true);
+      if (!result.refunded) {
+        throw new PreconditionError(result.reason);
+      }
+
+      return {
+        status: "Refunded",
+      };
+    }
+
+    await this.settleTransfer(transferId, true);
+
+    const updated = await this.loadTransfer(transferId);
+    if (updated?.status === TransferStatus.Settled) {
+      return {
+        status: "Settled",
+      };
+    }
+
+    if (updated?.status === TransferStatus.Processing) {
+      return {
+        status: "Processing",
+      };
+    }
+
+    if (updated?.status === TransferStatus.Refunded) {
+      return {
+        status: "Refunded",
+      };
+    }
+
+    throw new PreconditionError(
+      "Settlement did not complete; check the transfer timeline",
+    );
+  };
+
   recover = async (
     transferId: string,
     tokenAddress: string,
@@ -2104,7 +2195,9 @@ export class TransferService {
 
     const result = await this.recoverToken(
       transferId,
-      common.normalizeAddress(tokenAddress),
+      (await this.isStellarTransfer(transferId))
+        ? this.normalizeStellarToken(tokenAddress)
+        : common.normalizeAddress(tokenAddress),
       common.normalizeAddress(destinationAddress),
       useGasSponsor,
     );
@@ -2128,12 +2221,9 @@ export class TransferService {
   getRecoveryBalance = async (transferId: string, tokenAddress: string) => {
     const _isStellarTransfer = await this.isStellarTransfer(transferId);
     if (_isStellarTransfer) {
+      const token = this.normalizeStellarToken(tokenAddress);
       const ctx = await this.getStellarTransfer(transferId);
-      return ctx.actor.getBalance(
-        ctx.caip2Id,
-        common.normalizeAddress(tokenAddress),
-        ctx.row.payinAddress,
-      );
+      return ctx.actor.getBalance(ctx.caip2Id, token, ctx.row.payinAddress);
     }
 
     const _isGnoTransfer = await this.isGnoTransfer(transferId);

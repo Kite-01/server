@@ -302,6 +302,74 @@ describe("TransferService on Stellar", () => {
     });
   });
 
+  describe("resolveTransfer", () => {
+    const held = async () => {
+      const created = await create();
+      await db
+        .update(transfer)
+        .set({ status: TransferStatus.Failed, x402SettledAt: new Date() })
+        .where(eq(transfer.id, created.id));
+      return created;
+    };
+
+    it("settles a failed x402 transfer again", async () => {
+      const created = await held();
+      fakeStellarActor.getBalance.mockResolvedValue(10_000_000n);
+      fakeStellarActor.invoke.mockResolvedValue(
+        stellarResult([
+          stellarEvent(created.payinAddress, "settled", {
+            transfer_id: xdr.ScVal.scvBytes(
+              Buffer.from(common.uuidToBytes32(created.id).slice(2), "hex"),
+            ),
+            amount_out: nativeToScVal(10_000_000n, { type: "i128" }),
+            recipient: Address.fromString(SHOP).toScVal(),
+            amount: nativeToScVal(10_000_000n, { type: "i128" }),
+          }),
+        ]),
+      );
+
+      await expect(
+        service.resolveTransfer(created.id, "settle"),
+      ).resolves.toEqual({ status: "Settled" });
+
+      expect((await reload(created.id)).status).toBe(TransferStatus.Settled);
+      expect(fakeStellarActor.invoke.mock.calls[0]![2]).toBe("settle");
+    });
+
+    it("refunds a failed x402 transfer", async () => {
+      const created = await held();
+      fakeStellarActor.getBalance.mockResolvedValue(10_000_000n);
+      fakeStellarActor.invoke.mockResolvedValue(
+        stellarResult([
+          stellarEvent(created.payinAddress, "refunded", {
+            transfer_id: xdr.ScVal.scvBytes(
+              Buffer.from(common.uuidToBytes32(created.id).slice(2), "hex"),
+            ),
+            token: Address.fromString(USDC).toScVal(),
+            refund_address: Address.fromString(PAYER).toScVal(),
+            amount_refunded: nativeToScVal(10_000_000n, { type: "i128" }),
+          }),
+        ]),
+      );
+
+      await expect(
+        service.resolveTransfer(created.id, "refund"),
+      ).resolves.toEqual({ status: "Refunded" });
+
+      expect((await reload(created.id)).status).toBe(TransferStatus.Refunded);
+      expect(fakeStellarActor.invoke.mock.calls[0]![2]).toBe("refund");
+    });
+
+    it("refuses transfers that are not held failed x402 payments", async () => {
+      const created = await create();
+
+      await expect(
+        service.resolveTransfer(created.id, "settle"),
+      ).rejects.toThrow(/Only failed x402 transfers/);
+      expect(fakeStellarActor.invoke).not.toHaveBeenCalled();
+    });
+  });
+
   describe("refundTransfer", () => {
     it("refunds through the factory as the operator", async () => {
       const created = await create();
@@ -332,6 +400,35 @@ describe("TransferService on Stellar", () => {
       expect(method).toBe("refund");
       expect(Address.fromScVal(args[1]).toString()).toBe(stellarOperator);
       expect((await reload(created.id)).status).toBe(TransferStatus.Refunded);
+    });
+  });
+
+  describe("recovery", () => {
+    it("refuses an account address as the token before touching the chain", async () => {
+      const created = await create();
+
+      await expect(
+        service.getRecoveryBalance(created.id, PAYER),
+      ).rejects.toThrow(/Stellar Asset Contract address/);
+      await expect(service.recover(created.id, PAYER, SHOP)).rejects.toThrow(
+        /Stellar Asset Contract address/,
+      );
+      expect(fakeStellarActor.getBalance).not.toHaveBeenCalled();
+      expect(fakeStellarActor.invoke).not.toHaveBeenCalled();
+    });
+
+    it("checks the balance of a Stellar Asset Contract token", async () => {
+      const created = await create();
+      fakeStellarActor.getBalance.mockResolvedValue(25n);
+
+      await expect(service.getRecoveryBalance(created.id, USDC)).resolves.toBe(
+        25n,
+      );
+      expect(fakeStellarActor.getBalance).toHaveBeenCalledWith(
+        CAIP2,
+        USDC,
+        created.payinAddress,
+      );
     });
   });
 });
