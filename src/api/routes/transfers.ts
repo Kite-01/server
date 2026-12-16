@@ -159,6 +159,41 @@ export const transferRoutes = new Elysia({ name: "TransfersRoute" })
     },
   )
   .post(
+    "/transfers/:id/resolve",
+    async ({ actor, params, body }) => {
+      await Scope.appFor(actor, "transfer", params.id);
+      return transferService.resolveTransfer(
+        params.id,
+        body.action,
+        body.useGasSponsor ?? true,
+      );
+    },
+    {
+      parse: "json",
+      params: UuidIdParams,
+      body: t.Object({
+        action: t.Union([t.Literal("settle"), t.Literal("refund")]),
+        useGasSponsor: t.Optional(t.Boolean()),
+      }),
+      response: {
+        200: t.Object({
+          status: t.Union([
+            t.Literal("Settled"),
+            t.Literal("Processing"),
+            t.Literal("Refunded"),
+          ]),
+        }),
+      },
+      beforeHandle: Auth.access({ root: true }),
+      detail: {
+        operationId: "transfers.resolve",
+        tags: ["Transfers"],
+        summary:
+          "Settle or refund a failed x402 transfer held for manual resolution",
+      },
+    },
+  )
+  .post(
     "/transfers/:id/recover/balance",
     async ({ actor, params, body }) => {
       await Scope.appFor(actor, "transfer", params.id);

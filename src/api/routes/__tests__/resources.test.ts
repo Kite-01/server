@@ -810,6 +810,40 @@ describe("API resources", () => {
       expect(res2.json.total).toBe(0);
     });
 
+    it("resolves failed x402 transfers only with the root key", async () => {
+      const quote = await quoteVia();
+      const created = await api.post("/api/transfers", {
+        quoteId: quote.id,
+        refundAddress: REFUND_TO,
+      });
+      const id = created.json.id;
+      const root = client(rootCredentials(appId));
+
+      const notHeld = await root.post(`/api/transfers/${id}/resolve`, {
+        action: "settle",
+      });
+      expect(notHeld.status).toBe(409);
+      expect(notHeld.json.error.message).toMatch(/Only failed x402 transfers/);
+
+      await db
+        .update(transfer)
+        .set({
+          status: TransferStatus.Failed,
+          x402SettledAt: new Date(),
+        })
+        .where(eq(transfer.id, id));
+
+      const forbidden = await api.post(`/api/transfers/${id}/resolve`, {
+        action: "settle",
+      });
+      expect(forbidden.status).toBe(403);
+
+      const invalid = await root.post(`/api/transfers/${id}/resolve`, {
+        action: "nope",
+      });
+      expect(invalid.status).toBe(422);
+    });
+
     it("checks recovery balances and runs manual refund and recovery actions", async () => {
       const quote = await quoteVia();
       const created = await api.post("/api/transfers", {

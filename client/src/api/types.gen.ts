@@ -2896,6 +2896,29 @@ export type TransfersRefundResponses = {
 
 export type TransfersRefundResponse = TransfersRefundResponses[keyof TransfersRefundResponses];
 
+export type TransfersResolveData = {
+  body: {
+    action: 'settle' | 'refund';
+    useGasSponsor?: boolean;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: '/api/transfers/{id}/resolve';
+};
+
+export type TransfersResolveResponses = {
+  /**
+   * Response for status 200
+   */
+  200: {
+    status: 'Settled' | 'Processing' | 'Refunded';
+  };
+};
+
+export type TransfersResolveResponse = TransfersResolveResponses[keyof TransfersResolveResponses];
+
 export type TransfersRecoverBalanceData = {
   body: {
     tokenAddress: string;
@@ -3177,6 +3200,7 @@ export type X402OffersData = {
     price: string;
     currency: string;
     networks?: Array<string>;
+    exclude?: Array<string>;
   };
   path?: never;
   query?: never;
